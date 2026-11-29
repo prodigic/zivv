@@ -2,7 +2,7 @@
   "chunkId": "2027-10",
   "dateRange": {
     "startEpochMs": 1823169600000,
-    "endEpochMs": 1823169600000
+    "endEpochMs": 1823601600000
   },
   "events": [
     {
@@ -51,6 +51,51 @@
       "updatedAtEpochMs": 1792198061662,
       "venueId": 623175657,
       "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        574484336,
+        1720614179
+      ],
+      "createdAtEpochMs": 1795824264896,
+      "date": "2027-10-15",
+      "dateEpochMs": 1823601600000,
+      "firstImportRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1795824264896,
+      "headlinerArtistId": 574484336,
+      "id": 1961371732,
+      "isFree": false,
+      "provenanceConflicts": [],
+      "slug": "2027-10-15-u2-the-49ers-stadium",
+      "sourceLineNumber": 889,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:1239b0faa375c043",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1795824264896,
+          "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "originalVenueId": 1188914662,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1823653800000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1795824264896,
+      "venueId": 1188914662,
+      "venueType": "major"
     }
   ]
 }

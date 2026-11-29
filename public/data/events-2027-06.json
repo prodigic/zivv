@@ -26,7 +26,7 @@
       "priceMin": 56,
       "provenanceConflicts": [],
       "slug": "2027-06-01-hazlett-august-hall",
-      "sourceLineNumber": 933,
+      "sourceLineNumber": 861,
       "sources": [
         {
           "canonicalUrl": null,
@@ -36,8 +36,8 @@
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 811075932,
           "session": null,
           "sourceId": "steveslist"
@@ -73,7 +73,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-06-04-a-perfect-circle-the-cow-palace",
-      "sourceLineNumber": 934,
+      "sourceLineNumber": 862,
       "sources": [
         {
           "canonicalUrl": null,
@@ -83,8 +83,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 850321337,
           "session": null,
           "sourceId": "steveslist"
@@ -119,7 +119,7 @@
       "priceMin": 55.64,
       "provenanceConflicts": [],
       "slug": "2027-06-05-cg5-the-independent",
-      "sourceLineNumber": 935,
+      "sourceLineNumber": 863,
       "sources": [
         {
           "canonicalUrl": null,
@@ -129,8 +129,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -169,7 +169,7 @@
       "priceMin": 42,
       "provenanceConflicts": [],
       "slug": "2027-06-08-matchbox-twenty-shoreline-amphitheater",
-      "sourceLineNumber": 936,
+      "sourceLineNumber": 864,
       "sources": [
         {
           "canonicalUrl": null,
@@ -179,8 +179,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 1931913617,
           "session": null,
           "sourceId": "steveslist"
@@ -215,7 +215,7 @@
       "priceMin": 39.68,
       "provenanceConflicts": [],
       "slug": "2027-06-09-nsqk-the-independent",
-      "sourceLineNumber": 937,
+      "sourceLineNumber": 865,
       "sources": [
         {
           "canonicalUrl": null,
@@ -225,8 +225,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -261,7 +261,7 @@
       "priceMin": 36.59,
       "provenanceConflicts": [],
       "slug": "2027-06-10-evan-giia-the-independent",
-      "sourceLineNumber": 938,
+      "sourceLineNumber": 866,
       "sources": [
         {
           "canonicalUrl": null,
@@ -271,8 +271,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -305,7 +305,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-06-11-she-past-away-the-regency-ballroom",
-      "sourceLineNumber": 939,
+      "sourceLineNumber": 867,
       "sources": [
         {
           "canonicalUrl": null,
@@ -315,8 +315,8 @@
           "firstSeenAtEpochMs": 1792198061662,
           "firstSeenRunId": "steveslist-v5-20ebe38d804852bf813b2e6608ab407fb00af5d2edd2d1c6b51bff6fe67e640a",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 2133080253,
           "session": null,
           "sourceId": "steveslist"
@@ -349,7 +349,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-06-18-the-airborne-toxic-event-the-guild-theater",
-      "sourceLineNumber": 940,
+      "sourceLineNumber": 868,
       "sources": [
         {
           "canonicalUrl": null,
@@ -359,8 +359,8 @@
           "firstSeenAtEpochMs": 1789172046956,
           "firstSeenRunId": "steveslist-v2-72eb54f290fa4257fec91a9aecf159e52fa9a8eef90433c80b660a3c6af21698",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 112130441,
           "session": null,
           "sourceId": "steveslist"
@@ -412,7 +412,7 @@
         }
       ],
       "slug": "2027-06-19-the-airborne-toxic-event-the-guild-theater",
-      "sourceLineNumber": 941,
+      "sourceLineNumber": 869,
       "sources": [
         {
           "canonicalUrl": null,
@@ -422,8 +422,8 @@
           "firstSeenAtEpochMs": 1789172046956,
           "firstSeenRunId": "steveslist-v2-72eb54f290fa4257fec91a9aecf159e52fa9a8eef90433c80b660a3c6af21698",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 112130441,
           "session": null,
           "sourceId": "steveslist"
@@ -479,7 +479,7 @@
         }
       ],
       "slug": "2027-06-26-moonlight-princesses-tribute-alameda-county-fair",
-      "sourceLineNumber": 942,
+      "sourceLineNumber": 870,
       "sources": [
         {
           "canonicalUrl": null,
@@ -489,8 +489,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 1749114421,
           "session": null,
           "sourceId": "steveslist"
