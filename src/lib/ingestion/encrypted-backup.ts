@@ -449,11 +449,25 @@ export function inspectRecoveryInstalledFile(
 export function readRecoveryInstalledFile(
   path: string,
   stagingDirectory: string,
-  validate: (bytes: Buffer) => void
+  validate: (bytes: Buffer) => void,
+  pinnedCandidate?: RecoveryInstallationFile
 ): Buffer {
   const target = resolve(path),
     directory = resolve(stagingDirectory);
+  const assertPinned = (current: RecoveryInstallationObservation) => {
+    if (!pinnedCandidate) return;
+    const matches = (file: RecoveryInstallationFile) =>
+      file.dev === pinnedCandidate.dev && file.ino === pinnedCandidate.ino;
+    if (
+      !current.candidate ||
+      current.candidate.path !== pinnedCandidate.path ||
+      !matches(current.candidate) ||
+      (current.target && !matches(current.target))
+    )
+      throw Error("RECOVERY_INSTALLATION_FILE_CONFLICT");
+  };
   let observed = inspectRecoveryInstalledFile(target, directory);
+  assertPinned(observed);
   const value = observed.target ?? observed.candidate;
   if (!value) throw Error("UNSAFE_RECOVERY_INSTALLATION_FILE");
   validate(value.bytes);
@@ -461,6 +475,8 @@ export function readRecoveryInstalledFile(
   if (observed.candidate) validate(observed.candidate.bytes);
   const bytes = Buffer.from(value.bytes);
   if (observed.target && !observed.candidate) return bytes;
+  if (pinnedCandidate)
+    assertPinned(inspectRecoveryInstalledFile(target, directory));
   // Authentication precedes ACL changes, writable handles and adoption.
   if (observed.candidate) {
     secureOperatorDirectory(dirname(target));
@@ -524,6 +540,8 @@ export function readRecoveryInstalledFile(
     flush(stage, true);
     assertRecoveredGmailCaptureFile(target, bytes);
     assertRecoveredGmailCaptureFile(stage.path, bytes, "install");
+    if (pinnedCandidate)
+      assertPinned(inspectRecoveryInstalledFile(target, directory));
     try {
       linkSync(stage.path, target);
       flushRecoveryDirectory(dirname(target));
@@ -535,6 +553,7 @@ export function readRecoveryInstalledFile(
         throw error;
     }
     observed = inspectRecoveryInstalledFile(target, directory);
+    assertPinned(observed);
     if (!observed.target || !observed.target.bytes.equals(bytes))
       throw Error("RECOVERY_INSTALLATION_FILE_CONFLICT");
     validate(observed.target.bytes);
@@ -544,6 +563,7 @@ export function readRecoveryInstalledFile(
   if (observed.candidate) {
     const stage = observed.candidate;
     const current = inspectRecoveryInstalledFile(target, directory);
+    assertPinned(current);
     if (
       !current.target ||
       !current.target.bytes.equals(bytes) ||
@@ -562,7 +582,10 @@ export function readRecoveryInstalledFile(
     !complete.target ||
     complete.candidate ||
     complete.target.nlink !== 1 ||
-    !complete.target.bytes.equals(bytes)
+    !complete.target.bytes.equals(bytes) ||
+    (pinnedCandidate &&
+      (complete.target.dev !== pinnedCandidate.dev ||
+        complete.target.ino !== pinnedCandidate.ino))
   )
     throw Error("UNSAFE_RECOVERY_INSTALLATION_FILE");
   return bytes;

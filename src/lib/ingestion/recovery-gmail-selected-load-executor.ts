@@ -112,6 +112,7 @@ import {
   installRecoveryIntent,
   secureOperatorDirectory,
   inspectRecoveryInstalledFile,
+  readRecoveryInstalledFile,
   installRecoveredBackupKey,
   loadBackupKey,
   validateRecoveredBackupKeyBytes,
@@ -2088,6 +2089,19 @@ async function resumeThirdSelectedLoad(
           return { dev: stat.dev, ino: stat.ino };
         });
         if (canonicalJson(actualIdentities) !== sqlIdentities) fail();
+        if (staged) {
+          for (const file of [path, staged.path]) {
+            const stat = lstatSync(file, { throwIfNoEntry: false });
+            if (
+              stat &&
+              (!stat.isFile() ||
+                stat.isSymbolicLink() ||
+                stat.dev !== staged.dev ||
+                stat.ino !== staged.ino)
+            )
+              fail();
+          }
+        }
         const actual = opened.inventoryGmailSelectedLoadExecution();
         const present = new Set(actual.map(({ path }) => path));
         for (const entry of originalEntries.values()) {
@@ -2144,8 +2158,18 @@ async function resumeThirdSelectedLoad(
           if (Date.now() >= intent.deadlineEpochMs) fail();
           same(inspectRecoveryInstalledFile(path, stage, 8192), observed);
           settling = true;
-          if (!observed.target || staged)
+          if (staged) {
+            readRecoveryInstalledFile(
+              path,
+              stage,
+              (bytes) => {
+                if (!bytes.equals(resumeIntent)) fail();
+              },
+              staged
+            );
+          } else if (!observed.target) {
             installRecoveryIntent(path, resumeIntent, stage);
+          }
           const settled = inspectRecoveryInstalledFile(path, stage, 8192);
           if (
             !settled.target?.bytes.equals(resumeIntent) ||
