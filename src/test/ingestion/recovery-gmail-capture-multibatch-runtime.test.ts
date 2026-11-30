@@ -124,6 +124,18 @@ it("composes original, interrupted prior and prospective own batches after delet
     const priorAdmission = readFileSync(
       familyPath(prior.batchId, "admission.json")
     );
+    const interruptedJournal = journal();
+    const interruptedInventory = opened.inventoryGmailCapture();
+    await expect(resumeOperatorRecoveryGmailBatch(own)).rejects.toThrow(
+      "RECOVERY_GMAIL_CAPTURE_UNFINISHED_ADMISSION"
+    );
+    expect(readFileSync(familyPath(prior.batchId, "admission.json"))).toEqual(
+      priorAdmission
+    );
+    expect(journal()).toEqual(interruptedJournal);
+    expect(opened.inventoryGmailCapture()).toEqual(interruptedInventory);
+    expect(existsSync(familyPath(own.batchId, "admission.json"))).toBe(false);
+    expect(existsSync(familyPath(own.batchId, "result.json"))).toBe(false);
     console.error("CAPTURE_MULTIBATCH prior-interrupted", Date.now());
     const firstObservation = receipt(
       journal(),

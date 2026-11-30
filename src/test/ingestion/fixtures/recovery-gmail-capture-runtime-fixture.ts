@@ -223,6 +223,7 @@ export async function createRecoveryGmailCaptureRuntimeFixture(
     composedBatches?: boolean;
     retainPublishedOriginalForPreflight?: boolean;
     invalidPendingMime?: boolean;
+    mondayPending?: boolean;
     withoutSelectedLoadInspector?: boolean;
     withoutSelectedLoadFraming?: boolean;
     seedAuthorityControls?: boolean;
@@ -255,6 +256,15 @@ export async function createRecoveryGmailCaptureRuntimeFixture(
     (options.composedBatches || options.reviewSecondMessage)
   )
     throw new Error("Invalid MIME fixture requires the ordinary pending batch");
+  if (
+    options.mondayPending &&
+    (options.composedBatches ||
+      options.reviewSecondMessage ||
+      options.invalidPendingMime ||
+      options.additionalReadyEdition ||
+      options.loadableSource)
+  )
+    throw new Error("Monday fixture requires a single pending batch");
   if (options.composedBatches && options.reviewSecondMessage)
     throw new Error(
       "Composed pending batches cannot pre-review the second message"
@@ -335,8 +345,19 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
     );
 
     const now = Date.now();
-    const { editionId, titleDate } = nextFriday(now);
-    const firstReceived = now - 60_000;
+    // A completed Monday keeps signed evidence before the retained worker's real clock.
+    const today = new Date(now);
+    const mondayOffset = ((today.getUTCDay() + 6) % 7) + 7;
+    const monday = Date.UTC(
+      today.getUTCFullYear(),
+      today.getUTCMonth(),
+      today.getUTCDate() - mondayOffset,
+      20
+    );
+    const { editionId, titleDate } = nextFriday(
+      options.mondayPending ? monday - 7 * 86_400_000 : now
+    );
+    const firstReceived = options.mondayPending ? monday : now - 60_000;
     const secondReceived = now - 30_000;
     const showDate = new Date(
       Date.parse(editionId + "T12:00:00Z") + 7 * 86_400_000
@@ -412,6 +433,12 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
         });
       } catch (error) {
         if (
+          options.mondayPending &&
+          error instanceof Error &&
+          error.message === "SOURCE_WINDOW_REQUIRES_REVIEW"
+        ) {
+          // Ordinary acquisition signed the batch before intake refused it.
+        } else if (
           options.invalidPendingMime &&
           error instanceof Error &&
           error.message === "AMBIGUOUS_STEVE_TEXT"
@@ -429,7 +456,9 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
       if (interrupted !== pendingIds.length > 0)
         throw new Error("Unexpected pending Gmail source interruption");
     }
-    if (options.composedBatches) {
+    if (options.mondayPending) {
+      await captureWindow([messages[0]!], editionId, []);
+    } else if (options.composedBatches) {
       await captureWindow([messages[0]!], editionId, []);
       await captureWindow([messages[1]!], editionId, ["b1"]);
       // Normal acquisition replays pending work for the SAME edition first.
@@ -496,8 +525,10 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
       expectedEditionId: editionId,
     });
     if (
-      sourceReceipts.length !== (options.reviewSecondMessage ? 2 : 1) ||
-      !sourceReceipts.some(({ receipt }) => receipt.messageId === "a1") ||
+      sourceReceipts.length !==
+        (options.mondayPending ? 0 : options.reviewSecondMessage ? 2 : 1) ||
+      (!options.mondayPending &&
+        !sourceReceipts.some(({ receipt }) => receipt.messageId === "a1")) ||
       (options.reviewSecondMessage &&
         !sourceReceipts.some(
           ({ receipt }) =>
