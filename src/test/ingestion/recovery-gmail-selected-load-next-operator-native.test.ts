@@ -19,7 +19,10 @@ import {
   canonicalJson,
   readCanonicalSqliteLedgerReadOnly,
 } from "../../lib/ingestion/sqlite-store.js";
-import { readWeeklyJournalRecoverySnapshotReadOnly } from "../../lib/ingestion/weekly-run-journal.js";
+import {
+  readWeeklyJournalRecoverySnapshotReadOnly,
+  validateWeeklyJournalRecoverySnapshot,
+} from "../../lib/ingestion/weekly-run-journal.js";
 import { createRecoveryGmailCaptureRuntimeFixture } from "./fixtures/recovery-gmail-capture-runtime-fixture.js";
 import { inspectThirdRecoveryGmailSelectedLoad } from "../../lib/ingestion/recovery-gmail-selected-load-third-inspection.js";
 import {
@@ -1354,16 +1357,19 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
         decryptLedgerSnapshot(refreshedBackup, family.prior.recoveryKey)
       ).toEqual(committed.ledger);
       const released = readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
-      expect(released.ownership).toHaveLength(
-        interruptedJournal.ownership.length
+      const releasedState = validateWeeklyJournalRecoverySnapshot(released);
+      const interruptedState =
+        validateWeeklyJournalRecoverySnapshot(interruptedJournal);
+      expect(releasedState.ownership).toHaveLength(
+        interruptedState.ownership.length
       );
       expect(
-        interruptedJournal.ownership.some(
+        interruptedState.ownership.some(
           ({ scope }) => scope === intent.previousOwner.scope
         )
       ).toBe(true);
-      for (const previous of interruptedJournal.ownership) {
-        const current = released.ownership.find(
+      for (const previous of interruptedState.ownership) {
+        const current = releasedState.ownership.find(
           ({ scope }) => scope === previous.scope
         );
         expect(current).toBeDefined();

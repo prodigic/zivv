@@ -102,7 +102,8 @@ it("bounds the intent and refuses hostile input shapes without invoking getters"
     expect(() =>
       encode({ ...value, resumeIntent: Buffer.alloc(size) })
     ).toThrow();
-  expect(() => encode({ ...value, extra: true })).toThrow();
+  const extra = { ...value, extra: true };
+  expect(() => encode(extra)).toThrow();
   expect(() => encode({ ...value, [Symbol("extra")]: true })).toThrow();
   const getter = vi.fn();
   expect(() =>
