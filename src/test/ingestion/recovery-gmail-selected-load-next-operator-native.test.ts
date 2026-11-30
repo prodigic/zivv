@@ -38,6 +38,7 @@ import {
 import { inspectThirdSelectedLoadCompletion } from "../../lib/ingestion/recovery-gmail-selected-load-third-completion.js";
 import { verifyThirdSelectedLoadResumeIntent } from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js";
 import { verifyThirdSelectedLoadRetrySuccessor } from "../../lib/ingestion/recovery-gmail-selected-load-third-retry-successor.js";
+import { verifyThirdSelectedLoadBackupContinuation } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js";
 import { readNextSelectedLoadCompletionEvidence } from "../../lib/ingestion/recovery-gmail-selected-load-next-replay.js";
 import {
   prepareThirdSelectedLoadExecutionBaseline,
@@ -63,11 +64,17 @@ it("recovers a third postcommit interruption through both staged retry crashes",
 it("executes the signed successor of an expired third retry", () =>
   rehearseThirdSelectedLoad("acquired-retry"));
 
-it("inspects a third successor stopped after backup flush", () =>
-  rehearseThirdSelectedLoad("backup-flushed"));
+it(
+  "prepares a continuation for a third successor stopped after backup flush",
+  { timeout: 1_380_000 },
+  () => rehearseThirdSelectedLoad("backup-flushed")
+);
 
-it("inspects a third successor stopped after backup installation", () =>
-  rehearseThirdSelectedLoad("backup-installed"));
+it(
+  "prepares a continuation for a third successor stopped after backup installation",
+  { timeout: 1_380_000 },
+  () => rehearseThirdSelectedLoad("backup-installed")
+);
 
 async function stopThirdSelectedLoadTestChild(
   root: string,
@@ -1695,6 +1702,107 @@ async function rehearseThirdSelectedLoad(
           ]);
           expect(tamperedInspection.status).toBe(1);
           expect(tamperedInspection.stdout).toBe("");
+
+          const prepareContinuation =
+            "prepare-third-selected-load-backup-continuation";
+          const continuationPath = join(
+            fixture.base,
+            "third-backup-continuation.json"
+          );
+          const continuationArgs = [
+            ...successorArgs,
+            "--third-backup-continuation-file",
+            continuationPath,
+          ];
+          const early = run(prepareContinuation, continuationArgs);
+          expect(early.status).toBe(1);
+          expect(early.stdout).toBe("");
+          expect(early.stderr).toContain(
+            "THIRD_SELECTED_LOAD_BACKUP_LEASE_NOT_EXPIRED"
+          );
+          expect(existsSync(continuationPath)).toBe(false);
+          const continuationWaitDeadline = performance.now() + 185_000;
+          while (Date.now() <= successor.deadlineEpochMs) {
+            if (performance.now() > continuationWaitDeadline)
+              throw Error(
+                "THIRD_BACKUP_CONTINUATION_EXPIRY_OBSERVATION_TIMEOUT"
+              );
+            await new Promise((resolveWait) =>
+              setTimeout(
+                resolveWait,
+                Math.min(
+                  1000,
+                  Math.max(1, successor.deadlineEpochMs - Date.now() + 1)
+                )
+              )
+            );
+          }
+          const prepared = success(prepareContinuation, continuationArgs);
+          const continuationBytes = readFileSync(continuationPath);
+          const continuation = verifyThirdSelectedLoadBackupContinuation(
+            continuationBytes,
+            family.prior.recoveryKey
+          );
+          expect(continuation).toMatchObject({
+            evidence: {
+              runId: thirdInspection.runId,
+              resumeIntentSha256: digest(resumeBytes),
+              successorSha256: digest(successorBytes),
+              observedJournalSha256: digest(interruptedBackupJournal),
+              observedInventorySha256: digest(canonicalJson(backupInventory)),
+              backupState: flushed ? "flushed" : "installed",
+              stagedBackupPath: flushed
+                ? backupInventory.find(({ path }) =>
+                    path.endsWith("/" + files[0]!)
+                  )?.path
+                : null,
+              snapshotSha256: digest(refreshed),
+              snapshotSize: refreshed.length,
+              previousOwner: backupOwner,
+              priorDeadlineEpochMs: successor.deadlineEpochMs,
+            },
+            owner: successor.owner,
+            fence: successor.fence + 1,
+          });
+          expect(continuation.startedAtEpochMs).toBeGreaterThanOrEqual(
+            successor.deadlineEpochMs
+          );
+          expect(prepared).toEqual({
+            command: prepareContinuation,
+            status: "third-load-backup-continuation-prepared",
+            runId: thirdInspection.runId,
+            generation: 4,
+            continuationSha256: digest(continuationBytes),
+            backupState: flushed ? "flushed" : "installed",
+            snapshotSha256: digest(refreshed),
+            previousFence: successor.fence,
+            continuationFence: successor.fence + 1,
+            activationAllowed: false,
+            captureAllowed: false,
+            loadAllowed: false,
+            freezeAllowed: false,
+          });
+          expect(success(prepareContinuation, continuationArgs)).toEqual(
+            prepared
+          );
+          expect(readFileSync(continuationPath)).toEqual(continuationBytes);
+
+          const badContinuationPath = join(
+            fixture.base,
+            "third-backup-continuation-tampered.json"
+          );
+          const badContinuation = Buffer.concat([
+            continuationBytes,
+            Buffer.from("\n"),
+          ]);
+          writeFileSync(badContinuationPath, badContinuation, { flag: "wx" });
+          const badPreparedContinuation = run(prepareContinuation, [
+            ...continuationArgs.slice(0, -1),
+            badContinuationPath,
+          ]);
+          expect(badPreparedContinuation.status).toBe(1);
+          expect(badPreparedContinuation.stdout).toBe("");
+          expect(readFileSync(badContinuationPath)).toEqual(badContinuation);
           expect(inventory()).toEqual(backupInventory);
           expect(
             readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
