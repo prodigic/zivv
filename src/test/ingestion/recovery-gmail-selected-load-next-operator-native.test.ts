@@ -1613,7 +1613,7 @@ async function rehearseThirdSelectedLoad(
           const flushed = scenario === "backup-flushed";
           const point = flushed
             ? "third-backup-flushed"
-            : "third-backup-installed";
+            : "third-backup-installed-release";
           const marker = flushed
             ? "SELECTED_LOAD_TEST_THIRD_BACKUP_FLUSHED"
             : "SELECTED_LOAD_TEST_THIRD_BACKUP_INSTALLED";

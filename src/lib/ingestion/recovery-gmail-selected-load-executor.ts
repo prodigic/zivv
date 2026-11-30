@@ -200,6 +200,7 @@ interface Scope {
     | "backup-flushed"
     | "third-backup-flushed"
     | "third-backup-installed"
+    | "third-backup-installed-release"
     | "third-backup-adopted"
     | "backup-settled-before-intent"
     | "history-first-chunk"
@@ -438,6 +439,21 @@ export function selectedGmailLoadCatalogBeforeCommit(path: string): void {
     throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
   }
 }
+/** Fixed native test stop after a completed effect but before its journal artifact. */
+export function selectedGmailLoadTestAfterEffect(stage: string): void {
+  const scope = scopes.getStore();
+  if (
+    scope?.chunkPauseTest !== "third-backup-installed-release" ||
+    stage !== "load"
+  )
+    return;
+  if (!current() || scope.phase !== "run" || scope.generation !== 4)
+    return fail();
+  scope.assertCurrent();
+  process.stdout.write("SELECTED_LOAD_TEST_THIRD_BACKUP_INSTALLED\n");
+  throw Error("SELECTED_LOAD_TEST_RELEASE_AFTER_EFFECT");
+}
+
 /** Called only at the normal runner's fenced completion barrier. No writer handle escapes. */
 export async function completeSelectedGmailLoad(
   state: WeeklyRunState
@@ -2074,6 +2090,7 @@ async function resumeThirdSelectedLoad(
     | "lease-acquired"
     | "third-backup-flushed"
     | "third-backup-installed"
+    | "third-backup-installed-release"
     | "third-backup-adopted"
 ) {
   let input:
@@ -2527,7 +2544,10 @@ export function resumeRecoveredGmailThirdSelectedLoadBackupContinuationForTest(
 /** Stop a disposable successor fixture at the specified snapshot boundary. */
 export function resumeRecoveredGmailThirdSelectedLoadSuccessorForTest(
   input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput,
-  point: "third-backup-flushed" | "third-backup-installed"
+  point:
+    | "third-backup-flushed"
+    | "third-backup-installed"
+    | "third-backup-installed-release"
 ) {
   return resumeThirdSelectedLoad(
     encodeThirdSelectedLoadSuccessorFrame(input),
