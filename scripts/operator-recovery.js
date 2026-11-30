@@ -65,6 +65,7 @@ const thirdSelectedLoadStartCommands = [
   "execute-third-selected-load",
   "inspect-third-selected-load-interruption",
   "prepare-third-selected-load-resume",
+  "resume-third-selected-load",
 ];
 
 const thirdSelectedLoadCommands = [
@@ -205,6 +206,25 @@ async function runThirdSelectedLoadCommand(command, family, options) {
           path,
           maxThirdSelectedLoadBaselineBytes
         );
+        if (command === "resume-third-selected-load") {
+          const { maxThirdSelectedLoadResumeIntentBytes } =
+            await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js");
+          const { runOperatorRecoveryGmailThirdSelectedLoadResume } =
+            await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
+          const resumeIntent = privateInput(
+            options["third-resume-intent-file"],
+            maxThirdSelectedLoadResumeIntentBytes
+          );
+          try {
+            return await runOperatorRecoveryGmailThirdSelectedLoadResume({
+              input,
+              executionBaseline,
+              resumeIntent,
+            });
+          } finally {
+            resumeIntent.fill(0);
+          }
+        }
         if (command === "prepare-third-selected-load-resume") {
           const { readThirdSelectedLoadInterruptionEvidence } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
@@ -570,8 +590,10 @@ try {
                               )
                                 ? ["third-execution-baseline-file"]
                                 : []),
-                              ...(command ===
-                              "prepare-third-selected-load-resume"
+                              ...([
+                                "prepare-third-selected-load-resume",
+                                "resume-third-selected-load",
+                              ].includes(command)
                                 ? ["third-resume-intent-file"]
                                 : []),
                               ...(command ===

@@ -37,7 +37,8 @@ function invalid(): never {
  * Partial starts and interrupted completions require separate evidence. */
 export function inspectThirdSelectedLoadCompletion(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
-  executionBaseline: Buffer
+  executionBaseline: Buffer,
+  expectedResumeIntent?: Buffer
 ) {
   try {
     const start = readThirdSelectedLoadPlanFromHistory(
@@ -140,6 +141,8 @@ export function inspectThirdSelectedLoadCompletion(
       read,
       key
     );
+    if (expectedResumeIntent && !saved?.bytes.equals(expectedResumeIntent))
+      return invalid();
     const resumed = saved
       ? proveThirdSelectedLoadResumeCompletion({
           saved,

@@ -10,7 +10,10 @@ import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-r
 import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-selected-load-third-framing.js";
 import { maxThirdSelectedLoadBaselineBytes } from "./recovery-gmail-selected-load-third-start-framing.js";
 import { readThirdSelectedLoadPlanFromHistory } from "./recovery-gmail-selected-load-third-start.js";
-import type { ThirdSelectedLoadResumeGap } from "./recovery-gmail-selected-load-third-resume-intent.js";
+import {
+  readInstalledThirdSelectedLoadResumeIntent,
+  type ThirdSelectedLoadResumeGap,
+} from "./recovery-gmail-selected-load-third-resume-intent.js";
 import { openPreparedRuntimeForAdmission } from "./recovery-runtime.js";
 import {
   canonicalJson,
@@ -39,7 +42,8 @@ function sqliteIdentity(path: string) {
  * installed. The observed lease and inventory confer no recovery authority. */
 export function readThirdSelectedLoadInterruptionEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
-  executionBaseline: Buffer
+  executionBaseline: Buffer,
+  resumeIntent?: Buffer
 ) {
   try {
     const { baseline, effective } = readThirdSelectedLoadPlanFromHistory(
@@ -171,9 +175,20 @@ export function readThirdSelectedLoadInterruptionEvidence(
       reportPath,
       report,
     });
+    const installed = resumeIntent
+      ? readInstalledThirdSelectedLoadResumeIntent(loadPath, entries, read, key)
+      : undefined;
+    if (resumeIntent && installed && !installed.bytes.equals(resumeIntent))
+      return invalid();
+    const originalEntries = installed
+      ? entries.filter(
+          ({ path }) => path !== installed.path && path !== installed.stage
+        )
+      : entries;
     const serializedEntries = canonicalJson(entries);
+    const originalInventory = canonicalJson(originalEntries);
     if (
-      serializedEntries !== canonicalJson(expected) ||
+      originalInventory !== canonicalJson(expected) ||
       serializedEntries !==
         canonicalJson(opened.inventoryGmailSelectedLoadExecution()) ||
       canonicalJson(catalog) !==
@@ -191,13 +206,30 @@ export function readThirdSelectedLoadInterruptionEvidence(
       executionBaselineSha256: sha256(executionBaseline),
       completedPrefixSha256: baseline.completedPrefixSha256,
       journalSha256: delta.journalSha256,
-      inventorySha256: sha256(serializedEntries),
+      inventorySha256: sha256(originalInventory),
       backupSha256,
       reportSha256: plan.receipt.reportSha256,
       backupSize: backup.length,
       previousOwner: owner,
     };
-    return { gap, lease };
+    return {
+      gap,
+      lease,
+      root,
+      opened,
+      loadPath,
+      catalog,
+      journal,
+      entries,
+      effective,
+      baseline,
+      backup,
+      report,
+      reportPath,
+      sqlPaths,
+      sqlIdentities,
+      installed,
+    };
   } catch {
     return invalid();
   }

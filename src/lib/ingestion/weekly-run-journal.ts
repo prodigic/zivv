@@ -923,7 +923,7 @@ export class WeeklyRunJournal {
     return this.transaction(() => this.takeLease(scope, ttlMs), "read");
   }
 
-  /** Commit B's retry fence while the exact catalog writer guard is still held. */
+  /** Commit a selected-load retry fence while the exact catalog writer guard is still held. */
   async acquireSelectedLoadRetry(
     scope: string,
     ttlMs: number
@@ -943,6 +943,7 @@ export class WeeklyRunJournal {
         join(directory, "ledger.sqlite"),
         async () => {
           assertOperatorInstallationWritable(directory, "capture-journal");
+          this.captureEffect("read");
           const lease = this.takeLease(scope, ttlMs);
           assertOperatorInstallationWritable(directory, "capture-journal");
           this.captureEffect("read");
