@@ -57,6 +57,7 @@ type ThirdGapSource =
       resumeIntent?: Buffer;
       successor?: Buffer;
       continuation?: Buffer;
+      acquiredContinuation?: true;
     };
 
 function readThirdSelectedLoadGap(
@@ -121,6 +122,24 @@ function readThirdSelectedLoadGap(
     const sqlIdentities = canonicalJson(sqlPaths.map(sqliteIdentity));
     const catalog = readCanonicalSqliteLedgerReadOnly(catalogPath);
     const journal = readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+    let continuationAcquisition;
+    if (source.kind === "backup-refresh" && source.acquiredContinuation) {
+      if (
+        !continuationTail?.observed.target ||
+        continuationTail.observed.candidate
+      )
+        return invalid();
+      const { record } = continuationTail;
+      continuationAcquisition = reconstructSelectedLoadAcquiredIntentJournal({
+        observedJournal: journal,
+        intent: {
+          ...record,
+          previousOwner: record.evidence.previousOwner,
+          journalSha256: record.evidence.observedJournalSha256,
+        },
+      });
+    }
+    const parentJournal = continuationAcquisition?.previousJournal ?? journal;
     if (catalog.generation !== baseline.generation + 1) return invalid();
     assertSelectedGmailLoadCatalog(
       plan,
@@ -143,7 +162,7 @@ function readThirdSelectedLoadGap(
         : undefined;
     const successorAcquisition = successorIntent
       ? reconstructSelectedLoadAcquiredIntentJournal({
-          observedJournal: journal,
+          observedJournal: parentJournal,
           intent: {
             ...successorIntent,
             journalSha256: successorIntent.observedJournalSha256,
@@ -152,11 +171,12 @@ function readThirdSelectedLoadGap(
       : undefined;
     const acquired = retryIntent
       ? reconstructSelectedLoadAcquiredIntentJournal({
-          observedJournal: successorAcquisition?.previousJournal ?? journal,
+          observedJournal:
+            successorAcquisition?.previousJournal ?? parentJournal,
           intent: retryIntent,
         })
       : undefined;
-    const originalJournal = acquired?.previousJournal ?? journal;
+    const originalJournal = acquired?.previousJournal ?? parentJournal;
 
     const production = "prodigic/zivv/production";
     const prior = validateWeeklyJournalRecoverySnapshot(effective.journal);
@@ -344,7 +364,7 @@ function readThirdSelectedLoadGap(
         owner: retryOwner,
         lease: retryLease,
         intentSha256: sha256(resumeIntent),
-        observedJournalSha256: sha256(journal),
+        observedJournalSha256: sha256(parentJournal),
         observedInventorySha256: sha256(canonicalJson(acquiredEntries)),
       };
     }
@@ -356,7 +376,7 @@ function readThirdSelectedLoadGap(
           gapSha256: sha256(canonicalJson(gap)),
           resumeIntentSha256: resumeIntent ? sha256(resumeIntent) : null,
           successorSha256: suppliedSuccessor ? sha256(suppliedSuccessor) : null,
-          observedJournalSha256: sha256(journal),
+          observedJournalSha256: sha256(parentJournal),
           observedInventorySha256: sha256(canonicalJson(backupEntries)),
           backupState: backupRefresh.state,
           stagedBackupPath: backupRefresh.stagedBackupPath,
@@ -406,6 +426,7 @@ function readThirdSelectedLoadGap(
       backupRefresh,
       backupContinuation,
       continuationTail,
+      continuationAcquisition,
       report,
       reportPath,
       sqlPaths,
@@ -547,6 +568,62 @@ export function inspectThirdSelectedLoadInterruption(
   return {
     status: "third-load-committed-interrupted" as const,
     ...report,
+    lease,
+    activationAllowed: false as const,
+    captureAllowed: false as const,
+    loadAllowed: false as const,
+    freezeAllowed: false as const,
+  };
+}
+
+/** Verify the installed continuation's exact acquired fence before any load artifact. */
+export function inspectThirdSelectedLoadBackupContinuationAcquired(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  continuation: Buffer,
+  resumeIntent?: Buffer,
+  successor?: Buffer
+) {
+  const evidence = readThirdSelectedLoadGap(input, executionBaseline, {
+    kind: "backup-refresh",
+    resumeIntent,
+    successor,
+    continuation,
+    acquiredContinuation: true,
+  });
+  const {
+    gap,
+    continuationAcquisition,
+    continuationTail,
+    backupContinuation,
+    backupRefresh,
+  } = evidence;
+  if (
+    !continuationAcquisition ||
+    !continuationTail ||
+    !backupContinuation ||
+    backupRefresh?.state !== "installed" ||
+    canonicalJson(backupContinuation) !==
+      canonicalJson(continuationTail.record.evidence)
+  )
+    return invalid();
+
+  const { observedOwner } = continuationAcquisition;
+  const lease = observeSelectedLoadLease(observedOwner.expiresAtEpochMs);
+  if (lease.observedAtEpochMs < continuationTail.record.startedAtEpochMs)
+    return invalid();
+  return {
+    status: "third-load-backup-continuation-acquired" as const,
+    runId: gap.runId,
+    generation: gap.generation,
+    ledgerRevision: gap.ledgerRevision,
+    continuationSha256: sha256(continuation),
+    priorJournalSha256: backupContinuation.observedJournalSha256,
+    observedJournalSha256: sha256(evidence.journal),
+    observedInventorySha256: sha256(canonicalJson(evidence.entries)),
+    snapshotSha256: backupContinuation.snapshotSha256,
+    snapshotSize: backupContinuation.snapshotSize,
+    fence: observedOwner.fence,
     lease,
     activationAllowed: false as const,
     captureAllowed: false as const,

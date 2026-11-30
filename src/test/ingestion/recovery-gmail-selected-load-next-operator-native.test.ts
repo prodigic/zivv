@@ -77,6 +77,12 @@ it(
   () => rehearseThirdSelectedLoad("backup-installed")
 );
 
+it.skipIf(process.platform !== "win32")(
+  "inspects an acquired third backup continuation without another load",
+  { timeout: 1_380_000 },
+  () => rehearseThirdSelectedLoad("backup-continuation-acquired")
+);
+
 async function stopThirdSelectedLoadTestChild(
   root: string,
   script: string,
@@ -150,6 +156,7 @@ async function rehearseThirdSelectedLoad(
     | "acquired-retry"
     | "backup-flushed"
     | "backup-installed"
+    | "backup-continuation-acquired"
 ) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
@@ -1603,7 +1610,11 @@ async function rehearseThirdSelectedLoad(
           false
         );
 
-        if (scenario === "backup-flushed" || scenario === "backup-installed") {
+        if (
+          scenario === "backup-flushed" ||
+          scenario === "backup-installed" ||
+          scenario === "backup-continuation-acquired"
+        ) {
           const successorFraming = pathToFileURL(
             join(
               root,
@@ -1841,6 +1852,113 @@ async function rehearseThirdSelectedLoad(
             thirdDirectory,
             "backup-continuation.json"
           );
+          if (scenario === "backup-continuation-acquired") {
+            const continuationFraming = pathToFileURL(
+              join(
+                root,
+                "checkout/dist/lib/ingestion/recovery-gmail-selected-load-third-backup-continuation-framing.js"
+              )
+            ).href;
+            const acquireProbe = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(continuationFraming)});const chunks=[];for await(const c of process.stdin)chunks.push(c);await e.resumeRecoveredGmailThirdSelectedLoadBackupContinuationForTest(f.decodeThirdSelectedLoadBackupContinuationFrame(Buffer.concat(chunks)),"lease-acquired");}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
+            await stopThirdSelectedLoadTestChild(
+              root,
+              acquireProbe,
+              "SELECTED_LOAD_TEST_LEASE_ACQUIRED",
+              encodeThirdSelectedLoadBackupContinuationFrame({
+                input: installInput,
+                executionBaseline: freshStart,
+                resumeIntent: resumeBytes,
+                successor: successorBytes,
+                continuation: continuationBytes,
+              })
+            );
+            const acquiredJournal =
+              readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+            const acquiredState =
+              validateWeeklyJournalRecoverySnapshot(acquiredJournal);
+            const gapState = held;
+            expect({
+              ...acquiredState,
+              digest: gapState.digest,
+              ownership: gapState.ownership,
+            }).toEqual(gapState);
+            expect(otherOwners(acquiredState.ownership)).toEqual(
+              otherOwners(gapState.ownership)
+            );
+            const acquiredOwner = acquiredState.ownership.find(
+              ({ scope }) => scope === continuation.evidence.previousOwner.scope
+            );
+            expect(acquiredOwner).toMatchObject({
+              owner: continuation.owner,
+              fence: continuation.fence,
+            });
+            expect(acquiredOwner!.expiresAtEpochMs).toBeGreaterThan(Date.now());
+            expect(acquiredOwner!.expiresAtEpochMs).toBeLessThanOrEqual(
+              continuation.deadlineEpochMs
+            );
+            const acquiredFiles = inventory();
+            const acquiredCatalogHash = digest(readFileSync(catalogPath));
+            const inspect =
+              "inspect-third-selected-load-backup-continuation-acquired";
+            const acquiredReport = success(inspect, continuationArgs);
+            expect(acquiredReport).toMatchObject({
+              status: "third-load-backup-continuation-acquired",
+              runId: thirdInspection.runId,
+              generation: 4,
+              ledgerRevision: report.ledgerRevision,
+              continuationSha256: digest(continuationBytes),
+              priorJournalSha256: continuation.evidence.observedJournalSha256,
+              observedJournalSha256: digest(acquiredJournal),
+              observedInventorySha256: digest(canonicalJson(acquiredFiles)),
+              snapshotSha256: digest(refreshed),
+              snapshotSize: refreshed.length,
+              fence: continuation.fence,
+              lease: {
+                status: "active",
+                expiresAtEpochMs: acquiredOwner!.expiresAtEpochMs,
+                loadAllowed: false,
+              },
+              activationAllowed: false,
+              captureAllowed: false,
+              loadAllowed: false,
+              freezeAllowed: false,
+            });
+            const { lease: _lease, ...stableReport } = acquiredReport;
+            expect(success(inspect, continuationArgs)).toEqual({
+              ...stableReport,
+              lease: {
+                status: "active",
+                expiresAtEpochMs: acquiredOwner!.expiresAtEpochMs,
+                observedAtEpochMs: expect.any(Number),
+                loadAllowed: false,
+              },
+            });
+            const badInspection = run(inspect, [
+              ...continuationArgs.slice(0, -1),
+              badContinuationPath,
+            ]);
+            expect(badInspection.status).toBe(1);
+            expect(badInspection.stdout).toBe("");
+            expect(readFileSync(badContinuationPath)).toEqual(badContinuation);
+            expect(readFileSync(retainedContinuation)).toEqual(
+              continuationBytes
+            );
+            expect(readFileSync(installerBackupPath)).toEqual(refreshed);
+            expect(readFileSync(importReportPath)).toEqual(importReportBytes);
+            expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+              committed
+            );
+            expect(digest(readFileSync(catalogPath))).toBe(acquiredCatalogHash);
+            expect(
+              readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
+            ).toEqual(acquiredJournal);
+            expect(inventory()).toEqual(acquiredFiles);
+            expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
+              false
+            );
+            preserve = false;
+            return;
+          }
           if (flushed) {
             const continuationFraming = pathToFileURL(
               join(

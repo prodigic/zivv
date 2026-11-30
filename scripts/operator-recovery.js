@@ -63,6 +63,7 @@ const thirdSelectedLoadStartCommands = [
   "inspect-third-selected-load-backup-interruption",
   "prepare-third-selected-load-backup-continuation",
   "resume-third-selected-load-backup-continuation",
+  "inspect-third-selected-load-backup-continuation-acquired",
   "prepare-third-selected-load-retry-successor",
   "resume-third-selected-load-retry-successor",
   "prepare-third-selected-load-resume",
@@ -345,9 +346,13 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             "inspect-third-selected-load-backup-interruption",
             "prepare-third-selected-load-backup-continuation",
             "resume-third-selected-load-backup-continuation",
+            "inspect-third-selected-load-backup-continuation-acquired",
           ].includes(command)
         ) {
-          const { inspectThirdSelectedLoadBackupInterruption } =
+          const {
+            inspectThirdSelectedLoadBackupInterruption,
+            inspectThirdSelectedLoadBackupContinuationAcquired,
+          } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
           const { maxThirdSelectedLoadResumeIntentBytes } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js");
@@ -373,18 +378,34 @@ async function runThirdSelectedLoadCommand(command, family, options) {
                 successor,
                 options["third-backup-continuation-file"]
               );
-            if (command === "resume-third-selected-load-backup-continuation") {
+            if (
+              command === "resume-third-selected-load-backup-continuation" ||
+              command ===
+                "inspect-third-selected-load-backup-continuation-acquired"
+            ) {
               const { maxThirdSelectedLoadBackupContinuationBytes } =
                 await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js");
-              const {
-                runOperatorRecoveryGmailThirdSelectedLoadBackupContinuation,
-              } =
-                await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
+
               const continuation = privateInput(
                 options["third-backup-continuation-file"],
                 maxThirdSelectedLoadBackupContinuationBytes
               );
               try {
+                if (
+                  command ===
+                  "inspect-third-selected-load-backup-continuation-acquired"
+                )
+                  return inspectThirdSelectedLoadBackupContinuationAcquired(
+                    input,
+                    executionBaseline,
+                    continuation,
+                    resumeIntent,
+                    successor
+                  );
+                const {
+                  runOperatorRecoveryGmailThirdSelectedLoadBackupContinuation,
+                } =
+                  await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
                 return await runOperatorRecoveryGmailThirdSelectedLoadBackupContinuation(
                   {
                     input,
@@ -857,6 +878,7 @@ try {
                                 "inspect-third-selected-load-backup-interruption",
                                 "prepare-third-selected-load-backup-continuation",
                                 "resume-third-selected-load-backup-continuation",
+                                "inspect-third-selected-load-backup-continuation-acquired",
                               ].includes(command)
                                 ? options["third-retry-successor-file"]
                                   ? [
@@ -870,6 +892,7 @@ try {
                               ...([
                                 "prepare-third-selected-load-backup-continuation",
                                 "resume-third-selected-load-backup-continuation",
+                                "inspect-third-selected-load-backup-continuation-acquired",
                               ].includes(command)
                                 ? ["third-backup-continuation-file"]
                                 : []),
