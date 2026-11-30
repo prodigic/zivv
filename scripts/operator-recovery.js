@@ -63,6 +63,7 @@ const thirdSelectedLoadStartCommands = [
   "prepare-third-selected-load-start",
   "install-third-selected-load-start",
   "execute-third-selected-load",
+  "inspect-third-selected-load-interruption",
 ];
 
 const thirdSelectedLoadCommands = [
@@ -203,6 +204,11 @@ async function runThirdSelectedLoadCommand(command, family, options) {
           path,
           maxThirdSelectedLoadBaselineBytes
         );
+        if (command === "inspect-third-selected-load-interruption") {
+          const { inspectThirdSelectedLoadInterruption } =
+            await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
+          return inspectThirdSelectedLoadInterruption(input, executionBaseline);
+        }
         const {
           runOperatorRecoveryGmailThirdStartInstallation,
           runOperatorRecoveryGmailThirdSelectedLoadExecution,
