@@ -706,3 +706,12 @@ observed journal and complete inventory. It keeps the original signed retry
 as the authority for the prior catalog and report. Repeating preparation
 returns the same valid record while its evidence and deadline match. A future
 worker must recheck the live state under both writer guards before using it.
+
+`resume-third-selected-load-retry-successor` consumes that detached successor.
+The launcher and retained worker independently authenticate the two records.
+The worker pins the exact acquired journal and catalog under both writer
+guards, settles only the selected successor, and takes its authorized fence.
+It preserves the committed catalog and import report and refreshes the
+encrypted backup before settling. Independent readback verifies the released
+result against both ownership transitions. Replaying through the successor,
+original retry, or third-load execution command returns the retained result.

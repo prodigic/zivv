@@ -59,7 +59,7 @@ it("prepares, installs, loads and replays one distinct retained receipt through 
 it("recovers a third postcommit interruption through both staged retry crashes", () =>
   rehearseThirdSelectedLoad("staged-retry"));
 
-it("prepares one detached successor after an acquired third retry expires", () =>
+it("executes the signed successor of an expired third retry", () =>
   rehearseThirdSelectedLoad("acquired-retry"));
 
 async function stopThirdSelectedLoadTestChild(
@@ -1580,6 +1580,92 @@ async function rehearseThirdSelectedLoad(
         expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
           false
         );
+
+        const executeSuccessor = "resume-third-selected-load-retry-successor";
+        const badExecution = run(executeSuccessor, [
+          ...successorArgs.slice(0, -1),
+          badSuccessorPath,
+        ]);
+        expect(badExecution.status).toBe(1);
+        expect(badExecution.stdout).toBe("");
+        expect(inventory()).toEqual(acquiredInventory);
+        expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+          observedJournal
+        );
+        const completed = success(executeSuccessor, successorArgs);
+        expect(completed).toMatchObject({
+          status: "selected-load-complete",
+          runId: thirdInspection.runId,
+          generation: 4,
+          admissionSha256: digest(thirdAdmission),
+          activationAllowed: false,
+          captureAllowed: false,
+          loadAllowed: false,
+        });
+        const installedSuccessor = join(
+          thirdDirectory,
+          "resume-successor-00001.json"
+        );
+        expect(readFileSync(installedSuccessor)).toEqual(successorBytes);
+        expect(lstatSync(installedSuccessor).nlink).toBe(1);
+        expect(readdirSync(installedSuccessor + "-stage")).toEqual([]);
+        expect(readFileSync(retryTarget)).toEqual(resumeBytes);
+        expect(readdirSync(retryStage)).toEqual([]);
+        const finalJournal =
+          readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+        const released = validateWeeklyJournalRecoverySnapshot(finalJournal);
+        expect(otherOwners(released.ownership)).toEqual(
+          otherOwners(observed.ownership)
+        );
+        expect(
+          released.ownership.find(
+            ({ scope }) => scope === intent.previousOwner.scope
+          )
+        ).toEqual({
+          scope: intent.previousOwner.scope,
+          owner: successor.owner,
+          fence: successor.fence,
+          expiresAtEpochMs: 0,
+        });
+        expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+          committed
+        );
+        expect(readFileSync(importReportPath)).toEqual(importReportBytes);
+        const restoredBackup = readFileSync(installerBackupPath);
+        expect(
+          decryptLedgerSnapshot(restoredBackup, family.prior.recoveryKey)
+        ).toEqual(committed.ledger);
+        const finalInventory = inventory();
+        expect(
+          finalInventory.filter(({ path }) =>
+            [String(firstResult.runId), String(loaded.runId)].some((runId) =>
+              path.startsWith(`recovery-gmail-load/${runId}/`)
+            )
+          )
+        ).toEqual(predecessorEntries);
+        const finalCatalogSha256 = digest(readFileSync(catalogPath));
+        expect(success(executeSuccessor, successorArgs)).toEqual(completed);
+        expect(success("resume-third-selected-load", resumeArgs)).toEqual({
+          ...completed,
+          command: "resume-third-selected-load",
+        });
+        expect(success("execute-third-selected-load", startArgs)).toEqual({
+          ...completed,
+          command: "execute-third-selected-load",
+        });
+        const badReplay = run(executeSuccessor, [
+          ...successorArgs.slice(0, -1),
+          badSuccessorPath,
+        ]);
+        expect(badReplay.status).toBe(1);
+        expect(badReplay.stdout).toBe("");
+        expect(inventory()).toEqual(finalInventory);
+        expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+          finalJournal
+        );
+        expect(digest(readFileSync(catalogPath))).toBe(finalCatalogSha256);
+        expect(readFileSync(installerBackupPath)).toEqual(restoredBackup);
+        expect(readFileSync(importReportPath)).toEqual(importReportBytes);
         preserve = false;
         return;
       }

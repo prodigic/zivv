@@ -133,21 +133,36 @@ import {
   type WeeklyJournalRecoverySnapshot,
 } from "./weekly-run-journal.js";
 import { sha256 } from "./steve-preflight.js";
-import { readThirdSelectedLoadInterruptionEvidence } from "./recovery-gmail-selected-load-third-gap.js";
+import {
+  readThirdSelectedLoadAcquiredRetryEvidence,
+  readThirdSelectedLoadInterruptionEvidence,
+} from "./recovery-gmail-selected-load-third-gap.js";
 import {
   decodeThirdSelectedLoadResumeFrame,
   encodeThirdSelectedLoadResumeFrame,
   type RecoveryGmailThirdSelectedLoadResumeFrameInput,
 } from "./recovery-gmail-selected-load-third-resume-framing.js";
 import {
+  maxThirdSelectedLoadResumeIntentBytes,
   thirdSelectedLoadResumeGap,
   verifyThirdSelectedLoadResumeIntent,
 } from "./recovery-gmail-selected-load-third-resume-intent.js";
+import {
+  decodeThirdSelectedLoadSuccessorFrame,
+  encodeThirdSelectedLoadSuccessorFrame,
+  type RecoveryGmailThirdSelectedLoadSuccessorFrameInput,
+} from "./recovery-gmail-selected-load-third-successor-framing.js";
+import {
+  assertThirdSelectedLoadRetrySuccessorCurrent,
+  maxThirdSelectedLoadRetrySuccessorBytes,
+  verifyThirdSelectedLoadRetrySuccessor,
+} from "./recovery-gmail-selected-load-third-retry-successor.js";
 
 export const recoveryGmailSelectedLoadExecutorVersion = 1;
 export const recoveryGmailThirdSelectedLoadInstallerVersion = 1;
 export const recoveryGmailThirdSelectedLoadExecutorVersion = 1;
 export const recoveryGmailThirdSelectedLoadResumeVersion = 1;
+export const recoveryGmailThirdSelectedLoadSuccessorVersion = 1;
 export const recoveryGmailThirdStartInstallerVersion = 1;
 const production = "prodigic/zivv/production";
 const sqlFiles = /^operator\/(?:ledger|weekly-runs)\.sqlite(?:-wal|-shm)?$/;
@@ -195,6 +210,7 @@ interface Scope {
   finish?: (state: WeeklyRunState, snapshot: Buffer) => Promise<void>;
   assertCompletionFiles?: () => void;
   active: boolean;
+  notBefore?: number;
   deadline: number;
   startedAt: number;
   root: string;
@@ -232,7 +248,11 @@ function fail(): never {
 }
 function current(): Scope | undefined {
   const scope = scopes.getStore();
-  if (scope && (!scope.active || Date.now() >= scope.deadline)) fail();
+  if (scope) {
+    const now = Date.now();
+    if (!scope.active || now < (scope.notBefore ?? 0) || now >= scope.deadline)
+      fail();
+  }
   return scope;
 }
 export function hasSelectedGmailLoadExecution(): boolean {
@@ -1960,27 +1980,52 @@ export function executeRecoveredGmailThirdSelectedLoadForTest(
   return executeThirdSelectedLoad(input, signedStart, "catalog-committed");
 }
 async function resumeThirdSelectedLoad(
-  supplied: RecoveryGmailThirdSelectedLoadResumeFrameInput,
+  wire: Buffer,
+  format: "resume" | "successor",
   testPause?: "intent-flushed" | "intent-linked" | "lease-acquired"
 ) {
-  assertNoSelectedGmailLoadExecution();
-  assertNoSelectedLoadInstallation();
-  assertNoRecoveredGmailCapture();
-  const wire = encodeThirdSelectedLoadResumeFrame(supplied);
   let input: RecoveryGmailThirdSelectedLoadResumeFrameInput | undefined;
+  let successorBytes: Buffer | undefined;
   let scope: Scope | undefined;
   try {
-    input = decodeThirdSelectedLoadResumeFrame(wire);
+    assertNoSelectedGmailLoadExecution();
+    assertNoSelectedLoadInstallation();
+    assertNoRecoveredGmailCapture();
+    if (format === "successor") {
+      const decoded = decodeThirdSelectedLoadSuccessorFrame(wire);
+      input = decoded;
+      successorBytes = decoded.successor;
+    } else {
+      input = decodeThirdSelectedLoadResumeFrame(wire);
+    }
     const { resumeIntent, executionBaseline } = input;
     const { prior } = input.input.family;
     const key = prior.recoveryKey;
     assertRetainedSelectedLoadExecutor(prior.destination);
-    const intent = verifyThirdSelectedLoadResumeIntent(resumeIntent, key);
-    const evidence = readThirdSelectedLoadInterruptionEvidence(
-      input.input,
-      executionBaseline,
-      resumeIntent
+    const originalIntent = verifyThirdSelectedLoadResumeIntent(
+      resumeIntent,
+      key
     );
+    const successor = successorBytes
+      ? verifyThirdSelectedLoadRetrySuccessor(successorBytes, resumeIntent, key)
+      : undefined;
+    const evidence = successorBytes
+      ? readThirdSelectedLoadAcquiredRetryEvidence(
+          input.input,
+          executionBaseline,
+          resumeIntent,
+          successorBytes
+        )
+      : readThirdSelectedLoadInterruptionEvidence(
+          input.input,
+          executionBaseline,
+          resumeIntent
+        );
+    const intent = successor ?? originalIntent;
+    const bytes = successorBytes ?? resumeIntent;
+    const limit = successor
+      ? maxThirdSelectedLoadRetrySuccessorBytes
+      : maxThirdSelectedLoadResumeIntentBytes;
     const {
       gap,
       lease,
@@ -1998,13 +2043,21 @@ async function resumeThirdSelectedLoad(
       sqlIdentities,
       resumeTail,
     } = evidence;
-    if (!resumeTail) return fail();
+    const tail = successor ? evidence.successorTail : resumeTail;
+    if (!tail) return fail();
     const now = Date.now();
-    if (lease.status !== "expired")
-      throw Error("THIRD_SELECTED_LOAD_LEASE_NOT_EXPIRED");
-    if (now < intent.startedAtEpochMs || now >= intent.deadlineEpochMs)
-      return fail();
-    same(thirdSelectedLoadResumeGap(intent), gap);
+    if (successor) {
+      const acquired = evidence.acquiredRetry;
+      if (!acquired || acquired.lease.status === "active")
+        throw Error("THIRD_SELECTED_LOAD_RETRY_LEASE_NOT_EXPIRED");
+      assertThirdSelectedLoadRetrySuccessorCurrent(successor, acquired, now);
+    } else {
+      if (lease.status !== "expired")
+        throw Error("THIRD_SELECTED_LOAD_LEASE_NOT_EXPIRED");
+      if (now < intent.startedAtEpochMs || now >= intent.deadlineEpochMs)
+        return fail();
+    }
+    same(thirdSelectedLoadResumeGap(originalIntent), gap);
 
     const root = join(destination, "checkout");
     const operator = join(destination, "operator");
@@ -2017,7 +2070,7 @@ async function resumeThirdSelectedLoad(
       destination,
       gap.runId
     );
-    const { path: retryPath, stage: retryStage, observed } = resumeTail;
+    const { path: retryPath, stage: retryStage, observed } = tail;
     const path = join(destination, retryPath);
     const stage = join(destination, retryStage);
     const staged = observed.candidate;
@@ -2027,7 +2080,7 @@ async function resumeThirdSelectedLoad(
     const backupFile = join(root, "data/ingestion/backups/ledger.snapshot.enc");
     const reportFile = join(destination, reportPath);
     const files = new Map([
-      [path, resumeIntent],
+      [path, bytes],
       [backupFile, backup],
       [reportFile, report],
     ]);
@@ -2047,16 +2100,18 @@ async function resumeThirdSelectedLoad(
     const attempt: Scope = {
       active: true,
       chunkPauseTest: testPause,
+      ...(successor ? { successor: { path } } : {}),
       phase: "evidence",
       evidenceGuard: true,
       readOnlyCatalog: true,
       resume: {
         observedJournal: validateWeeklyJournalRecoverySnapshot(journal),
-        previousOwner: gap.previousOwner,
+        previousOwner: intent.previousOwner,
         gateComplete: false,
         precommitRollback: false,
       },
       priorLoadFamilySha256: gap.completedPrefixSha256,
+      notBefore: intent.startedAtEpochMs,
       deadline: intent.deadlineEpochMs,
       startedAt: baseline.startedAtEpochMs,
       root,
@@ -2107,10 +2162,10 @@ async function resumeThirdSelectedLoad(
         for (const entry of originalEntries.values()) {
           if (present.has(entry.path)) continue;
           if (!settling || !staged || entry.path !== stagedPath) fail();
-          const installed = inspectRecoveryInstalledFile(path, stage, 8192);
+          const installed = inspectRecoveryInstalledFile(path, stage, limit);
           if (
             installed.candidate ||
-            !installed.target?.bytes.equals(resumeIntent) ||
+            !installed.target?.bytes.equals(bytes) ||
             installed.target.dev !== staged.dev ||
             installed.target.ino !== staged.ino
           )
@@ -2149,30 +2204,36 @@ async function resumeThirdSelectedLoad(
           !readWeeklyJournalRecoverySnapshotInTransaction(guard).equals(
             journal
           ) ||
-          gap.previousOwner.expiresAtEpochMs >= Date.now()
+          intent.previousOwner.expiresAtEpochMs >= Date.now()
         )
           return fail();
         await withCanonicalStoreTransaction(catalogPath, catalog, async () => {
           same(opened.inventoryGmailSelectedLoadExecution(), entries);
           attempt.assertCurrent();
-          if (Date.now() >= intent.deadlineEpochMs) fail();
-          same(inspectRecoveryInstalledFile(path, stage, 8192), observed);
+          const guardedNow = Date.now();
+          if (
+            guardedNow < intent.startedAtEpochMs ||
+            guardedNow >= intent.deadlineEpochMs ||
+            guardedNow <= intent.previousOwner.expiresAtEpochMs
+          )
+            fail();
+          same(inspectRecoveryInstalledFile(path, stage, limit), observed);
           settling = true;
           if (staged) {
             readRecoveryInstalledFile(
               path,
               stage,
-              (bytes) => {
-                if (!bytes.equals(resumeIntent)) fail();
+              (candidate) => {
+                if (!candidate.equals(bytes)) fail();
               },
               staged
             );
           } else if (!observed.target) {
-            installRecoveryIntent(path, resumeIntent, stage);
+            installRecoveryIntent(path, bytes, stage);
           }
-          const settled = inspectRecoveryInstalledFile(path, stage, 8192);
+          const settled = inspectRecoveryInstalledFile(path, stage, limit);
           if (
-            !settled.target?.bytes.equals(resumeIntent) ||
+            !settled.target?.bytes.equals(bytes) ||
             settled.candidate ||
             (staged &&
               (settled.target.dev !== staged.dev ||
@@ -2183,15 +2244,15 @@ async function resumeThirdSelectedLoad(
           originalEntries.set(retryPath, {
             path: retryPath,
             kind: "file",
-            size: resumeIntent.length,
-            sha256: sha256(resumeIntent),
+            size: bytes.length,
+            sha256: sha256(bytes),
           });
           originalEntries.set(retryStage, {
             path: retryStage,
             kind: "directory",
           });
           retrySettled = true;
-          attempt.readonlyFiles.set(path, resumeIntent);
+          attempt.readonlyFiles.set(path, bytes);
           attempt.assertCurrent();
         });
         if (
@@ -2209,7 +2270,7 @@ async function resumeThirdSelectedLoad(
       return finishSelectedLoadWithWeeklyRunner(attempt, opened, {
         admissionSha256: gap.admissionSha256,
         executionBaselineSha256: gap.executionBaselineSha256,
-        successorSha256: sha256(resumeIntent),
+        successorSha256: sha256(bytes),
       });
     });
   } finally {
@@ -2222,6 +2283,7 @@ async function resumeThirdSelectedLoad(
     input?.input.admission.fill(0);
     input?.executionBaseline.fill(0);
     input?.resumeIntent.fill(0);
+    successorBytes?.fill(0);
     wire.fill(0);
   }
 }
@@ -2230,7 +2292,20 @@ async function resumeThirdSelectedLoad(
 export function resumeRecoveredGmailThirdSelectedLoad(
   input: RecoveryGmailThirdSelectedLoadResumeFrameInput
 ) {
-  return resumeThirdSelectedLoad(input);
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadResumeFrame(input),
+    "resume"
+  );
+}
+
+/** Apply the detached successor of an expired, already acquired third retry. */
+export function resumeRecoveredGmailThirdSelectedLoadSuccessor(
+  input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadSuccessorFrame(input),
+    "successor"
+  );
 }
 
 /** Stop a disposable fixture at the retry intent or ownership boundary. */
@@ -2238,7 +2313,11 @@ export function resumeRecoveredGmailThirdSelectedLoadForTest(
   input: RecoveryGmailThirdSelectedLoadResumeFrameInput,
   point: "intent-flushed" | "intent-linked" | "lease-acquired"
 ) {
-  return resumeThirdSelectedLoad(input, point);
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadResumeFrame(input),
+    "resume",
+    point
+  );
 }
 
 /** Execute a distinct installed second receipt against the released first load. */
