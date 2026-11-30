@@ -14,6 +14,7 @@ import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-r
 import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-selected-load-third-framing.js";
 import { proveThirdSelectedLoadResumeCompletion } from "./recovery-gmail-selected-load-third-resume-completion.js";
 import { readInstalledThirdSelectedLoadResumeIntent } from "./recovery-gmail-selected-load-third-resume-intent.js";
+import { readInstalledThirdSelectedLoadRetrySuccessor } from "./recovery-gmail-selected-load-third-successor-tail.js";
 import { readThirdSelectedLoadPlanFromHistory } from "./recovery-gmail-selected-load-third-start.js";
 import { verifySelectedLoadResult } from "./recovery-gmail-selected-result-proof.js";
 import { openPreparedRuntimeForAdmission } from "./recovery-runtime.js";
@@ -38,7 +39,8 @@ function invalid(): never {
 export function inspectThirdSelectedLoadCompletion(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
-  expectedResumeIntent?: Buffer
+  expectedResumeIntent?: Buffer,
+  expectedSuccessor?: Buffer
 ) {
   try {
     const start = readThirdSelectedLoadPlanFromHistory(
@@ -143,9 +145,19 @@ export function inspectThirdSelectedLoadCompletion(
     );
     if (expectedResumeIntent && !saved?.bytes.equals(expectedResumeIntent))
       return invalid();
+    const successor = readInstalledThirdSelectedLoadRetrySuccessor(
+      loadPath,
+      entries,
+      read,
+      saved?.bytes,
+      key
+    );
+    if (expectedSuccessor && !successor?.bytes.equals(expectedSuccessor))
+      return invalid();
     const resumed = saved
       ? proveThirdSelectedLoadResumeCompletion({
           saved,
+          successor,
           start,
           executionBaseline,
           completion: completion.fields,

@@ -11,6 +11,7 @@ import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-r
 import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-selected-load-third-framing.js";
 import { maxThirdSelectedLoadBaselineBytes } from "./recovery-gmail-selected-load-third-start-framing.js";
 import { readThirdSelectedLoadPlanFromHistory } from "./recovery-gmail-selected-load-third-start.js";
+import { observeThirdSelectedLoadRetrySuccessorTail } from "./recovery-gmail-selected-load-third-successor-tail.js";
 import {
   observeThirdSelectedLoadResumeIntentTail,
   thirdSelectedLoadResumeGap,
@@ -43,7 +44,7 @@ function sqliteIdentity(path: string) {
 
 type ThirdGapSource =
   | { kind: "original"; resumeIntent?: Buffer }
-  | { kind: "acquired-retry"; resumeIntent: Buffer };
+  | { kind: "acquired-retry"; resumeIntent: Buffer; successor?: Buffer };
 
 function readThirdSelectedLoadGap(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
@@ -202,9 +203,23 @@ function readThirdSelectedLoadGap(
           key
         )
       : undefined;
-    const originalEntries = resumeTail
-      ? entries.filter(({ path }) => !resumeTail.paths.has(path))
+    const successorTail =
+      source.kind === "acquired-retry" && source.successor
+        ? observeThirdSelectedLoadRetrySuccessorTail(
+            root,
+            loadPath,
+            entries,
+            source.resumeIntent,
+            source.successor,
+            key
+          )
+        : undefined;
+    const acquiredEntries = successorTail
+      ? entries.filter(({ path }) => !successorTail.paths.has(path))
       : entries;
+    const originalEntries = resumeTail
+      ? acquiredEntries.filter(({ path }) => !resumeTail.paths.has(path))
+      : acquiredEntries;
     const serializedEntries = canonicalJson(entries);
     const originalInventory = canonicalJson(originalEntries);
     if (
@@ -260,7 +275,7 @@ function readThirdSelectedLoadGap(
         lease: retryLease,
         intentSha256: sha256(resumeIntent),
         observedJournalSha256: sha256(journal),
-        observedInventorySha256: sha256(serializedEntries),
+        observedInventorySha256: sha256(canonicalJson(acquiredEntries)),
       };
     }
     return {
@@ -280,6 +295,7 @@ function readThirdSelectedLoadGap(
       sqlPaths,
       sqlIdentities,
       resumeTail,
+      successorTail,
       acquiredRetry,
     };
   } catch {
@@ -304,11 +320,13 @@ export function readThirdSelectedLoadInterruptionEvidence(
 export function readThirdSelectedLoadAcquiredRetryEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
-  resumeIntent: Buffer
+  resumeIntent: Buffer,
+  successor?: Buffer
 ) {
   const evidence = readThirdSelectedLoadGap(input, executionBaseline, {
     kind: "acquired-retry",
     resumeIntent,
+    successor,
   });
   if (!evidence.acquiredRetry) return invalid();
   return { ...evidence, acquiredRetry: evidence.acquiredRetry };

@@ -61,6 +61,7 @@ const thirdSelectedLoadStartCommands = [
   "inspect-third-selected-load-interruption",
   "inspect-third-selected-load-acquired-retry",
   "prepare-third-selected-load-retry-successor",
+  "resume-third-selected-load-retry-successor",
   "prepare-third-selected-load-resume",
   "resume-third-selected-load",
 ];
@@ -268,7 +269,8 @@ async function runThirdSelectedLoadCommand(command, family, options) {
         if (
           command === "resume-third-selected-load" ||
           command === "inspect-third-selected-load-acquired-retry" ||
-          command === "prepare-third-selected-load-retry-successor"
+          command === "prepare-third-selected-load-retry-successor" ||
+          command === "resume-third-selected-load-retry-successor"
         ) {
           const { maxThirdSelectedLoadResumeIntentBytes } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js");
@@ -284,6 +286,28 @@ async function runThirdSelectedLoadCommand(command, family, options) {
                 resumeIntent,
                 options["third-retry-successor-file"]
               );
+            if (command === "resume-third-selected-load-retry-successor") {
+              const { maxThirdSelectedLoadRetrySuccessorBytes } =
+                await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-retry-successor.js");
+              const { runOperatorRecoveryGmailThirdSelectedLoadSuccessor } =
+                await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
+              const successor = privateInput(
+                options["third-retry-successor-file"],
+                maxThirdSelectedLoadRetrySuccessorBytes
+              );
+              try {
+                return await runOperatorRecoveryGmailThirdSelectedLoadSuccessor(
+                  {
+                    input,
+                    executionBaseline,
+                    resumeIntent,
+                    successor,
+                  }
+                );
+              } finally {
+                successor.fill(0);
+              }
+            }
             if (command === "inspect-third-selected-load-acquired-retry") {
               const { inspectThirdSelectedLoadAcquiredRetry } =
                 await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
@@ -673,13 +697,16 @@ try {
                               ...([
                                 "inspect-third-selected-load-acquired-retry",
                                 "prepare-third-selected-load-retry-successor",
+                                "resume-third-selected-load-retry-successor",
                                 "prepare-third-selected-load-resume",
                                 "resume-third-selected-load",
                               ].includes(command)
                                 ? ["third-resume-intent-file"]
                                 : []),
-                              ...(command ===
-                              "prepare-third-selected-load-retry-successor"
+                              ...([
+                                "prepare-third-selected-load-retry-successor",
+                                "resume-third-selected-load-retry-successor",
+                              ].includes(command)
                                 ? ["third-retry-successor-file"]
                                 : []),
                               ...(command ===

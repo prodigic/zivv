@@ -182,12 +182,28 @@ export function observeThirdSelectedLoadResumeIntentTail(
 ) {
   const intent = verifyThirdSelectedLoadResumeIntent(supplied, key);
   if (loadPath !== "recovery-gmail-load/" + intent.runId) return invalid();
-  const path = loadPath + "/" + filename;
+  return observeFixedSelectedLoadRetryTail(
+    root,
+    loadPath + "/" + filename,
+    entries,
+    supplied,
+    maxThirdSelectedLoadResumeIntentBytes
+  );
+}
+
+/** Check one caller-authenticated fixed target and its complete staging namespace. */
+export function observeFixedSelectedLoadRetryTail(
+  root: string,
+  path: string,
+  entries: RecoveryRuntimeEntry[],
+  supplied: Buffer,
+  limit: number
+) {
   const stage = path + "-stage";
   const observed = inspectRecoveryInstalledFile(
     join(root, path),
     join(root, stage),
-    maxThirdSelectedLoadResumeIntentBytes
+    limit
   );
   const { target, candidate } = observed;
   if (
