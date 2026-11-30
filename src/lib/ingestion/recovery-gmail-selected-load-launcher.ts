@@ -47,6 +47,18 @@ import {
   type RecoveryGmailSelectedLoadInstallationInterruption,
 } from "./recovery-gmail-selected-load-installation.js";
 
+import { readThirdSelectedLoadInterruptionEvidence } from "./recovery-gmail-selected-load-third-gap.js";
+import {
+  decodeThirdSelectedLoadResumeFrame,
+  encodeThirdSelectedLoadResumeFrame,
+  maxThirdSelectedLoadResumeFrameBytes,
+  type RecoveryGmailThirdSelectedLoadResumeFrameInput,
+} from "./recovery-gmail-selected-load-third-resume-framing.js";
+import {
+  thirdSelectedLoadResumeGap,
+  verifyThirdSelectedLoadResumeIntent,
+} from "./recovery-gmail-selected-load-third-resume-intent.js";
+
 const errorCode = "RECOVERY_GMAIL_SELECTED_LOAD_EXECUTION_FAILED";
 type Report = ReturnType<
   typeof inspectInstalledRecoveryGmailSelectedLoadEvidence
@@ -769,6 +781,101 @@ export async function runOperatorRecoveryGmailThirdSelectedLoadExecution(
     input?.input.family.admission.fill(0);
     input?.input.admission.fill(0);
     input?.executionBaseline.fill(0);
+    wire?.fill(0);
+  }
+}
+
+/** Finish the authenticated third-load interruption, or return its settled result. */
+export async function runOperatorRecoveryGmailThirdSelectedLoadResume(
+  supplied: RecoveryGmailThirdSelectedLoadResumeFrameInput
+) {
+  let wire: Buffer | undefined;
+  let input: RecoveryGmailThirdSelectedLoadResumeFrameInput | undefined;
+  try {
+    wire = encodeThirdSelectedLoadResumeFrame(supplied);
+    input = decodeThirdSelectedLoadResumeFrame(wire);
+    const owned = input;
+    const { prior } = owned.input.family;
+    const executorPath = "recovery-gmail-selected-load-executor.js";
+    const framingPath = "recovery-gmail-selected-load-third-resume-framing.js";
+    verifyRetainedSelectedLoadCapabilities(prior, [
+      [executorPath, "recoveryGmailThirdSelectedLoadResumeVersion = 1"],
+      [framingPath, "recoveryGmailThirdResumeFramingVersion = 1"],
+    ]);
+    const intent = verifyThirdSelectedLoadResumeIntent(
+      input.resumeIntent,
+      prior.recoveryKey
+    );
+    const verifyCompletion = () =>
+      inspectThirdSelectedLoadCompletion(
+        owned.input,
+        owned.executionBaseline,
+        owned.resumeIntent
+      );
+    try {
+      return verifyCompletion();
+    } catch {
+      const { gap, lease } = readThirdSelectedLoadInterruptionEvidence(
+        input.input,
+        input.executionBaseline,
+        input.resumeIntent
+      );
+      const now = Date.now();
+      if (lease.status !== "expired")
+        throw Error("THIRD_SELECTED_LOAD_LEASE_NOT_EXPIRED");
+      if (
+        now < intent.startedAtEpochMs ||
+        now >= intent.deadlineEpochMs ||
+        canonicalJson(thirdSelectedLoadResumeGap(intent)) !== canonicalJson(gap)
+      )
+        throw Error("INVALID_THIRD_SELECTED_LOAD_RESUME_INTENT");
+    }
+
+    const root = resolve(prior.destination);
+    const entry = pathToFileURL(
+      join(root, "checkout/dist/lib/ingestion", executorPath)
+    ).href;
+    const framing = pathToFileURL(
+      join(root, "checkout/dist/lib/ingestion", framingPath)
+    ).href;
+    const script = `
+      let input; let frame; const chunks = [];
+      try {
+        const executor = await import(${JSON.stringify(entry)});
+        const framing = await import(${JSON.stringify(framing)});
+        if (executor.recoveryGmailThirdSelectedLoadResumeVersion !== 1 || framing.recoveryGmailThirdResumeFramingVersion !== 1) throw Error('RECOVERY_GMAIL_SELECTED_LOAD_UNSUPPORTED_RUNTIME');
+        let size = 0;
+        for await (const chunk of process.stdin) { if ((size += chunk.length) > ${maxThirdSelectedLoadResumeFrameBytes}) throw Error('INVALID_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_RESUME_FRAME'); chunks.push(chunk); }
+        frame = Buffer.concat(chunks, size);
+        input = framing.decodeThirdSelectedLoadResumeFrame(frame);
+        for (const chunk of chunks) chunk.fill(0);
+        console.log(JSON.stringify(await executor.resumeRecoveredGmailThirdSelectedLoad(input)));
+      } catch (error) {
+        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}'}));
+        process.exitCode = 1;
+      } finally {
+        input?.input.family.prior.recoveryKey.fill(0);
+        input?.input.family.admission.fill(0);
+        input?.input.admission.fill(0);
+        input?.executionBaseline.fill(0);
+        input?.resumeIntent.fill(0);
+        frame?.fill(0);
+        for (const chunk of chunks) chunk.fill(0);
+      }
+    `;
+    const report = await invokeRetainedSelectedLoadWorker(root, script, wire);
+    const verified = verifyCompletion();
+    if (canonicalJson(report) !== canonicalJson(verified))
+      throw Error("RECOVERY_GMAIL_THIRD_RESUME_REPORT_MISMATCH");
+    return verified;
+  } catch (error) {
+    throw failure(error);
+  } finally {
+    input?.input.family.prior.recoveryKey.fill(0);
+    input?.input.family.admission.fill(0);
+    input?.input.admission.fill(0);
+    input?.executionBaseline.fill(0);
+    input?.resumeIntent.fill(0);
     wire?.fill(0);
   }
 }

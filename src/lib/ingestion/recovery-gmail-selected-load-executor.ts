@@ -132,10 +132,21 @@ import {
   type WeeklyJournalRecoverySnapshot,
 } from "./weekly-run-journal.js";
 import { sha256 } from "./steve-preflight.js";
+import { readThirdSelectedLoadInterruptionEvidence } from "./recovery-gmail-selected-load-third-gap.js";
+import {
+  decodeThirdSelectedLoadResumeFrame,
+  encodeThirdSelectedLoadResumeFrame,
+  type RecoveryGmailThirdSelectedLoadResumeFrameInput,
+} from "./recovery-gmail-selected-load-third-resume-framing.js";
+import {
+  thirdSelectedLoadResumeGap,
+  verifyThirdSelectedLoadResumeIntent,
+} from "./recovery-gmail-selected-load-third-resume-intent.js";
 
 export const recoveryGmailSelectedLoadExecutorVersion = 1;
 export const recoveryGmailThirdSelectedLoadInstallerVersion = 1;
 export const recoveryGmailThirdSelectedLoadExecutorVersion = 1;
+export const recoveryGmailThirdSelectedLoadResumeVersion = 1;
 export const recoveryGmailThirdStartInstallerVersion = 1;
 const production = "prodigic/zivv/production";
 const sqlFiles = /^operator\/(?:ledger|weekly-runs)\.sqlite(?:-wal|-shm)?$/;
@@ -164,6 +175,7 @@ interface Scope {
     | "completion-before-intent"
     | "completion-intent-partial";
   evidenceGuard?: boolean;
+  readOnlyCatalog?: true;
   fixedEvidence?: { target: string; stage: string; bytes: Buffer };
   successor?: { path: string };
   incompleteSnapshot?: {
@@ -429,6 +441,7 @@ export function selectedGmailLoadCatalogWrite(
   const scope = current();
   if (!scope) return;
   if (
+    scope.readOnlyCatalog ||
     initialize ||
     !canonical ||
     resolve(path) !== join(scope.operator, "ledger.sqlite") ||
@@ -1933,6 +1946,224 @@ export function executeRecoveredGmailThirdSelectedLoadForTest(
 ) {
   return executeThirdSelectedLoad(input, signedStart, "catalog-committed");
 }
+/** Finish the already committed third load without another catalog import. */
+export async function resumeRecoveredGmailThirdSelectedLoad(
+  supplied: RecoveryGmailThirdSelectedLoadResumeFrameInput
+) {
+  assertNoSelectedGmailLoadExecution();
+  assertNoSelectedLoadInstallation();
+  assertNoRecoveredGmailCapture();
+  const wire = encodeThirdSelectedLoadResumeFrame(supplied);
+  let input: RecoveryGmailThirdSelectedLoadResumeFrameInput | undefined;
+  let scope: Scope | undefined;
+  try {
+    input = decodeThirdSelectedLoadResumeFrame(wire);
+    const { resumeIntent, executionBaseline } = input;
+    const { prior } = input.input.family;
+    const key = prior.recoveryKey;
+    assertRetainedSelectedLoadExecutor(prior.destination);
+    const intent = verifyThirdSelectedLoadResumeIntent(resumeIntent, key);
+    const evidence = readThirdSelectedLoadInterruptionEvidence(
+      input.input,
+      executionBaseline,
+      resumeIntent
+    );
+    const {
+      gap,
+      lease,
+      root: destination,
+      opened,
+      loadPath,
+      catalog,
+      journal,
+      entries,
+      effective,
+      baseline,
+      backup,
+      report,
+      reportPath,
+      sqlPaths,
+      sqlIdentities,
+    } = evidence;
+    const now = Date.now();
+    if (lease.status !== "expired")
+      throw Error("THIRD_SELECTED_LOAD_LEASE_NOT_EXPIRED");
+    if (now < intent.startedAtEpochMs || now >= intent.deadlineEpochMs)
+      return fail();
+    same(thirdSelectedLoadResumeGap(intent), gap);
+
+    const root = join(destination, "checkout");
+    const operator = join(destination, "operator");
+    const catalogPath = join(operator, "ledger.sqlite");
+    const journalPath = join(operator, "weekly-runs.sqlite");
+    const location = projectLedgerLocation(root);
+    if (location.backend !== "sqlite" || resolve(location.path) !== catalogPath)
+      return fail();
+    const { directory } = selectedLoadAdmissionTailPaths(
+      destination,
+      gap.runId
+    );
+    const retryPath = loadPath + "/resume-intent.json";
+    const retryStage = retryPath + "-stage";
+    const path = join(destination, retryPath);
+    const stage = join(destination, retryStage);
+    const backupFile = join(root, "data/ingestion/backups/ledger.snapshot.enc");
+    const reportFile = join(destination, reportPath);
+    const files = new Map([
+      [path, resumeIntent],
+      [backupFile, backup],
+      [reportFile, report],
+    ]);
+    const directories = new Set([
+      directory,
+      dirname(directory),
+      stage,
+      join(directory, "load-result.json-stage"),
+      dirname(backupFile),
+      dirname(reportFile),
+    ]);
+    const { proof, plan, raw } = effective;
+    const originalEntries = new Map(
+      entries.map((entry) => [entry.path, entry])
+    );
+    const transients = new Map<string, Buffer>();
+    const attempt: Scope = {
+      active: true,
+      phase: "evidence",
+      evidenceGuard: true,
+      readOnlyCatalog: true,
+      resume: {
+        observedJournal: validateWeeklyJournalRecoverySnapshot(journal),
+        previousOwner: gap.previousOwner,
+        gateComplete: false,
+        precommitRollback: false,
+      },
+      priorLoadFamilySha256: gap.completedPrefixSha256,
+      deadline: intent.deadlineEpochMs,
+      startedAt: baseline.startedAtEpochMs,
+      root,
+      operator,
+      directory,
+      key: Buffer.from(key),
+      source: proof.source,
+      run: proof.runState,
+      initialRun: proof.initialState,
+      raw,
+      plan,
+      original: effective.catalog.ledger,
+      ledger: catalog.ledger,
+      generation: catalog.generation,
+      owner: intent.owner,
+      fence: intent.fence,
+      journal: validateWeeklyJournalRecoverySnapshot(effective.journal),
+      files,
+      directories,
+      transients,
+      readonlyFiles: new Map([[reportFile, report]]),
+      previousFiles: new Map(),
+      keyStage: join(directory, "key-stage"),
+      originalEntries,
+      assertCurrent: () => {
+        const actualIdentities = sqlPaths.map((sqlPath) => {
+          const stat = lstatSync(sqlPath);
+          if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1)
+            return fail();
+          return { dev: stat.dev, ino: stat.ino };
+        });
+        if (canonicalJson(actualIdentities) !== sqlIdentities) fail();
+        const actual = opened.inventoryGmailSelectedLoadExecution();
+        const present = new Set(actual.map(({ path }) => path));
+        for (const entry of originalEntries.values())
+          if (!present.has(entry.path)) fail();
+        for (const entry of actual) {
+          const before = originalEntries.get(entry.path);
+          if (before && canonicalJson(before) === canonicalJson(entry))
+            continue;
+          const absolute = join(destination, entry.path);
+          if (entry.kind === "directory" && directories.has(absolute)) continue;
+          if (entry.kind !== "file") return fail();
+          const matches = (bytes?: Buffer) =>
+            bytes !== undefined &&
+            entry.size === bytes.length &&
+            entry.sha256 === sha256(bytes);
+          const temporary = transients.get(absolute);
+          if (
+            matches(files.get(absolute)) ||
+            matches(attempt.previousFiles.get(absolute)) ||
+            (temporary && (entry.size === 0 || matches(temporary)))
+          )
+            continue;
+          return fail();
+        }
+      },
+    };
+    scope = attempt;
+
+    return await scopes.run(attempt, async () => {
+      const guard = new DatabaseSync(journalPath, { timeout: 10000 });
+      try {
+        guard.exec("BEGIN IMMEDIATE");
+        if (
+          !readWeeklyJournalRecoverySnapshotInTransaction(guard).equals(
+            journal
+          ) ||
+          gap.previousOwner.expiresAtEpochMs >= Date.now()
+        )
+          return fail();
+        await withCanonicalStoreTransaction(catalogPath, catalog, async () => {
+          same(opened.inventoryGmailSelectedLoadExecution(), entries);
+          attempt.assertCurrent();
+          if (Date.now() >= intent.deadlineEpochMs) fail();
+          if (!evidence.installed)
+            installRecoveryIntent(path, resumeIntent, stage);
+          const settled = inspectRecoveryInstalledFile(path, stage, 8192);
+          if (!settled.target?.bytes.equals(resumeIntent) || settled.candidate)
+            return fail();
+          originalEntries.set(retryPath, {
+            path: retryPath,
+            kind: "file",
+            size: resumeIntent.length,
+            sha256: sha256(resumeIntent),
+          });
+          originalEntries.set(retryStage, {
+            path: retryStage,
+            kind: "directory",
+          });
+          attempt.readonlyFiles.set(path, resumeIntent);
+          attempt.assertCurrent();
+        });
+        if (
+          !readWeeklyJournalRecoverySnapshotInTransaction(guard).equals(journal)
+        )
+          return fail();
+        guard.exec("COMMIT");
+      } catch (error) {
+        if (guard.isTransaction) guard.exec("ROLLBACK");
+        throw error;
+      } finally {
+        attempt.evidenceGuard = false;
+        guard.close();
+      }
+      return finishSelectedLoadWithWeeklyRunner(attempt, opened, {
+        admissionSha256: gap.admissionSha256,
+        executionBaselineSha256: gap.executionBaselineSha256,
+        successorSha256: sha256(resumeIntent),
+      });
+    });
+  } finally {
+    if (scope) {
+      scope.active = false;
+      scope.key.fill(0);
+    }
+    input?.input.family.prior.recoveryKey.fill(0);
+    input?.input.family.admission.fill(0);
+    input?.input.admission.fill(0);
+    input?.executionBaseline.fill(0);
+    input?.resumeIntent.fill(0);
+    wire.fill(0);
+  }
+}
+
 /** Execute a distinct installed second receipt against the released first load. */
 export function executeRecoveredGmailNextSelectedLoad(
   prior: RecoveryGmailSelectedLoadInstallationInput,

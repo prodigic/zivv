@@ -668,3 +668,20 @@ reconstructs the original gap from the signed history, and verifies the
 released successor journal and result against the installed intent. These
 checks do not install the intent, acquire the successor lease or execute the
 retry. Those operations require a separate guarded worker.
+
+### Complete the third-load retry
+
+`resume-third-selected-load` takes the same options as retry preparation, with
+the detached signed intent as private input. The parent compares it with the
+live commit gap and the retained worker checks it again. The worker pins both
+SQLite databases and installs the intent under the journal and catalog guards,
+then acquires the one successor fence. It recovers the already committed
+import, preserves the report and catalog generation, updates the encrypted
+backup, verifies the load journal and seals the result. The parent verifies
+the released result independently. A repeat with the same intent returns that
+result from retained evidence.
+
+The worker can start from the original interrupted state or the matching
+installed intent before successor acquisition. A partially installed intent,
+a second worker death after acquisition or a partially written completion
+needs a separate proof. The command grants no publication or activation authority.

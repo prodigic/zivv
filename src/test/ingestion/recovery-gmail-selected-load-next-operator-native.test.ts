@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
+import { decryptLedgerSnapshot } from "../../lib/ingestion/encrypted-backup.js";
 import {
   existsSync,
   linkSync,
@@ -1174,6 +1175,18 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
           fixture.input
         ).inventoryGmailSelectedLoadExecution();
       const entries = inventory();
+      const predecessorEntries = entries.filter(({ path }) =>
+        [String(firstResult.runId), String(loaded.runId)].some((runId) =>
+          path.startsWith(`recovery-gmail-load/${runId}/`)
+        )
+      );
+      expect(predecessorEntries.length).toBeGreaterThan(0);
+      const importReportPath = join(
+        root,
+        "checkout/data/ingestion/reports",
+        `${digest(thirdInspection.importRunId)}.json`
+      );
+      const importReportBytes = readFileSync(importReportPath);
       const catalogBytes = readFileSync(catalogPath);
       const journalBytes = readFileSync(journalPath);
       const assertPreserved = () => {
@@ -1310,6 +1323,87 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
       );
       expect(readFileSync(resumeIntentFile)).toEqual(resumeBytes);
       assertPreserved();
+      const badIntentFile = join(fixture.base, "third-tampered-resume.json");
+      writeFileSync(
+        badIntentFile,
+        Buffer.concat([resumeBytes, Buffer.from("\n")])
+      );
+      const badResume = run("resume-third-selected-load", [
+        ...resumeArgs.slice(0, -1),
+        badIntentFile,
+      ]);
+      expect(badResume.status).toBe(1);
+      expect(badResume.stdout).toBe("");
+      assertPreserved();
+
+      const resumed = success("resume-third-selected-load", resumeArgs);
+      expect(resumed).toMatchObject({
+        status: "selected-load-complete",
+        runId: thirdInspection.runId,
+        generation: 4,
+        admissionSha256: digest(thirdAdmission),
+        activationAllowed: false,
+        captureAllowed: false,
+        loadAllowed: false,
+      });
+      expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(committed);
+      expect(readFileSync(importReportPath)).toEqual(importReportBytes);
+      const refreshedBackup = readFileSync(installerBackupPath);
+      expect(refreshedBackup).not.toEqual(backupBeforeThirdInstall);
+      expect(
+        decryptLedgerSnapshot(refreshedBackup, family.prior.recoveryKey)
+      ).toEqual(committed.ledger);
+      const released = readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+      expect(released.ownership).toHaveLength(
+        interruptedJournal.ownership.length
+      );
+      expect(
+        interruptedJournal.ownership.some(
+          ({ scope }) => scope === intent.previousOwner.scope
+        )
+      ).toBe(true);
+      for (const previous of interruptedJournal.ownership) {
+        const current = released.ownership.find(
+          ({ scope }) => scope === previous.scope
+        );
+        expect(current).toBeDefined();
+        if (previous.scope === intent.previousOwner.scope) {
+          expect(current!.fence).toBe(previous.fence + 1);
+          expect(current!.expiresAtEpochMs).toBe(0);
+        } else {
+          expect(current).toEqual(previous);
+        }
+      }
+      const retained = inventory();
+      expect(
+        retained.filter(({ path }) =>
+          [String(firstResult.runId), String(loaded.runId)].some((runId) =>
+            path.startsWith(`recovery-gmail-load/${runId}/`)
+          )
+        )
+      ).toEqual(predecessorEntries);
+      expect(success("resume-third-selected-load", resumeArgs)).toEqual(
+        resumed
+      );
+      const freshReplay = success("execute-third-selected-load", startArgs);
+      expect(freshReplay).toEqual({
+        ...resumed,
+        command: "execute-third-selected-load",
+      });
+      const badReplay = run("resume-third-selected-load", [
+        ...resumeArgs.slice(0, -1),
+        badIntentFile,
+      ]);
+      expect(badReplay.status).toBe(1);
+      expect(badReplay.stdout).toBe("");
+      expect(inventory()).toEqual(retained);
+      expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+        released
+      );
+      expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(committed);
+      expect(readFileSync(importReportPath)).toEqual(importReportBytes);
+      expect(readFileSync(installerBackupPath)).toEqual(refreshedBackup);
+      expect(readFileSync(resumeIntentFile)).toEqual(resumeBytes);
       preserve = false;
       return;
     }
