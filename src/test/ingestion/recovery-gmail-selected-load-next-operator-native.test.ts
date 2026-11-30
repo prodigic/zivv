@@ -1389,6 +1389,13 @@ async function rehearseThirdSelectedLoad(
         assertPreserved();
         await pauseRetry("lease-acquired", "SELECTED_LOAD_TEST_LEASE_ACQUIRED");
 
+        // A writable SQLite guard can checkpoint already-committed pages.
+        // Compare the logical revision across acquisition and the main file
+        // bytes across the read-only inspection and refusal calls.
+        const acquiredCatalogFileSha256 = digest(readFileSync(catalogPath));
+        expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+          committed
+        );
         const observedJournal =
           readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
         const observed = validateWeeklyJournalRecoverySnapshot(observedJournal);
@@ -1466,7 +1473,9 @@ async function rehearseThirdSelectedLoad(
         );
         expect(unauthorizedReplay.status).toBe(1);
         expect(unauthorizedReplay.stdout).toBe("");
-        expect(readFileSync(catalogPath)).toEqual(catalogBytes);
+        expect(digest(readFileSync(catalogPath))).toBe(
+          acquiredCatalogFileSha256
+        );
         expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
           committed
         );
