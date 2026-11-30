@@ -5,6 +5,9 @@ import type { RecoveryRuntimeEntry } from "./recovery-runtime.js";
 import { canonicalJson } from "./sqlite-store.js";
 import { sha256 } from "./steve-preflight.js";
 import type { WeeklyRunLease } from "./weekly-run-journal.js";
+import { maxThirdSelectedLoadResumeIntentBytes } from "./recovery-gmail-selected-load-frame-limits.js";
+
+export { maxThirdSelectedLoadResumeIntentBytes } from "./recovery-gmail-selected-load-frame-limits.js";
 
 const kind = "zivv-selected-third-load-resume-intent";
 const domain = kind + "/v1\0";
@@ -21,7 +24,6 @@ const digests = [
 ] as const;
 const digest = /^[a-f0-9]{64}$/;
 const filename = "resume-intent.json";
-export const maxThirdSelectedLoadResumeIntentBytes = 8192;
 
 export interface ThirdSelectedLoadResumeGap extends Record<
   (typeof digests)[number],

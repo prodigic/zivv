@@ -734,3 +734,13 @@ live journal, inventory and original load
 proof. Repeating preparation returns the same valid bytes while the evidence
 and deadline match. Preparing the record leaves the existing backup, candidate,
 catalog and journal untouched.
+
+`resume-third-selected-load-backup-continuation` takes the same proof files
+and the detached continuation. The retained worker verifies the current
+inventory and catalog again under both SQLite guards. It installs the exact
+signed record, adopts a flushed candidate by moving its pinned file, or
+reuses the already installed snapshot. If interrupted after the move and
+before taking the new fence, a retry verifies the recorded candidate and
+reconstructs the precise signed inventory before finishing the same run.
+Once released, the command returns the verified result without a new worker
+or another catalog import.

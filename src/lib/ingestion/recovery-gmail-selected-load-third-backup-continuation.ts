@@ -2,10 +2,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { selectedLoadBackupPath } from "./recovery-gmail-selected-load-historical-predecessor.js";
 import { canonicalJson } from "./sqlite-store.js";
 import type { WeeklyRunLease } from "./weekly-run-journal.js";
+import { maxThirdSelectedLoadBackupContinuationBytes } from "./recovery-gmail-selected-load-frame-limits.js";
+
+export { maxThirdSelectedLoadBackupContinuationBytes } from "./recovery-gmail-selected-load-frame-limits.js";
 
 const kind = "zivv-selected-third-load-backup-continuation";
 const digest = /^[a-f0-9]{64}$/;
-export const maxThirdSelectedLoadBackupContinuationBytes = 8192;
 
 export interface ThirdSelectedLoadBackupContinuationEvidence {
   runId: string;

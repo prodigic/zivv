@@ -1,18 +1,22 @@
 import {
   decodeRecoveryGmailThirdSelectedLoadFrame,
   encodeRecoveryGmailThirdSelectedLoadFrame,
-  MAX_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_FRAME_BYTES,
   type RecoveryGmailThirdSelectedLoadFrameInput,
 } from "./recovery-gmail-selected-load-third-framing.js";
+import {
+  thirdSelectedLoadEvidenceHeaderBytes as headerBytes,
+  MAX_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_FRAME_BYTES,
+  maxThirdSelectedLoadBaselineBytes,
+  maxThirdSelectedLoadStartFrameBytes,
+} from "./recovery-gmail-selected-load-frame-limits.js";
+
+export {
+  maxThirdSelectedLoadBaselineBytes,
+  maxThirdSelectedLoadStartFrameBytes,
+} from "./recovery-gmail-selected-load-frame-limits.js";
 
 const magic = Buffer.from("ZGLS", "ascii");
-const headerBytes = 13;
-export const maxThirdSelectedLoadBaselineBytes = 16 * 1024 * 1024;
 export const recoveryGmailThirdStartFramingVersion = 1;
-export const maxThirdSelectedLoadStartFrameBytes =
-  headerBytes +
-  MAX_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_FRAME_BYTES +
-  maxThirdSelectedLoadBaselineBytes;
 
 export interface RecoveryGmailThirdSelectedLoadStartFrameInput {
   input: RecoveryGmailThirdSelectedLoadFrameInput;

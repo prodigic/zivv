@@ -134,7 +134,17 @@ import {
 } from "./weekly-run-journal.js";
 import { sha256 } from "./steve-preflight.js";
 import {
+  decodeThirdSelectedLoadBackupContinuationFrame,
+  encodeThirdSelectedLoadBackupContinuationFrame,
+  type RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput,
+} from "./recovery-gmail-selected-load-third-backup-continuation-framing.js";
+import {
+  assertThirdSelectedLoadBackupContinuationCurrent,
+  maxThirdSelectedLoadBackupContinuationBytes,
+} from "./recovery-gmail-selected-load-third-backup-continuation.js";
+import {
   readThirdSelectedLoadAcquiredRetryEvidence,
+  readThirdSelectedLoadBackupInterruptionEvidence,
   readThirdSelectedLoadInterruptionEvidence,
 } from "./recovery-gmail-selected-load-third-gap.js";
 import {
@@ -163,6 +173,7 @@ export const recoveryGmailThirdSelectedLoadInstallerVersion = 1;
 export const recoveryGmailThirdSelectedLoadExecutorVersion = 1;
 export const recoveryGmailThirdSelectedLoadResumeVersion = 1;
 export const recoveryGmailThirdSelectedLoadSuccessorVersion = 1;
+export const recoveryGmailThirdSelectedLoadBackupContinuationVersion = 1;
 export const recoveryGmailThirdStartInstallerVersion = 1;
 const production = "prodigic/zivv/production";
 const sqlFiles = /^operator\/(?:ledger|weekly-runs)\.sqlite(?:-wal|-shm)?$/;
@@ -189,6 +200,7 @@ interface Scope {
     | "backup-flushed"
     | "third-backup-flushed"
     | "third-backup-installed"
+    | "third-backup-adopted"
     | "backup-settled-before-intent"
     | "history-first-chunk"
     | "completion-before-intent"
@@ -1564,6 +1576,60 @@ function prepareSelectedLoadThird(
   };
 }
 
+/** Called within the journal and catalog guards with a freshly read inventory. */
+function adoptSelectedLoadBackupStage(input: {
+  destination: string;
+  entries: RecoveryRuntimeEntry[];
+  catalog: IngestionLedger;
+  key: Buffer;
+  inheritedBackup: Buffer;
+  staged: NonNullable<ReturnType<typeof observeNextSelectedLoadBackupStage>>;
+}) {
+  const { destination, entries, catalog, key, inheritedBackup, staged } = input;
+  const observed = observeNextSelectedLoadBackupStage({
+    root: destination,
+    entries,
+    catalog,
+    key,
+    inheritedBackup: true,
+  });
+  const source = join(destination, staged.entry.path);
+  const destinationPath = join(destination, staged.target.path);
+  if (
+    !observed ||
+    !observed.bytes.equals(staged.bytes) ||
+    !readFileSync(destinationPath).equals(inheritedBackup)
+  )
+    return fail();
+  same(observed.entry, staged.entry);
+  same(observed.target, staged.target);
+  same(observed.candidateIdentity, staged.candidateIdentity);
+  same(observed.targetIdentity, staged.targetIdentity);
+  const scope = current();
+  if (scope?.phase !== "evidence" || !scope.evidenceGuard) return fail();
+  renameSync(source, destinationPath);
+  if (process.platform !== "win32") {
+    const handle = openSync(dirname(destinationPath), "r");
+    try {
+      fsyncSync(handle);
+    } finally {
+      closeSync(handle);
+    }
+  }
+  const stat = lstatSync(destinationPath);
+  if (
+    !stat.isFile() ||
+    stat.isSymbolicLink() ||
+    stat.nlink !== 1 ||
+    stat.dev !== staged.candidateIdentity.dev ||
+    stat.ino !== staged.candidateIdentity.ino ||
+    !readFileSync(destinationPath).equals(staged.bytes) ||
+    lstatSync(source, { throwIfNoEntry: false })
+  )
+    return fail();
+  return { ...staged.entry, path: staged.target.path };
+}
+
 async function finishSelectedLoadWithWeeklyRunner(
   scope: Scope,
   opened: ReturnType<typeof openPreparedRuntimeForAdmission>,
@@ -2001,22 +2067,34 @@ export function executeRecoveredGmailThirdSelectedLoadForTest(
 }
 async function resumeThirdSelectedLoad(
   wire: Buffer,
-  format: "resume" | "successor",
+  format: "resume" | "successor" | "backup-continuation",
   testPause?:
     | "intent-flushed"
     | "intent-linked"
     | "lease-acquired"
     | "third-backup-flushed"
     | "third-backup-installed"
+    | "third-backup-adopted"
 ) {
-  let input: RecoveryGmailThirdSelectedLoadResumeFrameInput | undefined;
+  let input:
+    | Omit<
+        RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput,
+        "continuation"
+      >
+    | undefined;
   let successorBytes: Buffer | undefined;
+  let continuationBytes: Buffer | undefined;
   let scope: Scope | undefined;
   try {
     assertNoSelectedGmailLoadExecution();
     assertNoSelectedLoadInstallation();
     assertNoRecoveredGmailCapture();
-    if (format === "successor") {
+    if (format === "backup-continuation") {
+      const decoded = decodeThirdSelectedLoadBackupContinuationFrame(wire);
+      input = decoded;
+      successorBytes = decoded.successor;
+      continuationBytes = decoded.continuation;
+    } else if (format === "successor") {
       const decoded = decodeThirdSelectedLoadSuccessorFrame(wire);
       input = decoded;
       successorBytes = decoded.successor;
@@ -2027,30 +2105,54 @@ async function resumeThirdSelectedLoad(
     const { prior } = input.input.family;
     const key = prior.recoveryKey;
     assertRetainedSelectedLoadExecutor(prior.destination);
-    const originalIntent = verifyThirdSelectedLoadResumeIntent(
-      resumeIntent,
-      key
-    );
-    const successor = successorBytes
-      ? verifyThirdSelectedLoadRetrySuccessor(successorBytes, resumeIntent, key)
+    const originalIntent = resumeIntent
+      ? verifyThirdSelectedLoadResumeIntent(resumeIntent, key)
       : undefined;
-    const evidence = successorBytes
-      ? readThirdSelectedLoadAcquiredRetryEvidence(
+    const successor =
+      successorBytes && resumeIntent
+        ? verifyThirdSelectedLoadRetrySuccessor(
+            successorBytes,
+            resumeIntent,
+            key
+          )
+        : undefined;
+    const backupEvidence = continuationBytes
+      ? readThirdSelectedLoadBackupInterruptionEvidence(
           input.input,
           executionBaseline,
           resumeIntent,
-          successorBytes
+          successorBytes,
+          continuationBytes
         )
-      : readThirdSelectedLoadInterruptionEvidence(
-          input.input,
-          executionBaseline,
-          resumeIntent
-        );
-    const intent = successor ?? originalIntent;
-    const bytes = successorBytes ?? resumeIntent;
-    const limit = successor
-      ? maxThirdSelectedLoadRetrySuccessorBytes
-      : maxThirdSelectedLoadResumeIntentBytes;
+      : undefined;
+    const continuation = backupEvidence?.continuationTail?.record;
+    if (continuationBytes && !continuation) return fail();
+    const evidence =
+      backupEvidence ??
+      (successorBytes && resumeIntent
+        ? readThirdSelectedLoadAcquiredRetryEvidence(
+            input.input,
+            executionBaseline,
+            resumeIntent,
+            successorBytes
+          )
+        : readThirdSelectedLoadInterruptionEvidence(
+            input.input,
+            executionBaseline,
+            resumeIntent
+          ));
+    const intent = continuation ?? successor ?? originalIntent;
+    const previousOwner =
+      continuation?.evidence.previousOwner ??
+      successor?.previousOwner ??
+      originalIntent?.previousOwner;
+    const bytes = continuationBytes ?? successorBytes ?? resumeIntent;
+    if (!intent || !previousOwner || !bytes) return fail();
+    const limit = continuation
+      ? maxThirdSelectedLoadBackupContinuationBytes
+      : successor
+        ? maxThirdSelectedLoadRetrySuccessorBytes
+        : maxThirdSelectedLoadResumeIntentBytes;
     const {
       gap,
       lease,
@@ -2068,10 +2170,18 @@ async function resumeThirdSelectedLoad(
       sqlIdentities,
       resumeTail,
     } = evidence;
-    const tail = successor ? evidence.successorTail : resumeTail;
+    const tail =
+      backupEvidence?.continuationTail ??
+      (successor ? evidence.successorTail : resumeTail);
     if (!tail) return fail();
     const now = Date.now();
-    if (successor) {
+    if (backupEvidence && continuation) {
+      assertThirdSelectedLoadBackupContinuationCurrent(
+        continuation,
+        backupEvidence.backupContinuation,
+        now
+      );
+    } else if (successor) {
       const acquired = evidence.acquiredRetry;
       if (!acquired || acquired.lease.status === "active")
         throw Error("THIRD_SELECTED_LOAD_RETRY_LEASE_NOT_EXPIRED");
@@ -2082,7 +2192,7 @@ async function resumeThirdSelectedLoad(
       if (now < intent.startedAtEpochMs || now >= intent.deadlineEpochMs)
         return fail();
     }
-    same(thirdSelectedLoadResumeGap(originalIntent), gap);
+    if (originalIntent) same(thirdSelectedLoadResumeGap(originalIntent), gap);
 
     const root = join(destination, "checkout");
     const operator = join(destination, "operator");
@@ -2096,6 +2206,8 @@ async function resumeThirdSelectedLoad(
       gap.runId
     );
     const { path: retryPath, stage: retryStage, observed } = tail;
+    const pendingBackup = backupEvidence?.backupRefresh.staged;
+    let pinnedBackup: { dev: number; ino: number } | undefined;
     const path = join(destination, retryPath);
     const stage = join(destination, retryStage);
     const staged = observed.candidate;
@@ -2125,13 +2237,13 @@ async function resumeThirdSelectedLoad(
     const attempt: Scope = {
       active: true,
       chunkPauseTest: testPause,
-      ...(successor ? { successor: { path } } : {}),
+      ...(successor || continuation ? { successor: { path } } : {}),
       phase: "evidence",
       evidenceGuard: true,
       readOnlyCatalog: true,
       resume: {
         observedJournal: validateWeeklyJournalRecoverySnapshot(journal),
-        previousOwner: intent.previousOwner,
+        previousOwner,
         gateComplete: false,
         precommitRollback: false,
       },
@@ -2169,6 +2281,17 @@ async function resumeThirdSelectedLoad(
           return { dev: stat.dev, ino: stat.ino };
         });
         if (canonicalJson(actualIdentities) !== sqlIdentities) fail();
+        if (pinnedBackup) {
+          const stat = lstatSync(backupFile);
+          if (
+            !stat.isFile() ||
+            stat.isSymbolicLink() ||
+            stat.nlink !== 1 ||
+            stat.dev !== pinnedBackup.dev ||
+            stat.ino !== pinnedBackup.ino
+          )
+            fail();
+        }
         if (staged) {
           for (const file of [path, staged.path]) {
             const stat = lstatSync(file, { throwIfNoEntry: false });
@@ -2229,7 +2352,7 @@ async function resumeThirdSelectedLoad(
           !readWeeklyJournalRecoverySnapshotInTransaction(guard).equals(
             journal
           ) ||
-          intent.previousOwner.expiresAtEpochMs >= Date.now()
+          previousOwner.expiresAtEpochMs >= Date.now()
         )
           return fail();
         await withCanonicalStoreTransaction(catalogPath, catalog, async () => {
@@ -2239,7 +2362,7 @@ async function resumeThirdSelectedLoad(
           if (
             guardedNow < intent.startedAtEpochMs ||
             guardedNow >= intent.deadlineEpochMs ||
-            guardedNow <= intent.previousOwner.expiresAtEpochMs
+            guardedNow <= previousOwner.expiresAtEpochMs
           )
             fail();
           same(inspectRecoveryInstalledFile(path, stage, limit), observed);
@@ -2279,6 +2402,52 @@ async function resumeThirdSelectedLoad(
           retrySettled = true;
           attempt.readonlyFiles.set(path, bytes);
           attempt.assertCurrent();
+          if (backupEvidence && continuation) {
+            assertThirdSelectedLoadBackupContinuationCurrent(
+              continuation,
+              backupEvidence.backupContinuation,
+              Date.now()
+            );
+            if (pendingBackup) {
+              const installed = adoptSelectedLoadBackupStage({
+                destination,
+                entries: opened.inventoryGmailSelectedLoadExecution(),
+                catalog: catalog.ledger,
+                key: attempt.key,
+                inheritedBackup: backup,
+                staged: pendingBackup,
+              });
+              files.set(backupFile, pendingBackup.bytes);
+              originalEntries.delete(pendingBackup.entry.path);
+              originalEntries.set(installed.path, installed);
+              pinnedBackup = pendingBackup.candidateIdentity;
+              if (testPause === "third-backup-adopted") {
+                attempt.assertCurrent();
+                process.stdout.write(
+                  "SELECTED_LOAD_TEST_THIRD_BACKUP_ADOPTED\n"
+                );
+                Atomics.wait(
+                  new Int32Array(new SharedArrayBuffer(4)),
+                  0,
+                  0,
+                  30000
+                );
+                throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
+              }
+            } else {
+              const stat = lstatSync(backupFile);
+              if (
+                !stat.isFile() ||
+                stat.isSymbolicLink() ||
+                stat.nlink !== 1 ||
+                !readFileSync(backupFile).equals(backup)
+              )
+                fail();
+              pinnedBackup = { dev: stat.dev, ino: stat.ino };
+            }
+            attempt.readonlyFiles.set(backupFile, files.get(backupFile)!);
+            attempt.assertCurrent();
+          }
         });
         if (
           !readWeeklyJournalRecoverySnapshotInTransaction(guard).equals(journal)
@@ -2307,8 +2476,9 @@ async function resumeThirdSelectedLoad(
     input?.input.family.admission.fill(0);
     input?.input.admission.fill(0);
     input?.executionBaseline.fill(0);
-    input?.resumeIntent.fill(0);
+    input?.resumeIntent?.fill(0);
     successorBytes?.fill(0);
+    continuationBytes?.fill(0);
     wire.fill(0);
   }
 }
@@ -2330,6 +2500,27 @@ export function resumeRecoveredGmailThirdSelectedLoadSuccessor(
   return resumeThirdSelectedLoad(
     encodeThirdSelectedLoadSuccessorFrame(input),
     "successor"
+  );
+}
+
+/** Finish a committed third load with its already authenticated encrypted backup. */
+export function resumeRecoveredGmailThirdSelectedLoadBackupContinuation(
+  input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadBackupContinuationFrame(input),
+    "backup-continuation"
+  );
+}
+
+/** Stop a disposable continuation after its guarded rename and before reacquisition. */
+export function resumeRecoveredGmailThirdSelectedLoadBackupContinuationForTest(
+  input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadBackupContinuationFrame(input),
+    "backup-continuation",
+    "third-backup-adopted"
   );
 }
 
@@ -2692,48 +2883,14 @@ async function resumeNextSelectedLoad(
           scope!.assertCurrent();
           if (intent.deadlineEpochMs <= Date.now()) fail();
           if (pendingBackup) {
-            const current = observeNextSelectedLoadBackupStage({
-              root: destination,
+            const installed = adoptSelectedLoadBackupStage({
+              destination,
               entries,
               catalog: catalog.ledger,
               key: scope!.key,
-              inheritedBackup: true,
+              inheritedBackup: evidence.backup,
+              staged: pendingBackup,
             });
-            if (
-              !current ||
-              !current.bytes.equals(pendingBackup.bytes) ||
-              !readFileSync(backup).equals(evidence.backup)
-            )
-              fail();
-            same(current.entry, pendingBackup.entry);
-            same(current.target, pendingBackup.target);
-            same(current.candidateIdentity, pendingBackup.candidateIdentity);
-            same(current.targetIdentity, pendingBackup.targetIdentity);
-            const source = join(destination, pendingBackup.entry.path);
-            renameSync(source, backup);
-            if (process.platform !== "win32") {
-              const handle = openSync(dirname(backup), "r");
-              try {
-                fsyncSync(handle);
-              } finally {
-                closeSync(handle);
-              }
-            }
-            const installed = {
-              ...pendingBackup.entry,
-              path: pendingBackup.target.path,
-            };
-            const stat = lstatSync(backup);
-            if (
-              !stat.isFile() ||
-              stat.isSymbolicLink() ||
-              stat.nlink !== 1 ||
-              stat.dev !== pendingBackup.candidateIdentity.dev ||
-              stat.ino !== pendingBackup.candidateIdentity.ino ||
-              !readFileSync(backup).equals(pendingBackup.bytes) ||
-              lstatSync(source, { throwIfNoEntry: false })
-            )
-              fail();
             files.set(backup, pendingBackup.bytes);
             originalEntries.delete(pendingBackup.entry.path);
             originalEntries.set(installed.path, installed);

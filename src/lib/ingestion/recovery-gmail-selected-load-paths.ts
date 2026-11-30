@@ -64,6 +64,7 @@ export function selectedLoadTemporaryTarget(
     "execution-baseline.json",
     "load-result.json",
     "resume-intent.json",
+    "backup-continuation.json",
     context.keyName,
   ]) {
     const stage =

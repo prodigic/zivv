@@ -12,6 +12,8 @@ import { selectedLoadBackupPath } from "./recovery-gmail-selected-load-historica
 import { assertRecordedCompletionInventory } from "./recovery-gmail-selected-load-next-replay.js";
 import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-reader.js";
 import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-selected-load-third-framing.js";
+import { proveThirdSelectedLoadBackupContinuationCompletion } from "./recovery-gmail-selected-load-third-backup-completion.js";
+import { readInstalledThirdSelectedLoadBackupContinuation } from "./recovery-gmail-selected-load-third-backup-tail.js";
 import { proveThirdSelectedLoadResumeCompletion } from "./recovery-gmail-selected-load-third-resume-completion.js";
 import { readInstalledThirdSelectedLoadResumeIntent } from "./recovery-gmail-selected-load-third-resume-intent.js";
 import { readInstalledThirdSelectedLoadRetrySuccessor } from "./recovery-gmail-selected-load-third-successor-tail.js";
@@ -40,7 +42,8 @@ export function inspectThirdSelectedLoadCompletion(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
   expectedResumeIntent?: Buffer,
-  expectedSuccessor?: Buffer
+  expectedSuccessor?: Buffer,
+  expectedContinuation?: Buffer
 ) {
   try {
     const start = readThirdSelectedLoadPlanFromHistory(
@@ -154,8 +157,21 @@ export function inspectThirdSelectedLoadCompletion(
     );
     if (expectedSuccessor && !successor?.bytes.equals(expectedSuccessor))
       return invalid();
-    const resumed = saved
-      ? proveThirdSelectedLoadResumeCompletion({
+    const continuation = readInstalledThirdSelectedLoadBackupContinuation(
+      root,
+      loadPath,
+      entries,
+      read,
+      key
+    );
+    if (
+      expectedContinuation &&
+      !continuation?.bytes.equals(expectedContinuation)
+    )
+      return invalid();
+    const resumed = continuation
+      ? proveThirdSelectedLoadBackupContinuationCompletion({
+          continuation,
           saved,
           successor,
           start,
@@ -164,10 +180,24 @@ export function inspectThirdSelectedLoadCompletion(
           releasedJournal: journals.releasedJournal,
           catalog,
           commitTime,
+          snapshot,
           reportPath,
           report,
         })
-      : undefined;
+      : saved
+        ? proveThirdSelectedLoadResumeCompletion({
+            saved,
+            successor,
+            start,
+            executionBaseline,
+            completion: completion.fields,
+            releasedJournal: journals.releasedJournal,
+            catalog,
+            commitTime,
+            reportPath,
+            report,
+          })
+        : undefined;
     const delta = proveSelectedLoadRunDelta({
       priorJournal: effective.journal,
       observedJournal: journals.guardedJournal,

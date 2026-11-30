@@ -4,21 +4,19 @@ import {
   type RecoveryGmailSelectedReceiptSelector,
 } from "./recovery-gmail-capture-admission-proof.js";
 import { canonicalJson } from "./sqlite-store.js";
+import {
+  selectedLoadHeaderBytes as headerBytes,
+  maxSelectedLoadMetadataBytes as maxMetadataBytes,
+  maxSelectedLoadArchiveBytes as maxArchiveBytes,
+  maxSelectedLoadRetirementBytes as maxRetirementBytes,
+  selectedLoadKeyBytes as exactKeyBytes,
+  MAX_RECOVERY_GMAIL_SELECTED_LOAD_FRAME_BYTES,
+} from "./recovery-gmail-selected-load-frame-limits.js";
+
+export { MAX_RECOVERY_GMAIL_SELECTED_LOAD_FRAME_BYTES } from "./recovery-gmail-selected-load-frame-limits.js";
 
 const magic = Buffer.from("ZGLF", "ascii");
 const version = 1;
-const headerBytes = 4 + 1 + 4 * 4;
-const maxMetadataBytes = 64 * 1024;
-const maxArchiveBytes = Math.floor(256 * 1024 * 1024 * 1.4);
-const maxRetirementBytes = 16 * 1024;
-const exactKeyBytes = 32;
-
-export const MAX_RECOVERY_GMAIL_SELECTED_LOAD_FRAME_BYTES =
-  headerBytes +
-  maxMetadataBytes +
-  maxArchiveBytes +
-  maxRetirementBytes +
-  exactKeyBytes;
 
 export interface RecoveryGmailSelectedLoadFrameInput {
   archive: Buffer;
