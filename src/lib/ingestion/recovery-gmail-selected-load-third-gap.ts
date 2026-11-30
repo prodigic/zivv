@@ -1,6 +1,7 @@
 import { lstatSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { decryptLedgerSnapshot } from "./encrypted-backup.js";
+import { reconstructSelectedLoadAcquiredIntentJournal } from "./recovery-gmail-selected-acquired-intent-journal.js";
 import { proveSelectedLoadRunDelta } from "./recovery-gmail-selected-journal-delta.js";
 import { observeSelectedLoadLease } from "./recovery-gmail-selected-lease-observation.js";
 import { assertSelectedGmailLoadCatalog } from "./recovery-gmail-selected-load-effects.js";
@@ -12,6 +13,8 @@ import { maxThirdSelectedLoadBaselineBytes } from "./recovery-gmail-selected-loa
 import { readThirdSelectedLoadPlanFromHistory } from "./recovery-gmail-selected-load-third-start.js";
 import {
   observeThirdSelectedLoadResumeIntentTail,
+  thirdSelectedLoadResumeGap,
+  verifyThirdSelectedLoadResumeIntent,
   type ThirdSelectedLoadResumeGap,
 } from "./recovery-gmail-selected-load-third-resume-intent.js";
 import { openPreparedRuntimeForAdmission } from "./recovery-runtime.js";
@@ -38,13 +41,16 @@ function sqliteIdentity(path: string) {
   return { dev: stat.dev, ino: stat.ino };
 }
 
-/** Prove the first durable third-load gap while the inherited backup is still
- * installed. The observed lease and inventory confer no recovery authority. */
-export function readThirdSelectedLoadInterruptionEvidence(
+type ThirdGapSource =
+  | { kind: "original"; resumeIntent?: Buffer }
+  | { kind: "acquired-retry"; resumeIntent: Buffer };
+
+function readThirdSelectedLoadGap(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
-  resumeIntent?: Buffer
+  source: ThirdGapSource
 ) {
+  const { resumeIntent } = source;
   try {
     const { baseline, effective } = readThirdSelectedLoadPlanFromHistory(
       input,
@@ -93,14 +99,26 @@ export function readThirdSelectedLoadInterruptionEvidence(
       baseline.startedAtEpochMs
     );
 
+    const retryIntent =
+      source.kind === "acquired-retry"
+        ? verifyThirdSelectedLoadResumeIntent(source.resumeIntent, key)
+        : undefined;
+    const acquired = retryIntent
+      ? reconstructSelectedLoadAcquiredIntentJournal({
+          observedJournal: journal,
+          intent: retryIntent,
+        })
+      : undefined;
+    const originalJournal = acquired?.previousJournal ?? journal;
+
     const production = "prodigic/zivv/production";
     const prior = validateWeeklyJournalRecoverySnapshot(effective.journal);
-    const current = validateWeeklyJournalRecoverySnapshot(journal);
+    const initial = validateWeeklyJournalRecoverySnapshot(originalJournal);
     const priorOwner = prior.ownership.find(
       ({ scope }) => scope === production
     );
-    const owner = current.ownership.find(({ scope }) => scope === production);
-    const run = current.runState.find(({ id }) => id === baseline.runId);
+    const owner = initial.ownership.find(({ scope }) => scope === production);
+    const run = initial.runState.find(({ id }) => id === baseline.runId);
     const commitTime = catalog.ledger.runs.find(
       ({ runId }) => runId === plan.receipt.importRunId
     )?.committedAtEpochMs;
@@ -119,7 +137,7 @@ export function readThirdSelectedLoadInterruptionEvidence(
 
     const delta = proveSelectedLoadRunDelta({
       priorJournal: effective.journal,
-      observedJournal: journal,
+      observedJournal: originalJournal,
       startedAtEpochMs: baseline.startedAtEpochMs,
       admissionSha256: baseline.admissionSha256,
       plan,
@@ -135,7 +153,7 @@ export function readThirdSelectedLoadInterruptionEvidence(
       delta.status !== "committed" ||
       load?.status !== "running" ||
       load.attempt !== 1 ||
-      current.stageArtifacts.some(
+      initial.stageArtifacts.some(
         ({ runId, stage }) => runId === baseline.runId && stage === "load"
       )
     )
@@ -214,6 +232,37 @@ export function readThirdSelectedLoadInterruptionEvidence(
       backupSize: backup.length,
       previousOwner: owner,
     };
+    let acquiredRetry;
+    if (acquired && retryIntent && resumeIntent) {
+      const retryLease = observeSelectedLoadLease(
+        acquired.observedOwner.expiresAtEpochMs
+      );
+      if (
+        !resumeTail?.observed.target ||
+        resumeTail.observed.candidate ||
+        retryLease.observedAtEpochMs < retryIntent.startedAtEpochMs ||
+        canonicalJson(thirdSelectedLoadResumeGap(retryIntent)) !==
+          canonicalJson(gap) ||
+        canonicalJson(resumeTail.observed) !==
+          canonicalJson(
+            observeThirdSelectedLoadResumeIntentTail(
+              root,
+              loadPath,
+              entries,
+              resumeIntent,
+              key
+            ).observed
+          )
+      )
+        return invalid();
+      acquiredRetry = {
+        owner: acquired.observedOwner,
+        lease: retryLease,
+        intentSha256: sha256(resumeIntent),
+        observedJournalSha256: sha256(journal),
+        observedInventorySha256: sha256(serializedEntries),
+      };
+    }
     return {
       gap,
       lease,
@@ -231,10 +280,65 @@ export function readThirdSelectedLoadInterruptionEvidence(
       sqlPaths,
       sqlIdentities,
       resumeTail,
+      acquiredRetry,
     };
   } catch {
     return invalid();
   }
+}
+
+/** Prove the first committed gap before the retry has acquired its fence. */
+export function readThirdSelectedLoadInterruptionEvidence(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  resumeIntent?: Buffer
+) {
+  return readThirdSelectedLoadGap(input, executionBaseline, {
+    kind: "original",
+    resumeIntent,
+  });
+}
+
+/** Prove an acquired retry with no other durable effects. The actual observed
+ * journal is retained for later guarded work. The rewind proves the initial gap. */
+export function readThirdSelectedLoadAcquiredRetryEvidence(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  resumeIntent: Buffer
+) {
+  const evidence = readThirdSelectedLoadGap(input, executionBaseline, {
+    kind: "acquired-retry",
+    resumeIntent,
+  });
+  if (!evidence.acquiredRetry) return invalid();
+  return { ...evidence, acquiredRetry: evidence.acquiredRetry };
+}
+
+export function inspectThirdSelectedLoadAcquiredRetry(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  resumeIntent: Buffer
+) {
+  const { gap, acquiredRetry } = readThirdSelectedLoadAcquiredRetryEvidence(
+    input,
+    executionBaseline,
+    resumeIntent
+  );
+  return {
+    status: "third-load-retry-acquired-interrupted" as const,
+    runId: gap.runId,
+    generation: gap.generation,
+    originalJournalSha256: gap.journalSha256,
+    observedJournalSha256: acquiredRetry.observedJournalSha256,
+    observedInventorySha256: acquiredRetry.observedInventorySha256,
+    retryIntentSha256: acquiredRetry.intentSha256,
+    retryFence: acquiredRetry.owner.fence,
+    lease: acquiredRetry.lease,
+    activationAllowed: false as const,
+    captureAllowed: false as const,
+    loadAllowed: false as const,
+    freezeAllowed: false as const,
+  };
 }
 
 export function inspectThirdSelectedLoadInterruption(

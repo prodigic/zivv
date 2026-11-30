@@ -1961,7 +1961,7 @@ export function executeRecoveredGmailThirdSelectedLoadForTest(
 }
 async function resumeThirdSelectedLoad(
   supplied: RecoveryGmailThirdSelectedLoadResumeFrameInput,
-  testPause?: "intent-flushed" | "intent-linked"
+  testPause?: "intent-flushed" | "intent-linked" | "lease-acquired"
 ) {
   assertNoSelectedGmailLoadExecution();
   assertNoSelectedLoadInstallation();
@@ -2233,10 +2233,10 @@ export function resumeRecoveredGmailThirdSelectedLoad(
   return resumeThirdSelectedLoad(input);
 }
 
-/** Stop a disposable fixture at the durable retry-intent staging boundary. */
+/** Stop a disposable fixture at the retry intent or ownership boundary. */
 export function resumeRecoveredGmailThirdSelectedLoadForTest(
   input: RecoveryGmailThirdSelectedLoadResumeFrameInput,
-  point: "intent-flushed" | "intent-linked"
+  point: "intent-flushed" | "intent-linked" | "lease-acquired"
 ) {
   return resumeThirdSelectedLoad(input, point);
 }

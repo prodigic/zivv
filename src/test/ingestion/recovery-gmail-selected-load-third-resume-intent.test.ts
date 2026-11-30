@@ -16,6 +16,7 @@ import {
   verifyThirdSelectedLoadResumeIntent,
   type ThirdSelectedLoadResumeGap,
 } from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js";
+import { reconstructSelectedLoadAcquiredIntentJournal } from "../../lib/ingestion/recovery-gmail-selected-acquired-intent-journal.js";
 import type { RecoveryRuntimeEntry } from "../../lib/ingestion/recovery-runtime.js";
 import { canonicalJson } from "../../lib/ingestion/sqlite-store.js";
 import { sha256 } from "../../lib/ingestion/steve-preflight.js";
@@ -291,5 +292,63 @@ describe("third resume installation tail", () => {
         observe(root, [dir, { ...file(candidate), sha256: sha256("wrong") }])
       ).toThrow();
     });
+  });
+});
+
+describe("third resume acquired journal proof", () => {
+  it("rewinds only the verified intent's exact acquired owner row", () => {
+    const journal = (ownership: (typeof gap.previousOwner)[]) => {
+      const body = {
+        format: "zivv-weekly-journal-recovery",
+        version: 1,
+        journalSchemaVersion: 3,
+        ownership,
+        runState: [],
+        stageArtifacts: [],
+        intakeEvidence: [],
+      };
+      return Buffer.from(
+        canonicalJson({ ...body, digest: sha256(canonicalJson(body)) }) + "\n"
+      );
+    };
+    const original = journal([gap.previousOwner]);
+    const intent = verifyThirdSelectedLoadResumeIntent(
+      signThirdSelectedLoadResumeIntent(
+        { ...gap, journalSha256: sha256(original) },
+        epoch + 1,
+        key
+      ),
+      key
+    );
+    const acquired = {
+      ...gap.previousOwner,
+      owner: intent.owner,
+      fence: intent.fence,
+      expiresAtEpochMs: intent.deadlineEpochMs,
+    };
+    const proof = reconstructSelectedLoadAcquiredIntentJournal({
+      observedJournal: journal([acquired]),
+      intent,
+    });
+    expect(proof.previousJournal).toEqual(original);
+    expect(sha256(proof.previousJournal)).toBe(intent.journalSha256);
+    expect(proof.observedOwner).toEqual(acquired);
+    expect(proof.loadAllowed).toBe(false);
+    expect(proof.activationAllowed).toBe(false);
+    expect(() =>
+      reconstructSelectedLoadAcquiredIntentJournal({
+        observedJournal: journal([{ ...acquired, fence: acquired.fence + 1 }]),
+        intent,
+      })
+    ).toThrow("INVALID_SELECTED_LOAD_ACQUIRED_INTENT_JOURNAL");
+    expect(() =>
+      reconstructSelectedLoadAcquiredIntentJournal({
+        observedJournal: journal([
+          acquired,
+          { ...acquired, scope: "prodigic/zivv/rehearsal" },
+        ]),
+        intent,
+      })
+    ).toThrow("INVALID_SELECTED_LOAD_ACQUIRED_INTENT_JOURNAL");
   });
 });
