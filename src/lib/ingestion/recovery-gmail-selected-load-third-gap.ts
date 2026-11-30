@@ -13,6 +13,10 @@ import { maxThirdSelectedLoadBaselineBytes } from "./recovery-gmail-selected-loa
 import { readThirdSelectedLoadPlanFromHistory } from "./recovery-gmail-selected-load-third-start.js";
 import { observeThirdSelectedLoadBackupRefresh } from "./recovery-gmail-selected-load-third-backup.js";
 import type { ThirdSelectedLoadBackupContinuationEvidence } from "./recovery-gmail-selected-load-third-backup-continuation.js";
+import {
+  observeThirdSelectedLoadBackupContinuationTail,
+  rewindThirdSelectedLoadBackupAdoption,
+} from "./recovery-gmail-selected-load-third-backup-tail.js";
 import { verifyThirdSelectedLoadRetrySuccessor } from "./recovery-gmail-selected-load-third-retry-successor.js";
 import { observeThirdSelectedLoadRetrySuccessorTail } from "./recovery-gmail-selected-load-third-successor-tail.js";
 import {
@@ -48,7 +52,12 @@ function sqliteIdentity(path: string) {
 type ThirdGapSource =
   | { kind: "original"; resumeIntent?: Buffer }
   | { kind: "acquired-retry"; resumeIntent: Buffer; successor?: Buffer }
-  | { kind: "backup-refresh"; resumeIntent?: Buffer; successor?: Buffer };
+  | {
+      kind: "backup-refresh";
+      resumeIntent?: Buffer;
+      successor?: Buffer;
+      continuation?: Buffer;
+    };
 
 function readThirdSelectedLoadGap(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
@@ -84,6 +93,19 @@ function readThirdSelectedLoadGap(
     const read = (path: string, limit: number) =>
       readSelectedLoadEntry(root, byPath.get(path), limit);
     const loadPath = "recovery-gmail-load/" + baseline.runId;
+    const continuationTail =
+      source.kind === "backup-refresh" && source.continuation
+        ? observeThirdSelectedLoadBackupContinuationTail(
+            root,
+            loadPath,
+            entries,
+            source.continuation,
+            key
+          )
+        : undefined;
+    const backupEntries = continuationTail
+      ? entries.filter(({ path }) => !continuationTail.paths.has(path))
+      : entries;
     if (
       !read(
         loadPath + "/execution-baseline.json",
@@ -193,7 +215,7 @@ function readThirdSelectedLoadGap(
       source.kind === "backup-refresh"
         ? observeThirdSelectedLoadBackupRefresh({
             root,
-            entries,
+            entries: backupEntries,
             inheritedBackup,
             backup,
             catalog: catalog.ledger,
@@ -326,7 +348,7 @@ function readThirdSelectedLoadGap(
         observedInventorySha256: sha256(canonicalJson(acquiredEntries)),
       };
     }
-    const backupContinuation:
+    let backupContinuation:
       | ThirdSelectedLoadBackupContinuationEvidence
       | undefined = backupRefresh
       ? {
@@ -335,7 +357,7 @@ function readThirdSelectedLoadGap(
           resumeIntentSha256: resumeIntent ? sha256(resumeIntent) : null,
           successorSha256: suppliedSuccessor ? sha256(suppliedSuccessor) : null,
           observedJournalSha256: sha256(journal),
-          observedInventorySha256: sha256(serializedEntries),
+          observedInventorySha256: sha256(canonicalJson(backupEntries)),
           backupState: backupRefresh.state,
           stagedBackupPath: backupRefresh.stagedBackupPath,
           snapshotSha256: backupRefresh.snapshotSha256,
@@ -347,6 +369,28 @@ function readThirdSelectedLoadGap(
             baseline.startedAtEpochMs + 180_000,
         }
       : undefined;
+    if (
+      backupContinuation?.backupState === "installed" &&
+      continuationTail?.record.evidence.backupState === "flushed"
+    ) {
+      if (
+        !continuationTail.observed.target ||
+        continuationTail.observed.candidate
+      )
+        return invalid();
+      const recorded = continuationTail.record.evidence;
+      const restored = rewindThirdSelectedLoadBackupAdoption(
+        backupEntries,
+        inheritedBackup,
+        recorded
+      );
+      backupContinuation = {
+        ...backupContinuation,
+        backupState: "flushed",
+        stagedBackupPath: recorded.stagedBackupPath,
+        observedInventorySha256: sha256(canonicalJson(restored)),
+      };
+    }
     return {
       gap,
       lease,
@@ -361,6 +405,7 @@ function readThirdSelectedLoadGap(
       backup,
       backupRefresh,
       backupContinuation,
+      continuationTail,
       report,
       reportPath,
       sqlPaths,
@@ -435,12 +480,14 @@ export function readThirdSelectedLoadBackupInterruptionEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
   resumeIntent?: Buffer,
-  successor?: Buffer
+  successor?: Buffer,
+  continuation?: Buffer
 ) {
   const evidence = readThirdSelectedLoadGap(input, executionBaseline, {
     kind: "backup-refresh",
     resumeIntent,
     successor,
+    continuation,
   });
   if (!evidence.backupRefresh || !evidence.backupContinuation) return invalid();
   return {

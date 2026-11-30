@@ -3,10 +3,12 @@ import { verifyThirdSelectedLoadResumeIntent } from "./recovery-gmail-selected-l
 import { canonicalJson } from "./sqlite-store.js";
 import { sha256 } from "./steve-preflight.js";
 import type { WeeklyRunLease } from "./weekly-run-journal.js";
+import { maxThirdSelectedLoadRetrySuccessorBytes } from "./recovery-gmail-selected-load-frame-limits.js";
+
+export { maxThirdSelectedLoadRetrySuccessorBytes } from "./recovery-gmail-selected-load-frame-limits.js";
 
 const kind = "zivv-selected-third-load-retry-successor";
 const digest = /^[a-f0-9]{64}$/;
-export const maxThirdSelectedLoadRetrySuccessorBytes = 8192;
 
 interface AcquiredRetryEvidence {
   owner: WeeklyRunLease;

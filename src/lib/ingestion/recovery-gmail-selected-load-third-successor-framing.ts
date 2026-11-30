@@ -1,18 +1,19 @@
 import {
   decodeThirdSelectedLoadResumeFrame,
   encodeThirdSelectedLoadResumeFrame,
-  maxThirdSelectedLoadResumeFrameBytes,
   type RecoveryGmailThirdSelectedLoadResumeFrameInput,
 } from "./recovery-gmail-selected-load-third-resume-framing.js";
-import { maxThirdSelectedLoadRetrySuccessorBytes } from "./recovery-gmail-selected-load-third-retry-successor.js";
+import {
+  thirdSelectedLoadEvidenceHeaderBytes as headerBytes,
+  maxThirdSelectedLoadResumeFrameBytes,
+  maxThirdSelectedLoadRetrySuccessorBytes,
+  maxThirdSelectedLoadSuccessorFrameBytes,
+} from "./recovery-gmail-selected-load-frame-limits.js";
+
+export { maxThirdSelectedLoadSuccessorFrameBytes } from "./recovery-gmail-selected-load-frame-limits.js";
 
 const magic = Buffer.from("ZGLX", "ascii");
-const headerBytes = 13;
 export const recoveryGmailThirdSuccessorFramingVersion = 1;
-export const maxThirdSelectedLoadSuccessorFrameBytes =
-  headerBytes +
-  maxThirdSelectedLoadResumeFrameBytes +
-  maxThirdSelectedLoadRetrySuccessorBytes;
 export interface RecoveryGmailThirdSelectedLoadSuccessorFrameInput extends RecoveryGmailThirdSelectedLoadResumeFrameInput {
   successor: Buffer;
 }

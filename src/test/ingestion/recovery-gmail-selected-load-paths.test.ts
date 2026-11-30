@@ -62,6 +62,20 @@ it("allows only actual installer, snapshot and report temporary families", () =>
       context
     )
   ).toBe(join(directory, "resume-successor-10000.json"));
+  const continuation = "backup-continuation.json";
+  expect(
+    selectedLoadTemporaryTarget(
+      join(directory, continuation + "-stage", continuation + two),
+      context
+    )
+  ).toBe(join(directory, continuation));
+  for (const wrong of [
+    join(directory, continuation + one),
+    join(directory, continuation + "-stage", "resume-intent.json" + one),
+    join(directory, "resume-intent.json-stage", continuation + one),
+    join(directory, "nested", continuation + "-stage", continuation + one),
+  ])
+    expect(selectedLoadTemporaryTarget(wrong, context)).toBeUndefined();
   const history = "history-journal-063.bin";
   expect(
     selectedLoadTemporaryTarget(

@@ -5,21 +5,21 @@ import {
 import {
   decodeRecoveryGmailNextSelectedLoadFrame,
   encodeRecoveryGmailNextSelectedLoadFrame,
-  MAX_RECOVERY_GMAIL_NEXT_SELECTED_LOAD_FRAME_BYTES,
   type RecoveryGmailNextSelectedLoadFrameInput,
 } from "./recovery-gmail-selected-load-next-framing.js";
 import { canonicalJson } from "./sqlite-store.js";
+import {
+  selectedLoadFamilyHeaderBytes as headerBytes,
+  maxSelectedLoadSelectorBytes as maxSelectorBytes,
+  maxSelectedLoadAdmissionBytes as maxAdmissionBytes,
+  MAX_RECOVERY_GMAIL_NEXT_SELECTED_LOAD_FRAME_BYTES,
+  MAX_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_FRAME_BYTES,
+} from "./recovery-gmail-selected-load-frame-limits.js";
+
+export { MAX_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_FRAME_BYTES } from "./recovery-gmail-selected-load-frame-limits.js";
 
 const magic = Buffer.from("ZGL3", "ascii");
-const headerBytes = 17;
-const maxSelectorBytes = 4096;
-const maxAdmissionBytes = 64 * 1024;
 export const recoveryGmailThirdSelectedLoadFramingVersion = 1;
-export const MAX_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_FRAME_BYTES =
-  headerBytes +
-  MAX_RECOVERY_GMAIL_NEXT_SELECTED_LOAD_FRAME_BYTES +
-  maxSelectorBytes +
-  maxAdmissionBytes;
 
 export interface RecoveryGmailThirdSelectedLoadFrameInput {
   family: RecoveryGmailNextSelectedLoadFrameInput;

@@ -25,6 +25,13 @@ import {
 import { inspectNextSelectedLoadInterruption } from "./recovery-gmail-selected-load-next-gap.js";
 import { inspectNextSelectedLoadCompletion } from "./recovery-gmail-selected-load-next-replay.js";
 import { sha256 } from "./steve-preflight.js";
+import {
+  decodeThirdSelectedLoadBackupContinuationFrame,
+  encodeThirdSelectedLoadBackupContinuationFrame,
+  maxThirdSelectedLoadBackupContinuationFrameBytes,
+  type RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput,
+} from "./recovery-gmail-selected-load-third-backup-continuation-framing.js";
+import { assertThirdSelectedLoadBackupContinuationCurrent } from "./recovery-gmail-selected-load-third-backup-continuation.js";
 import { withRecoveryWindowsJobRunner } from "./recovery-windows-job-runner.js";
 import { spawn } from "node:child_process";
 import { join, resolve } from "node:path";
@@ -49,6 +56,7 @@ import {
 
 import {
   readThirdSelectedLoadAcquiredRetryEvidence,
+  readThirdSelectedLoadBackupInterruptionEvidence,
   readThirdSelectedLoadInterruptionEvidence,
 } from "./recovery-gmail-selected-load-third-gap.js";
 import {
@@ -805,12 +813,28 @@ async function runOperatorThirdSelectedLoadRetry(
         kind: "successor";
         input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput;
       }
+    | {
+        kind: "backup-continuation";
+        input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput;
+      }
 ) {
   let wire: Buffer | undefined;
-  let input: RecoveryGmailThirdSelectedLoadResumeFrameInput | undefined;
+  let input:
+    | Omit<
+        RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput,
+        "continuation"
+      >
+    | undefined;
   let successorBytes: Buffer | undefined;
+  let continuationBytes: Buffer | undefined;
   try {
-    if (request.kind === "successor") {
+    if (request.kind === "backup-continuation") {
+      wire = encodeThirdSelectedLoadBackupContinuationFrame(request.input);
+      const decoded = decodeThirdSelectedLoadBackupContinuationFrame(wire);
+      input = decoded;
+      successorBytes = decoded.successor;
+      continuationBytes = decoded.continuation;
+    } else if (request.kind === "successor") {
       wire = encodeThirdSelectedLoadSuccessorFrame(request.input);
       const decoded = decodeThirdSelectedLoadSuccessorFrame(wire);
       input = decoded;
@@ -823,50 +847,81 @@ async function runOperatorThirdSelectedLoadRetry(
     const { prior } = owned.input.family;
     const executorPath = "recovery-gmail-selected-load-executor.js";
     const operation =
-      request.kind === "successor"
+      request.kind === "backup-continuation"
         ? {
             framingPath:
-              "recovery-gmail-selected-load-third-successor-framing.js",
-            framingVersion: "recoveryGmailThirdSuccessorFramingVersion",
-            executorVersion: "recoveryGmailThirdSelectedLoadSuccessorVersion",
-            decode: "decodeThirdSelectedLoadSuccessorFrame",
-            execute: "resumeRecoveredGmailThirdSelectedLoadSuccessor",
-            maxBytes: maxThirdSelectedLoadSuccessorFrameBytes,
+              "recovery-gmail-selected-load-third-backup-continuation-framing.js",
+            framingVersion:
+              "recoveryGmailThirdBackupContinuationFramingVersion",
+            executorVersion:
+              "recoveryGmailThirdSelectedLoadBackupContinuationVersion",
+            decode: "decodeThirdSelectedLoadBackupContinuationFrame",
+            execute: "resumeRecoveredGmailThirdSelectedLoadBackupContinuation",
+            maxBytes: maxThirdSelectedLoadBackupContinuationFrameBytes,
           }
-        : {
-            framingPath: "recovery-gmail-selected-load-third-resume-framing.js",
-            framingVersion: "recoveryGmailThirdResumeFramingVersion",
-            executorVersion: "recoveryGmailThirdSelectedLoadResumeVersion",
-            decode: "decodeThirdSelectedLoadResumeFrame",
-            execute: "resumeRecoveredGmailThirdSelectedLoadResume",
-            maxBytes: maxThirdSelectedLoadResumeFrameBytes,
-          };
+        : request.kind === "successor"
+          ? {
+              framingPath:
+                "recovery-gmail-selected-load-third-successor-framing.js",
+              framingVersion: "recoveryGmailThirdSuccessorFramingVersion",
+              executorVersion: "recoveryGmailThirdSelectedLoadSuccessorVersion",
+              decode: "decodeThirdSelectedLoadSuccessorFrame",
+              execute: "resumeRecoveredGmailThirdSelectedLoadSuccessor",
+              maxBytes: maxThirdSelectedLoadSuccessorFrameBytes,
+            }
+          : {
+              framingPath:
+                "recovery-gmail-selected-load-third-resume-framing.js",
+              framingVersion: "recoveryGmailThirdResumeFramingVersion",
+              executorVersion: "recoveryGmailThirdSelectedLoadResumeVersion",
+              decode: "decodeThirdSelectedLoadResumeFrame",
+              execute: "resumeRecoveredGmailThirdSelectedLoadResume",
+              maxBytes: maxThirdSelectedLoadResumeFrameBytes,
+            };
     verifyRetainedSelectedLoadCapabilities(prior, [
       [executorPath, operation.executorVersion + " = 1"],
       [operation.framingPath, operation.framingVersion + " = 1"],
     ]);
-    const successor = successorBytes
-      ? verifyThirdSelectedLoadRetrySuccessor(
-          successorBytes,
+    const successor =
+      successorBytes && owned.resumeIntent
+        ? verifyThirdSelectedLoadRetrySuccessor(
+            successorBytes,
+            owned.resumeIntent,
+            prior.recoveryKey
+          )
+        : undefined;
+    const intent = owned.resumeIntent
+      ? verifyThirdSelectedLoadResumeIntent(
           owned.resumeIntent,
           prior.recoveryKey
         )
       : undefined;
-    const intent = verifyThirdSelectedLoadResumeIntent(
-      input.resumeIntent,
-      prior.recoveryKey
-    );
     const verifyCompletion = () =>
       inspectThirdSelectedLoadCompletion(
         owned.input,
         owned.executionBaseline,
         owned.resumeIntent,
-        successorBytes
+        successorBytes,
+        continuationBytes
       );
     try {
       return verifyCompletion();
     } catch {
-      if (successor && successorBytes) {
+      if (continuationBytes) {
+        const evidence = readThirdSelectedLoadBackupInterruptionEvidence(
+          owned.input,
+          owned.executionBaseline,
+          owned.resumeIntent,
+          successorBytes,
+          continuationBytes
+        );
+        if (!evidence.continuationTail) throw Error(errorCode);
+        assertThirdSelectedLoadBackupContinuationCurrent(
+          evidence.continuationTail.record,
+          evidence.backupContinuation,
+          Date.now()
+        );
+      } else if (successor && successorBytes && owned.resumeIntent) {
         const { acquiredRetry } = readThirdSelectedLoadAcquiredRetryEvidence(
           owned.input,
           owned.executionBaseline,
@@ -887,7 +942,7 @@ async function runOperatorThirdSelectedLoadRetry(
           owned.resumeIntent
         );
         const now = Date.now();
-        if (lease.status !== "expired")
+        if (!intent || lease.status !== "expired")
           throw Error("THIRD_SELECTED_LOAD_LEASE_NOT_EXPIRED");
         if (
           now < intent.startedAtEpochMs ||
@@ -926,8 +981,9 @@ async function runOperatorThirdSelectedLoadRetry(
         input?.input.family.admission.fill(0);
         input?.input.admission.fill(0);
         input?.executionBaseline.fill(0);
-        input?.resumeIntent.fill(0);
+        input?.resumeIntent?.fill(0);
         input?.successor?.fill(0);
+        input?.continuation?.fill(0);
         frame?.fill(0);
         for (const chunk of chunks) chunk.fill(0);
       }
@@ -944,8 +1000,9 @@ async function runOperatorThirdSelectedLoadRetry(
     input?.input.family.admission.fill(0);
     input?.input.admission.fill(0);
     input?.executionBaseline.fill(0);
-    input?.resumeIntent.fill(0);
+    input?.resumeIntent?.fill(0);
     successorBytes?.fill(0);
+    continuationBytes?.fill(0);
     wire?.fill(0);
   }
 }
@@ -962,6 +1019,16 @@ export function runOperatorRecoveryGmailThirdSelectedLoadSuccessor(
   input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput
 ) {
   return runOperatorThirdSelectedLoadRetry({ kind: "successor", input });
+}
+
+/** Continue a committed third load and verify the released result on readback. */
+export function runOperatorRecoveryGmailThirdSelectedLoadBackupContinuation(
+  input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput
+) {
+  return runOperatorThirdSelectedLoadRetry({
+    kind: "backup-continuation",
+    input,
+  });
 }
 
 function observeInstalledThirdStart({
