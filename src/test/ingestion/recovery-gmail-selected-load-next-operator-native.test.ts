@@ -31,6 +31,7 @@ import {
   runOperatorRecoveryGmailThirdSelectedLoadExecution,
 } from "../../lib/ingestion/recovery-gmail-selected-load-launcher.js";
 import { inspectThirdSelectedLoadCompletion } from "../../lib/ingestion/recovery-gmail-selected-load-third-completion.js";
+import { verifyThirdSelectedLoadResumeIntent } from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js";
 import { readNextSelectedLoadCompletionEvidence } from "../../lib/ingestion/recovery-gmail-selected-load-next-replay.js";
 import {
   prepareThirdSelectedLoadExecutionBaseline,
@@ -1231,6 +1232,83 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
       } finally {
         unlinkSync(unexpectedPath);
       }
+      assertPreserved();
+      const resumeIntentFile = join(fixture.base, "third-resume-intent.json");
+      const resumeArgs = [
+        ...startArgs,
+        "--third-resume-intent-file",
+        resumeIntentFile,
+      ];
+      const lease = report.lease as {
+        status: string;
+        expiresAtEpochMs: number;
+      };
+      expect(Number.isSafeInteger(lease.expiresAtEpochMs)).toBe(true);
+      expect(lease.expiresAtEpochMs - Date.now()).toBeLessThanOrEqual(180_000);
+      // Leave enough time for the CLI to inspect the still-active lease.
+      if (
+        lease.status === "active" &&
+        lease.expiresAtEpochMs - Date.now() > 5_000
+      ) {
+        const active = run("prepare-third-selected-load-resume", resumeArgs);
+        expect(active.status).toBe(1);
+        expect(active.stdout).toBe("");
+        expect(active.stderr).toContain(
+          "THIRD_SELECTED_LOAD_LEASE_NOT_EXPIRED"
+        );
+        expect(existsSync(resumeIntentFile)).toBe(false);
+        assertPreserved();
+      }
+      const deadline = Date.now() + 185_000;
+      while (Date.now() <= lease.expiresAtEpochMs) {
+        if (Date.now() > deadline) throw Error("LEASE_WAIT_TIMEOUT");
+        await new Promise((resolveWait) =>
+          setTimeout(
+            resolveWait,
+            Math.min(1000, Math.max(1, lease.expiresAtEpochMs - Date.now() + 1))
+          )
+        );
+      }
+      const preparedResume = success(
+        "prepare-third-selected-load-resume",
+        resumeArgs
+      );
+      const resumeBytes = readFileSync(resumeIntentFile);
+      expect(preparedResume).toEqual({
+        command: "prepare-third-selected-load-resume",
+        status: "third-load-resume-prepared",
+        runId: thirdInspection.runId,
+        generation: 4,
+        resumeIntentSha256: digest(resumeBytes),
+        activationAllowed: false,
+        captureAllowed: false,
+        loadAllowed: false,
+        freezeAllowed: false,
+      });
+      const intent = verifyThirdSelectedLoadResumeIntent(
+        resumeBytes,
+        family.prior.recoveryKey
+      );
+      expect(intent).toMatchObject({
+        runId: report.runId,
+        generation: report.generation,
+        admissionSha256: report.admissionSha256,
+        executionBaselineSha256: report.executionBaselineSha256,
+        completedPrefixSha256: report.completedPrefixSha256,
+        journalSha256: report.journalSha256,
+        inventorySha256: report.inventorySha256,
+        ledgerRevision: report.ledgerRevision,
+        backupSha256: report.backupSha256,
+        backupSize: readFileSync(installerBackupPath).length,
+        reportSha256: report.reportSha256,
+        previousOwner: { expiresAtEpochMs: lease.expiresAtEpochMs },
+      });
+      expect(intent.startedAtEpochMs).toBeGreaterThan(lease.expiresAtEpochMs);
+      assertPreserved();
+      expect(success("prepare-third-selected-load-resume", resumeArgs)).toEqual(
+        preparedResume
+      );
+      expect(readFileSync(resumeIntentFile)).toEqual(resumeBytes);
       assertPreserved();
       preserve = false;
       return;

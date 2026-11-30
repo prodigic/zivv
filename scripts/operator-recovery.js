@@ -64,6 +64,7 @@ const thirdSelectedLoadStartCommands = [
   "install-third-selected-load-start",
   "execute-third-selected-load",
   "inspect-third-selected-load-interruption",
+  "prepare-third-selected-load-resume",
 ];
 
 const thirdSelectedLoadCommands = [
@@ -204,6 +205,59 @@ async function runThirdSelectedLoadCommand(command, family, options) {
           path,
           maxThirdSelectedLoadBaselineBytes
         );
+        if (command === "prepare-third-selected-load-resume") {
+          const { readThirdSelectedLoadInterruptionEvidence } =
+            await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
+          const {
+            maxThirdSelectedLoadResumeIntentBytes,
+            signThirdSelectedLoadResumeIntent,
+            thirdSelectedLoadResumeGap,
+            verifyThirdSelectedLoadResumeIntent,
+          } =
+            await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js");
+          const { canonicalJson } =
+            await import("../dist/lib/ingestion/sqlite-store.js");
+          const output = selectedLoadAdmissionOutput(
+            family.prior.destination,
+            options["third-resume-intent-file"]
+          );
+          const { gap, lease } = readThirdSelectedLoadInterruptionEvidence(
+            input,
+            executionBaseline
+          );
+          if (lease.status !== "expired")
+            throw Error("THIRD_SELECTED_LOAD_LEASE_NOT_EXPIRED");
+          const key = family.prior.recoveryKey;
+          const { record, admissionSha256: resumeIntentSha256 } =
+            await saveSelectedLoadAdmission(
+              output,
+              () => signThirdSelectedLoadResumeIntent(gap, Date.now(), key),
+              (bytes) => {
+                const intent = verifyThirdSelectedLoadResumeIntent(bytes, key);
+                const now = Date.now();
+                if (
+                  canonicalJson(thirdSelectedLoadResumeGap(intent)) !==
+                    canonicalJson(gap) ||
+                  now < intent.startedAtEpochMs ||
+                  now >= intent.deadlineEpochMs
+                )
+                  throw Error("INVALID_THIRD_SELECTED_LOAD_RESUME_INTENT");
+                return intent;
+              },
+              "RECOVERY_GMAIL_THIRD_RESUME_REPORT_MISMATCH",
+              maxThirdSelectedLoadResumeIntentBytes
+            );
+          return {
+            status: "third-load-resume-prepared",
+            runId: record.runId,
+            generation: record.generation,
+            resumeIntentSha256,
+            activationAllowed: false,
+            captureAllowed: false,
+            loadAllowed: false,
+            freezeAllowed: false,
+          };
+        }
         if (command === "inspect-third-selected-load-interruption") {
           const { inspectThirdSelectedLoadInterruption } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
@@ -514,6 +568,10 @@ try {
                                 command
                               )
                                 ? ["third-execution-baseline-file"]
+                                : []),
+                              ...(command ===
+                              "prepare-third-selected-load-resume"
+                                ? ["third-resume-intent-file"]
                                 : []),
                               ...(command ===
                               "inspect-composed-gmail-obligations"

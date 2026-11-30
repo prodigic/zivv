@@ -12,6 +12,8 @@ import { selectedLoadBackupPath } from "./recovery-gmail-selected-load-historica
 import { assertRecordedCompletionInventory } from "./recovery-gmail-selected-load-next-replay.js";
 import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-reader.js";
 import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-selected-load-third-framing.js";
+import { proveThirdSelectedLoadResumeCompletion } from "./recovery-gmail-selected-load-third-resume-completion.js";
+import { readInstalledThirdSelectedLoadResumeIntent } from "./recovery-gmail-selected-load-third-resume-intent.js";
 import { readThirdSelectedLoadPlanFromHistory } from "./recovery-gmail-selected-load-third-start.js";
 import { verifySelectedLoadResult } from "./recovery-gmail-selected-result-proof.js";
 import { openPreparedRuntimeForAdmission } from "./recovery-runtime.js";
@@ -38,10 +40,11 @@ export function inspectThirdSelectedLoadCompletion(
   executionBaseline: Buffer
 ) {
   try {
-    const { baseline, effective } = readThirdSelectedLoadPlanFromHistory(
+    const start = readThirdSelectedLoadPlanFromHistory(
       input,
       executionBaseline
     );
+    const { baseline, effective } = start;
     const {
       recoveryKey: key,
       selector: _selector,
@@ -115,23 +118,6 @@ export function inspectThirdSelectedLoadCompletion(
     );
     if (!row) return invalid();
     const state = parseWeeklyRunState(JSON.parse(row.payload));
-    const delta = proveSelectedLoadRunDelta({
-      priorJournal: effective.journal,
-      observedJournal: journals.guardedJournal,
-      startedAtEpochMs: baseline.startedAtEpochMs,
-      admissionSha256: identity.admissionSha256,
-      plan,
-      source: proof.source,
-      runId: identity.runId,
-      raw,
-      observedLedger: catalog.ledger,
-      catalogDisposition: "committed",
-    });
-    if (
-      delta.status !== "committed" ||
-      state.stages.find(({ stage }) => stage === "load")?.status !== "succeeded"
-    )
-      return invalid();
     const snapshot = read(selectedLoadBackupPath, 512 * 1024 * 1024);
     const reportPath =
       "checkout/data/ingestion/reports/" +
@@ -148,19 +134,57 @@ export function inspectThirdSelectedLoadCompletion(
       )
     )
       return invalid();
+    const saved = readInstalledThirdSelectedLoadResumeIntent(
+      loadPath,
+      entries,
+      read,
+      key
+    );
+    const resumed = saved
+      ? proveThirdSelectedLoadResumeCompletion({
+          saved,
+          start,
+          executionBaseline,
+          completion: completion.fields,
+          releasedJournal: journals.releasedJournal,
+          catalog,
+          commitTime,
+          reportPath,
+          report,
+        })
+      : undefined;
+    const delta = proveSelectedLoadRunDelta({
+      priorJournal: effective.journal,
+      observedJournal: journals.guardedJournal,
+      startedAtEpochMs: baseline.startedAtEpochMs,
+      admissionSha256: identity.admissionSha256,
+      plan,
+      source: proof.source,
+      runId: identity.runId,
+      raw,
+      observedLedger: catalog.ledger,
+      catalogDisposition: "committed",
+      ...(resumed ? { successor: resumed.successor } : {}),
+    });
+    if (
+      delta.status !== "committed" ||
+      state.stages.find(({ stage }) => stage === "load")?.status !== "succeeded"
+    )
+      return invalid();
     const runStateSha256 = sha256(canonicalJson(state));
     const sealed = regenerateSelectedLoadCompletionPlan({
       encryptedCatalog: snapshot,
       entries,
       runStateSha256,
       reportSha256: plan.receipt.reportSha256,
+      ...(resumed ? { successorSha256: resumed.successorSha256 } : {}),
       intent: completion.fields,
       observedJournal,
       key,
     });
     assertRecordedCompletionInventory({
       loadPath,
-      prior: baseline.entries,
+      prior: [...baseline.entries, ...(resumed?.addedEntries ?? [])],
       inventory: sealed.inventory,
       execution: executionBaseline,
       snapshot,
@@ -185,6 +209,7 @@ export function inspectThirdSelectedLoadCompletion(
       guardedJournalSha256: sha256(journals.guardedJournal),
       runStateSha256,
       reportSha256: plan.receipt.reportSha256,
+      ...(resumed ? { successorSha256: resumed.successorSha256 } : {}),
       historyManifestSha256: completion.fields.historyManifestSha256,
     });
     if (
