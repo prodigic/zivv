@@ -13,7 +13,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it, vi } from "vitest";
 import {
@@ -48,6 +48,7 @@ import {
 import { readThirdSelectedLoadPredecessorHistory } from "../../lib/ingestion/recovery-gmail-selected-load-third-history.js";
 import { encodeRecoveryGmailThirdSelectedLoadFrame } from "../../lib/ingestion/recovery-gmail-selected-load-third-framing.js";
 import { encodeThirdSelectedLoadResumeFrame } from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-framing.js";
+import { encodeThirdSelectedLoadSuccessorFrame } from "../../lib/ingestion/recovery-gmail-selected-load-third-successor-framing.js";
 import { openPreparedRuntimeForAdmission } from "../../lib/ingestion/recovery-runtime.js";
 import { signSelectedThirdLoadExecutionBaseline } from "../../lib/ingestion/recovery-gmail-execution-baseline.js";
 
@@ -61,6 +62,12 @@ it("recovers a third postcommit interruption through both staged retry crashes",
 
 it("executes the signed successor of an expired third retry", () =>
   rehearseThirdSelectedLoad("acquired-retry"));
+
+it("inspects a third successor stopped after backup flush", () =>
+  rehearseThirdSelectedLoad("backup-flushed"));
+
+it("inspects a third successor stopped after backup installation", () =>
+  rehearseThirdSelectedLoad("backup-installed"));
 
 async function stopThirdSelectedLoadTestChild(
   root: string,
@@ -127,7 +134,12 @@ async function stopThirdSelectedLoadTestChild(
 }
 
 async function rehearseThirdSelectedLoad(
-  scenario: "complete" | "staged-retry" | "acquired-retry"
+  scenario:
+    | "complete"
+    | "staged-retry"
+    | "acquired-retry"
+    | "backup-flushed"
+    | "backup-installed"
 ) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
@@ -1382,7 +1394,7 @@ async function rehearseThirdSelectedLoad(
           })
         );
       };
-      if (scenario === "acquired-retry") {
+      if (scenario !== "staged-retry") {
         const inspect = "inspect-third-selected-load-acquired-retry";
         const before = run(inspect, resumeArgs);
         expect(before.status).toBe(1);
@@ -1580,6 +1592,127 @@ async function rehearseThirdSelectedLoad(
         expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
           false
         );
+
+        if (scenario === "backup-flushed" || scenario === "backup-installed") {
+          const successorFraming = pathToFileURL(
+            join(
+              root,
+              "checkout/dist/lib/ingestion/recovery-gmail-selected-load-third-successor-framing.js"
+            )
+          ).href;
+          const flushed = scenario === "backup-flushed";
+          const point = flushed
+            ? "third-backup-flushed"
+            : "third-backup-installed";
+          const marker = flushed
+            ? "SELECTED_LOAD_TEST_THIRD_BACKUP_FLUSHED"
+            : "SELECTED_LOAD_TEST_THIRD_BACKUP_INSTALLED";
+          const probe = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(successorFraming)});const chunks=[];for await(const c of process.stdin)chunks.push(c);await e.resumeRecoveredGmailThirdSelectedLoadSuccessorForTest(f.decodeThirdSelectedLoadSuccessorFrame(Buffer.concat(chunks)),${JSON.stringify(point)});}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
+          await stopThirdSelectedLoadTestChild(
+            root,
+            probe,
+            marker,
+            encodeThirdSelectedLoadSuccessorFrame({
+              input: installInput,
+              executionBaseline: freshStart,
+              resumeIntent: resumeBytes,
+              successor: successorBytes,
+            })
+          );
+
+          const interruptedBackupJournal =
+            readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+          const held = validateWeeklyJournalRecoverySnapshot(
+            interruptedBackupJournal
+          );
+          expect({
+            ...held,
+            digest: observed.digest,
+            ownership: observed.ownership,
+          }).toEqual(observed);
+          expect(otherOwners(held.ownership)).toEqual(
+            otherOwners(observed.ownership)
+          );
+          const backupOwner = held.ownership.find(
+            ({ scope }) => scope === successor.previousOwner.scope
+          );
+          expect(backupOwner).toMatchObject({
+            owner: successor.owner,
+            fence: successor.fence,
+          });
+          expect(backupOwner?.expiresAtEpochMs).toBeLessThanOrEqual(
+            successor.deadlineEpochMs
+          );
+
+          const files = readdirSync(dirname(installerBackupPath)).filter(
+            (name) => name.startsWith(basename(installerBackupPath) + ".")
+          );
+          expect(files).toHaveLength(flushed ? 1 : 0);
+          const refreshedPath = flushed
+            ? join(dirname(installerBackupPath), files[0]!)
+            : installerBackupPath;
+          const refreshed = readFileSync(refreshedPath);
+          if (flushed)
+            expect(readFileSync(installerBackupPath)).toEqual(
+              backupBeforeThirdInstall
+            );
+          else expect(refreshed).not.toEqual(backupBeforeThirdInstall);
+          expect(
+            decryptLedgerSnapshot(refreshed, family.prior.recoveryKey)
+          ).toEqual(committed.ledger);
+
+          const backupInventory = inventory();
+          const backupCatalogFileSha256 = digest(readFileSync(catalogPath));
+          const inspectBackup =
+            "inspect-third-selected-load-backup-interruption";
+          const inspected = success(inspectBackup, successorArgs);
+          expect(inspected).toMatchObject({
+            status: "third-load-backup-refresh-interrupted",
+            runId: thirdInspection.runId,
+            generation: 4,
+            ledgerRevision: report.ledgerRevision,
+            originalJournalSha256: digest(interruptedJournal),
+            observedJournalSha256: digest(interruptedBackupJournal),
+            observedInventorySha256: digest(canonicalJson(backupInventory)),
+            backupState: flushed ? "flushed" : "installed",
+            inheritedBackupSha256: digest(backupBeforeThirdInstall),
+            snapshotSha256: digest(refreshed),
+            snapshotSize: refreshed.length,
+            fence: successor.fence,
+            lease: {
+              status: "active",
+              expiresAtEpochMs: backupOwner?.expiresAtEpochMs,
+              loadAllowed: false,
+            },
+            activationAllowed: false,
+            captureAllowed: false,
+            loadAllowed: false,
+            freezeAllowed: false,
+          });
+          const tamperedInspection = run(inspectBackup, [
+            ...successorArgs.slice(0, -1),
+            badSuccessorPath,
+          ]);
+          expect(tamperedInspection.status).toBe(1);
+          expect(tamperedInspection.stdout).toBe("");
+          expect(inventory()).toEqual(backupInventory);
+          expect(
+            readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
+          ).toEqual(interruptedBackupJournal);
+          expect(digest(readFileSync(catalogPath))).toBe(
+            backupCatalogFileSha256
+          );
+          expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+            committed
+          );
+          expect(readFileSync(refreshedPath)).toEqual(refreshed);
+          expect(readFileSync(importReportPath)).toEqual(importReportBytes);
+          expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
+            false
+          );
+          preserve = false;
+          return;
+        }
 
         const executeSuccessor = "resume-third-selected-load-retry-successor";
         const badExecution = run(executeSuccessor, [

@@ -187,6 +187,8 @@ interface Scope {
     | "catalog-committed"
     | "rollback-catalog-committed"
     | "backup-flushed"
+    | "third-backup-flushed"
+    | "third-backup-installed"
     | "backup-settled-before-intent"
     | "history-first-chunk"
     | "completion-before-intent"
@@ -982,6 +984,24 @@ export function observeSelectedGmailLoadFile(
       join(scope.root, "data/ingestion/backups/ledger.snapshot.enc")
   ) {
     process.stdout.write("SELECTED_LOAD_TEST_BACKUP_FLUSHED\n");
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
+    throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
+  }
+  if (
+    scope.phase === "run" &&
+    scope.generation === 4 &&
+    scope.readOnlyCatalog &&
+    resolve(path) ===
+      join(scope.root, "data/ingestion/backups/ledger.snapshot.enc") &&
+    ((scope.chunkPauseTest === "third-backup-flushed" && point === "flushed") ||
+      (scope.chunkPauseTest === "third-backup-installed" &&
+        point === "published"))
+  ) {
+    const marker =
+      point === "flushed"
+        ? "SELECTED_LOAD_TEST_THIRD_BACKUP_FLUSHED"
+        : "SELECTED_LOAD_TEST_THIRD_BACKUP_INSTALLED";
+    process.stdout.write(marker + "\n");
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
     throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
   }
@@ -1982,7 +2002,12 @@ export function executeRecoveredGmailThirdSelectedLoadForTest(
 async function resumeThirdSelectedLoad(
   wire: Buffer,
   format: "resume" | "successor",
-  testPause?: "intent-flushed" | "intent-linked" | "lease-acquired"
+  testPause?:
+    | "intent-flushed"
+    | "intent-linked"
+    | "lease-acquired"
+    | "third-backup-flushed"
+    | "third-backup-installed"
 ) {
   let input: RecoveryGmailThirdSelectedLoadResumeFrameInput | undefined;
   let successorBytes: Buffer | undefined;
@@ -2305,6 +2330,18 @@ export function resumeRecoveredGmailThirdSelectedLoadSuccessor(
   return resumeThirdSelectedLoad(
     encodeThirdSelectedLoadSuccessorFrame(input),
     "successor"
+  );
+}
+
+/** Stop a disposable successor fixture at the specified snapshot boundary. */
+export function resumeRecoveredGmailThirdSelectedLoadSuccessorForTest(
+  input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput,
+  point: "third-backup-flushed" | "third-backup-installed"
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadSuccessorFrame(input),
+    "successor",
+    point
   );
 }
 

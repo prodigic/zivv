@@ -60,6 +60,7 @@ const thirdSelectedLoadStartCommands = [
   "execute-third-selected-load",
   "inspect-third-selected-load-interruption",
   "inspect-third-selected-load-acquired-retry",
+  "inspect-third-selected-load-backup-interruption",
   "prepare-third-selected-load-retry-successor",
   "resume-third-selected-load-retry-successor",
   "prepare-third-selected-load-resume",
@@ -266,6 +267,36 @@ async function runThirdSelectedLoadCommand(command, family, options) {
           path,
           maxThirdSelectedLoadBaselineBytes
         );
+        if (command === "inspect-third-selected-load-backup-interruption") {
+          const { inspectThirdSelectedLoadBackupInterruption } =
+            await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
+          const { maxThirdSelectedLoadResumeIntentBytes } =
+            await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js");
+          const { maxThirdSelectedLoadRetrySuccessorBytes } =
+            await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-retry-successor.js");
+          let resumeIntent, successor;
+          try {
+            if (options["third-resume-intent-file"])
+              resumeIntent = privateInput(
+                options["third-resume-intent-file"],
+                maxThirdSelectedLoadResumeIntentBytes
+              );
+            if (options["third-retry-successor-file"])
+              successor = privateInput(
+                options["third-retry-successor-file"],
+                maxThirdSelectedLoadRetrySuccessorBytes
+              );
+            return inspectThirdSelectedLoadBackupInterruption(
+              input,
+              executionBaseline,
+              resumeIntent,
+              successor
+            );
+          } finally {
+            resumeIntent?.fill(0);
+            successor?.fill(0);
+          }
+        }
         if (
           command === "resume-third-selected-load" ||
           command === "inspect-third-selected-load-acquired-retry" ||
@@ -708,6 +739,17 @@ try {
                                 "resume-third-selected-load-retry-successor",
                               ].includes(command)
                                 ? ["third-retry-successor-file"]
+                                : []),
+                              ...(command ===
+                              "inspect-third-selected-load-backup-interruption"
+                                ? options["third-retry-successor-file"]
+                                  ? [
+                                      "third-resume-intent-file",
+                                      "third-retry-successor-file",
+                                    ]
+                                  : options["third-resume-intent-file"]
+                                    ? ["third-resume-intent-file"]
+                                    : []
                                 : []),
                               ...(command ===
                               "inspect-composed-gmail-obligations"

@@ -715,3 +715,13 @@ It preserves the committed catalog and import report and refreshes the
 encrypted backup before settling. Independent readback verifies the released
 result against both ownership transitions. Replaying through the successor,
 original retry, or third-load execution command returns the retained result.
+
+`inspect-third-selected-load-backup-interruption` verifies a crash after
+backup refresh begins and before any load artifact is recorded. The optional
+signed retry and successor files identify the ownership to rewind. The
+inspector compares the full catalog and journal with the original signed
+proof and recognizes either one complete flushed candidate or the installed
+snapshot for the exact generation-four catalog. It restores the inherited
+backup only in the inventory comparison. It preserves both files on disk
+and reports the live fence and snapshot digest without authority to finish
+the load.
