@@ -61,6 +61,7 @@ const thirdSelectedLoadStartCommands = [
   "inspect-third-selected-load-interruption",
   "inspect-third-selected-load-acquired-retry",
   "inspect-third-selected-load-backup-interruption",
+  "prepare-third-selected-load-backup-continuation",
   "prepare-third-selected-load-retry-successor",
   "resume-third-selected-load-retry-successor",
   "prepare-third-selected-load-resume",
@@ -143,6 +144,77 @@ async function saveSelectedLoadAdmission(
   if (!observed.target?.bytes.equals(bytes) || observed.candidate)
     throw Error(mismatch);
   return { record, admissionSha256: sha256(bytes) };
+}
+
+async function prepareThirdSelectedLoadBackupContinuation(
+  input,
+  executionBaseline,
+  resumeIntent,
+  successor,
+  requested
+) {
+  const { readThirdSelectedLoadBackupInterruptionEvidence } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
+  const {
+    assertThirdSelectedLoadBackupContinuationCurrent,
+    maxThirdSelectedLoadBackupContinuationBytes,
+    signThirdSelectedLoadBackupContinuation,
+    verifyThirdSelectedLoadBackupContinuation,
+  } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js");
+  const prior = input.family.prior;
+  const output = selectedLoadAdmissionOutput(prior.destination, requested);
+  const { backupContinuation: evidence } =
+    readThirdSelectedLoadBackupInterruptionEvidence(
+      input,
+      executionBaseline,
+      resumeIntent,
+      successor
+    );
+  const now = Date.now();
+  if (
+    now < evidence.priorDeadlineEpochMs ||
+    now <= evidence.previousOwner.expiresAtEpochMs
+  )
+    throw Error("THIRD_SELECTED_LOAD_BACKUP_LEASE_NOT_EXPIRED");
+  const { record, admissionSha256: continuationSha256 } =
+    await saveSelectedLoadAdmission(
+      output,
+      () =>
+        signThirdSelectedLoadBackupContinuation(
+          evidence,
+          Date.now(),
+          prior.recoveryKey
+        ),
+      (bytes) => {
+        const continuation = verifyThirdSelectedLoadBackupContinuation(
+          bytes,
+          prior.recoveryKey
+        );
+        assertThirdSelectedLoadBackupContinuationCurrent(
+          continuation,
+          evidence,
+          Date.now()
+        );
+        return continuation;
+      },
+      "RECOVERY_GMAIL_THIRD_BACKUP_CONTINUATION_REPORT_MISMATCH",
+      maxThirdSelectedLoadBackupContinuationBytes
+    );
+  return {
+    status: "third-load-backup-continuation-prepared",
+    runId: record.evidence.runId,
+    generation: 4,
+    continuationSha256,
+    backupState: record.evidence.backupState,
+    snapshotSha256: record.evidence.snapshotSha256,
+    previousFence: record.evidence.previousOwner.fence,
+    continuationFence: record.fence,
+    activationAllowed: false,
+    captureAllowed: false,
+    loadAllowed: false,
+    freezeAllowed: false,
+  };
 }
 
 async function prepareThirdSelectedLoadRetrySuccessor(
@@ -267,7 +339,10 @@ async function runThirdSelectedLoadCommand(command, family, options) {
           path,
           maxThirdSelectedLoadBaselineBytes
         );
-        if (command === "inspect-third-selected-load-backup-interruption") {
+        if (
+          command === "inspect-third-selected-load-backup-interruption" ||
+          command === "prepare-third-selected-load-backup-continuation"
+        ) {
           const { inspectThirdSelectedLoadBackupInterruption } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
           const { maxThirdSelectedLoadResumeIntentBytes } =
@@ -285,6 +360,14 @@ async function runThirdSelectedLoadCommand(command, family, options) {
               successor = privateInput(
                 options["third-retry-successor-file"],
                 maxThirdSelectedLoadRetrySuccessorBytes
+              );
+            if (command === "prepare-third-selected-load-backup-continuation")
+              return await prepareThirdSelectedLoadBackupContinuation(
+                input,
+                executionBaseline,
+                resumeIntent,
+                successor,
+                options["third-backup-continuation-file"]
               );
             return inspectThirdSelectedLoadBackupInterruption(
               input,
@@ -627,6 +710,7 @@ try {
         "third-execution-baseline-file",
         "third-resume-intent-file",
         "third-retry-successor-file",
+        "third-backup-continuation-file",
         "cutoff",
       ].includes(key) ||
       Object.hasOwn(options, key) ||
@@ -740,8 +824,10 @@ try {
                               ].includes(command)
                                 ? ["third-retry-successor-file"]
                                 : []),
-                              ...(command ===
-                              "inspect-third-selected-load-backup-interruption"
+                              ...([
+                                "inspect-third-selected-load-backup-interruption",
+                                "prepare-third-selected-load-backup-continuation",
+                              ].includes(command)
                                 ? options["third-retry-successor-file"]
                                   ? [
                                       "third-resume-intent-file",
@@ -750,6 +836,10 @@ try {
                                   : options["third-resume-intent-file"]
                                     ? ["third-resume-intent-file"]
                                     : []
+                                : []),
+                              ...(command ===
+                              "prepare-third-selected-load-backup-continuation"
+                                ? ["third-backup-continuation-file"]
                                 : []),
                               ...(command ===
                               "inspect-composed-gmail-obligations"

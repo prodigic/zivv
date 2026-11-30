@@ -12,6 +12,7 @@ import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-
 import { maxThirdSelectedLoadBaselineBytes } from "./recovery-gmail-selected-load-third-start-framing.js";
 import { readThirdSelectedLoadPlanFromHistory } from "./recovery-gmail-selected-load-third-start.js";
 import { observeThirdSelectedLoadBackupRefresh } from "./recovery-gmail-selected-load-third-backup.js";
+import type { ThirdSelectedLoadBackupContinuationEvidence } from "./recovery-gmail-selected-load-third-backup-continuation.js";
 import { verifyThirdSelectedLoadRetrySuccessor } from "./recovery-gmail-selected-load-third-retry-successor.js";
 import { observeThirdSelectedLoadRetrySuccessorTail } from "./recovery-gmail-selected-load-third-successor-tail.js";
 import {
@@ -325,6 +326,26 @@ function readThirdSelectedLoadGap(
         observedInventorySha256: sha256(canonicalJson(acquiredEntries)),
       };
     }
+    const backupContinuation:
+      | ThirdSelectedLoadBackupContinuationEvidence
+      | undefined = backupRefresh
+      ? {
+          runId: gap.runId,
+          gapSha256: sha256(canonicalJson(gap)),
+          resumeIntentSha256: resumeIntent ? sha256(resumeIntent) : null,
+          successorSha256: suppliedSuccessor ? sha256(suppliedSuccessor) : null,
+          observedJournalSha256: sha256(journal),
+          observedInventorySha256: sha256(serializedEntries),
+          backupState: backupRefresh.state,
+          snapshotSha256: backupRefresh.snapshotSha256,
+          snapshotSize: backupRefresh.snapshotSize,
+          previousOwner: acquiredRetry?.owner ?? gap.previousOwner,
+          priorDeadlineEpochMs:
+            successorIntent?.deadlineEpochMs ??
+            retryIntent?.deadlineEpochMs ??
+            baseline.startedAtEpochMs + 180_000,
+        }
+      : undefined;
     return {
       gap,
       lease,
@@ -338,6 +359,7 @@ function readThirdSelectedLoadGap(
       baseline,
       backup,
       backupRefresh,
+      backupContinuation,
       report,
       reportPath,
       sqlPaths,
@@ -407,8 +429,8 @@ export function inspectThirdSelectedLoadAcquiredRetry(
   };
 }
 
-/** Inspect the refreshed snapshot before a load artifact or settlement exists. */
-export function inspectThirdSelectedLoadBackupInterruption(
+/** Read exact backup evidence before a load artifact or settlement exists. */
+export function readThirdSelectedLoadBackupInterruptionEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
   resumeIntent?: Buffer,
@@ -419,7 +441,26 @@ export function inspectThirdSelectedLoadBackupInterruption(
     resumeIntent,
     successor,
   });
-  if (!evidence.backupRefresh) return invalid();
+  if (!evidence.backupRefresh || !evidence.backupContinuation) return invalid();
+  return {
+    ...evidence,
+    backupRefresh: evidence.backupRefresh,
+    backupContinuation: evidence.backupContinuation,
+  };
+}
+
+export function inspectThirdSelectedLoadBackupInterruption(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  resumeIntent?: Buffer,
+  successor?: Buffer
+) {
+  const evidence = readThirdSelectedLoadBackupInterruptionEvidence(
+    input,
+    executionBaseline,
+    resumeIntent,
+    successor
+  );
   const { gap, acquiredRetry, backupRefresh } = evidence;
   return {
     status: "third-load-backup-refresh-interrupted" as const,
