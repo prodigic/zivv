@@ -8,15 +8,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-  sep,
-} from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   captureOperatorRecoveryCheckpoint,
   decryptOperatorRecovery,
@@ -43,7 +35,10 @@ import {
   secureOperatorDirectory,
 } from "../dist/lib/ingestion/encrypted-backup.js";
 import { projectLedgerLocation } from "../dist/lib/ingestion/store-location.js";
-import { resolvePrivateCandidateDirectory } from "../dist/lib/ingestion/private-artifacts.js";
+import {
+  resolveDetachedRecoveryIntentOutput as selectedLoadAdmissionOutput,
+  resolvePrivateCandidateDirectory,
+} from "../dist/lib/ingestion/private-artifacts.js";
 
 function privateInput(path, limit) {
   const absolute = resolve(path);
@@ -65,6 +60,7 @@ const thirdSelectedLoadStartCommands = [
   "execute-third-selected-load",
   "inspect-third-selected-load-interruption",
   "inspect-third-selected-load-acquired-retry",
+  "prepare-third-selected-load-retry-successor",
   "prepare-third-selected-load-resume",
   "resume-third-selected-load",
 ];
@@ -128,20 +124,6 @@ function safeSelectedLoadError(error) {
   return error;
 }
 
-function selectedLoadAdmissionOutput(destination, requested) {
-  const requestedPath = resolve(requested);
-  const parent = resolvePrivateCandidateDirectory(dirname(requestedPath));
-  const target = join(parent, basename(requestedPath));
-  const prepared = resolvePrivateCandidateDirectory(destination);
-  const relativeTarget = relative(prepared, target);
-  if (
-    !relativeTarget ||
-    (!relativeTarget.startsWith(".." + sep) && !isAbsolute(relativeTarget))
-  )
-    throw Error("UNSAFE_RECOVERY_ADMISSION_OUTPUT");
-  return { target, stage: target + "-stage" };
-}
-
 async function saveSelectedLoadAdmission(
   output,
   create,
@@ -159,6 +141,82 @@ async function saveSelectedLoadAdmission(
   if (!observed.target?.bytes.equals(bytes) || observed.candidate)
     throw Error(mismatch);
   return { record, admissionSha256: sha256(bytes) };
+}
+
+async function prepareThirdSelectedLoadRetrySuccessor(
+  input,
+  executionBaseline,
+  resumeIntent,
+  requested
+) {
+  const { readThirdSelectedLoadAcquiredRetryEvidence } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
+  const { verifyThirdSelectedLoadResumeIntent } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js");
+  const {
+    assertThirdSelectedLoadRetrySuccessorCurrent,
+    maxThirdSelectedLoadRetrySuccessorBytes,
+    signThirdSelectedLoadRetrySuccessor,
+    verifyThirdSelectedLoadRetrySuccessor,
+  } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-retry-successor.js");
+  const prior = input.family.prior;
+  const output = selectedLoadAdmissionOutput(prior.destination, requested);
+  const { acquiredRetry } = readThirdSelectedLoadAcquiredRetryEvidence(
+    input,
+    executionBaseline,
+    resumeIntent
+  );
+  const intent = verifyThirdSelectedLoadResumeIntent(
+    resumeIntent,
+    prior.recoveryKey
+  );
+  const now = Date.now();
+  if (
+    now < intent.deadlineEpochMs ||
+    now <= acquiredRetry.owner.expiresAtEpochMs
+  )
+    throw Error("THIRD_SELECTED_LOAD_RETRY_LEASE_NOT_EXPIRED");
+  const { record, admissionSha256: successorSha256 } =
+    await saveSelectedLoadAdmission(
+      output,
+      () =>
+        signThirdSelectedLoadRetrySuccessor(
+          resumeIntent,
+          acquiredRetry,
+          Date.now(),
+          prior.recoveryKey
+        ),
+      (bytes) => {
+        const successor = verifyThirdSelectedLoadRetrySuccessor(
+          bytes,
+          resumeIntent,
+          prior.recoveryKey
+        );
+        assertThirdSelectedLoadRetrySuccessorCurrent(
+          successor,
+          acquiredRetry,
+          Date.now()
+        );
+        return successor;
+      },
+      "RECOVERY_GMAIL_THIRD_RETRY_SUCCESSOR_REPORT_MISMATCH",
+      maxThirdSelectedLoadRetrySuccessorBytes
+    );
+  return {
+    status: "third-load-retry-successor-prepared",
+    runId: record.runId,
+    generation: 4,
+    successorSha256,
+    observedJournalSha256: record.observedJournalSha256,
+    observedInventorySha256: record.observedInventorySha256,
+    retryFence: record.previousOwner.fence,
+    successorFence: record.fence,
+    activationAllowed: false,
+    captureAllowed: false,
+    loadAllowed: false,
+    freezeAllowed: false,
+  };
 }
 
 async function prepareNextSelectedLoadAdmission(prior, next, requested) {
@@ -209,7 +267,8 @@ async function runThirdSelectedLoadCommand(command, family, options) {
         );
         if (
           command === "resume-third-selected-load" ||
-          command === "inspect-third-selected-load-acquired-retry"
+          command === "inspect-third-selected-load-acquired-retry" ||
+          command === "prepare-third-selected-load-retry-successor"
         ) {
           const { maxThirdSelectedLoadResumeIntentBytes } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js");
@@ -218,6 +277,13 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             maxThirdSelectedLoadResumeIntentBytes
           );
           try {
+            if (command === "prepare-third-selected-load-retry-successor")
+              return await prepareThirdSelectedLoadRetrySuccessor(
+                input,
+                executionBaseline,
+                resumeIntent,
+                options["third-retry-successor-file"]
+              );
             if (command === "inspect-third-selected-load-acquired-retry") {
               const { inspectThirdSelectedLoadAcquiredRetry } =
                 await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
@@ -505,6 +571,7 @@ try {
         "third-admission-file",
         "third-execution-baseline-file",
         "third-resume-intent-file",
+        "third-retry-successor-file",
         "cutoff",
       ].includes(key) ||
       Object.hasOwn(options, key) ||
@@ -605,10 +672,15 @@ try {
                                 : []),
                               ...([
                                 "inspect-third-selected-load-acquired-retry",
+                                "prepare-third-selected-load-retry-successor",
                                 "prepare-third-selected-load-resume",
                                 "resume-third-selected-load",
                               ].includes(command)
                                 ? ["third-resume-intent-file"]
+                                : []),
+                              ...(command ===
+                              "prepare-third-selected-load-retry-successor"
+                                ? ["third-retry-successor-file"]
                                 : []),
                               ...(command ===
                               "inspect-composed-gmail-obligations"
