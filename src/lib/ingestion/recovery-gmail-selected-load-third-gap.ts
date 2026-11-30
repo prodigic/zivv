@@ -10,6 +10,7 @@ import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-r
 import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-selected-load-third-framing.js";
 import { maxThirdSelectedLoadBaselineBytes } from "./recovery-gmail-selected-load-third-start-framing.js";
 import { readThirdSelectedLoadPlanFromHistory } from "./recovery-gmail-selected-load-third-start.js";
+import type { ThirdSelectedLoadResumeGap } from "./recovery-gmail-selected-load-third-resume-intent.js";
 import { openPreparedRuntimeForAdmission } from "./recovery-runtime.js";
 import {
   canonicalJson,
@@ -36,7 +37,7 @@ function sqliteIdentity(path: string) {
 
 /** Prove the first durable third-load gap while the inherited backup is still
  * installed. The observed lease and inventory confer no recovery authority. */
-export function inspectThirdSelectedLoadInterruption(
+export function readThirdSelectedLoadInterruptionEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer
 ) {
@@ -182,10 +183,9 @@ export function inspectThirdSelectedLoadInterruption(
     )
       return invalid();
 
-    return {
-      status: "third-load-committed-interrupted" as const,
+    const gap: ThirdSelectedLoadResumeGap = {
       runId: baseline.runId,
-      generation: catalog.generation,
+      generation: 4,
       ledgerRevision: ledgerDigest(catalog.ledger),
       admissionSha256: baseline.admissionSha256,
       executionBaselineSha256: sha256(executionBaseline),
@@ -194,13 +194,35 @@ export function inspectThirdSelectedLoadInterruption(
       inventorySha256: sha256(serializedEntries),
       backupSha256,
       reportSha256: plan.receipt.reportSha256,
-      lease,
-      activationAllowed: false as const,
-      captureAllowed: false as const,
-      loadAllowed: false as const,
-      freezeAllowed: false as const,
+      backupSize: backup.length,
+      previousOwner: owner,
     };
+    return { gap, lease };
   } catch {
     return invalid();
   }
+}
+
+export function inspectThirdSelectedLoadInterruption(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer
+) {
+  const { gap, lease } = readThirdSelectedLoadInterruptionEvidence(
+    input,
+    executionBaseline
+  );
+  const {
+    backupSize: _backupSize,
+    previousOwner: _previousOwner,
+    ...report
+  } = gap;
+  return {
+    status: "third-load-committed-interrupted" as const,
+    ...report,
+    lease,
+    activationAllowed: false as const,
+    captureAllowed: false as const,
+    loadAllowed: false as const,
+    freezeAllowed: false as const,
+  };
 }

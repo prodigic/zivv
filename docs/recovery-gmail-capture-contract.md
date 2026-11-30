@@ -650,3 +650,21 @@ evidence. A refreshed or staged backup, an advanced journal, or any additional
 run file requires a separate proof. The command reads both stores again before
 returning, and grants no authority to acquire a lease, finish the interruption,
 or publish.
+
+### Prepare the third-load retry intent
+
+`prepare-third-selected-load-resume` takes the same inputs as the interruption
+inspector and an output path in `--third-resume-intent-file` outside the prepared
+host. It rechecks the exact original commit gap and requires that the first
+worker lease has expired. The detached signed record binds the generation-four
+catalog revision, original journal and physical inventory, inherited backup,
+report, completed predecessor prefix and original start. It pins one successor
+fence and a three-minute retry deadline. Repeating preparation verifies the
+existing intent against the same state and deadline before returning its digest.
+
+The independent completion verifier can also recognize a settled retry. It
+checks that the original catalog commit predates the first lease expiry,
+reconstructs the original gap from the signed history, and verifies the
+released successor journal and result against the installed intent. These
+checks do not install the intent, acquire the successor lease or execute the
+retry. Those operations require a separate guarded worker.
