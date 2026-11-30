@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { basename, join } from "node:path";
+import { inspectRecoveryInstalledFile } from "./encrypted-backup.js";
 import type { RecoveryRuntimeEntry } from "./recovery-runtime.js";
 import { canonicalJson } from "./sqlite-store.js";
 import { sha256 } from "./steve-preflight.js";
@@ -168,6 +170,61 @@ export function verifyThirdSelectedLoadResumeIntent(
   } catch {
     return invalid();
   }
+}
+
+/** Match only the exact signed intent and its fixed stage to the pre-fence inventory. */
+export function observeThirdSelectedLoadResumeIntentTail(
+  root: string,
+  loadPath: string,
+  entries: RecoveryRuntimeEntry[],
+  supplied: Buffer,
+  key: Buffer
+) {
+  const intent = verifyThirdSelectedLoadResumeIntent(supplied, key);
+  if (loadPath !== "recovery-gmail-load/" + intent.runId) return invalid();
+  const path = loadPath + "/" + filename;
+  const stage = path + "-stage";
+  const observed = inspectRecoveryInstalledFile(
+    join(root, path),
+    join(root, stage),
+    maxThirdSelectedLoadResumeIntentBytes
+  );
+  const { target, candidate } = observed;
+  if (
+    (target && !target.bytes.equals(supplied)) ||
+    (candidate && !candidate.bytes.equals(supplied)) ||
+    (target && candidate && (target.nlink !== 2 || candidate.nlink !== 2))
+  )
+    return invalid();
+
+  const related = entries.filter((entry) => entry.path.startsWith(path));
+  const expected = new Map<string, RecoveryRuntimeEntry>();
+  if (related.some((entry) => entry.path === stage))
+    expected.set(stage, { path: stage, kind: "directory" });
+  if ((target || candidate) && !expected.has(stage)) return invalid();
+  const sha = sha256(supplied);
+  for (const member of [
+    [target, path],
+    [candidate, candidate ? stage + "/" + basename(candidate.path) : stage],
+  ] as const) {
+    const [file, relativePath] = member;
+    if (file)
+      expected.set(relativePath, {
+        path: relativePath,
+        kind: "file",
+        size: supplied.length,
+        sha256: sha,
+      });
+  }
+  const remaining = new Set(expected.keys());
+  for (const entry of related)
+    if (
+      !remaining.delete(entry.path) ||
+      canonicalJson(expected.get(entry.path)) !== canonicalJson(entry)
+    )
+      return invalid();
+  if (remaining.size) return invalid();
+  return { path, stage, observed, paths: new Set(expected.keys()) };
 }
 
 /** Verify the installed intent and its empty stage before accepting resumed evidence. */

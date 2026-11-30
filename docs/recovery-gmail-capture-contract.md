@@ -681,7 +681,10 @@ backup, verifies the load journal and seals the result. The parent verifies
 the released result independently. A repeat with the same intent returns that
 result from retained evidence.
 
-The worker can start from the original interrupted state or the matching
-installed intent before successor acquisition. A partially installed intent,
-a second worker death after acquisition or a partially written completion
-needs a separate proof. The command grants no publication or activation authority.
+Before successor acquisition, rerun with the same detached signed intent.
+Under both guards the worker can settle the fixed empty stage, its one complete
+matching candidate, or its verified two-link alias, then use the same successor
+fence. It preserves and refuses partial bytes, conflicting files, unexpected
+stage entries or a changed journal. An interruption after acquisition or during
+completion needs a separate proof. Publication and activation remain separately
+controlled.

@@ -112,6 +112,7 @@ import {
   installRecoveryIntent,
   secureOperatorDirectory,
   inspectRecoveryInstalledFile,
+  readRecoveryInstalledFile,
   installRecoveredBackupKey,
   loadBackupKey,
   validateRecoveredBackupKeyBytes,
@@ -162,6 +163,7 @@ interface Scope {
   chunkPauseTest?:
     | "linked"
     | "partial"
+    | "intent-flushed"
     | "intent-linked"
     | "lease-acquired"
     | "successor-linked"
@@ -969,6 +971,17 @@ export function observeSelectedGmailLoadFile(
     resolve(path) === join(scope.directory, "resume-snapshot-000.bin")
   ) {
     process.stdout.write("SELECTED_LOAD_TEST_CHUNK_LINKED\n");
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
+    throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
+  }
+  if (
+    scope.chunkPauseTest === "intent-flushed" &&
+    point === "flushed" &&
+    dirname(resolve(path)) ===
+      join(scope.directory, "resume-intent.json-stage") &&
+    basename(path).startsWith("resume-intent.json.")
+  ) {
+    process.stdout.write("SELECTED_LOAD_TEST_INTENT_FLUSHED\n");
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
     throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
   }
@@ -1946,9 +1959,9 @@ export function executeRecoveredGmailThirdSelectedLoadForTest(
 ) {
   return executeThirdSelectedLoad(input, signedStart, "catalog-committed");
 }
-/** Finish the already committed third load without another catalog import. */
-export async function resumeRecoveredGmailThirdSelectedLoad(
-  supplied: RecoveryGmailThirdSelectedLoadResumeFrameInput
+async function resumeThirdSelectedLoad(
+  supplied: RecoveryGmailThirdSelectedLoadResumeFrameInput,
+  testPause?: "intent-flushed" | "intent-linked"
 ) {
   assertNoSelectedGmailLoadExecution();
   assertNoSelectedLoadInstallation();
@@ -1973,7 +1986,6 @@ export async function resumeRecoveredGmailThirdSelectedLoad(
       lease,
       root: destination,
       opened,
-      loadPath,
       catalog,
       journal,
       entries,
@@ -1984,7 +1996,9 @@ export async function resumeRecoveredGmailThirdSelectedLoad(
       reportPath,
       sqlPaths,
       sqlIdentities,
+      resumeTail,
     } = evidence;
+    if (!resumeTail) return fail();
     const now = Date.now();
     if (lease.status !== "expired")
       throw Error("THIRD_SELECTED_LOAD_LEASE_NOT_EXPIRED");
@@ -2003,10 +2017,13 @@ export async function resumeRecoveredGmailThirdSelectedLoad(
       destination,
       gap.runId
     );
-    const retryPath = loadPath + "/resume-intent.json";
-    const retryStage = retryPath + "-stage";
+    const { path: retryPath, stage: retryStage, observed } = resumeTail;
     const path = join(destination, retryPath);
     const stage = join(destination, retryStage);
+    const staged = observed.candidate;
+    const stagedPath = staged ? retryStage + "/" + basename(staged.path) : null;
+    let settling = false;
+    let retrySettled = false;
     const backupFile = join(root, "data/ingestion/backups/ledger.snapshot.enc");
     const reportFile = join(destination, reportPath);
     const files = new Map([
@@ -2029,6 +2046,7 @@ export async function resumeRecoveredGmailThirdSelectedLoad(
     const transients = new Map<string, Buffer>();
     const attempt: Scope = {
       active: true,
+      chunkPauseTest: testPause,
       phase: "evidence",
       evidenceGuard: true,
       readOnlyCatalog: true,
@@ -2071,11 +2089,35 @@ export async function resumeRecoveredGmailThirdSelectedLoad(
           return { dev: stat.dev, ino: stat.ino };
         });
         if (canonicalJson(actualIdentities) !== sqlIdentities) fail();
+        if (staged) {
+          for (const file of [path, staged.path]) {
+            const stat = lstatSync(file, { throwIfNoEntry: false });
+            if (
+              stat &&
+              (!stat.isFile() ||
+                stat.isSymbolicLink() ||
+                stat.dev !== staged.dev ||
+                stat.ino !== staged.ino)
+            )
+              fail();
+          }
+        }
         const actual = opened.inventoryGmailSelectedLoadExecution();
         const present = new Set(actual.map(({ path }) => path));
-        for (const entry of originalEntries.values())
-          if (!present.has(entry.path)) fail();
+        for (const entry of originalEntries.values()) {
+          if (present.has(entry.path)) continue;
+          if (!settling || !staged || entry.path !== stagedPath) fail();
+          const installed = inspectRecoveryInstalledFile(path, stage, 8192);
+          if (
+            installed.candidate ||
+            !installed.target?.bytes.equals(resumeIntent) ||
+            installed.target.dev !== staged.dev ||
+            installed.target.ino !== staged.ino
+          )
+            fail();
+        }
         for (const entry of actual) {
+          if (retrySettled && entry.path.startsWith(retryStage + "/")) fail();
           const before = originalEntries.get(entry.path);
           if (before && canonicalJson(before) === canonicalJson(entry))
             continue;
@@ -2114,11 +2156,30 @@ export async function resumeRecoveredGmailThirdSelectedLoad(
           same(opened.inventoryGmailSelectedLoadExecution(), entries);
           attempt.assertCurrent();
           if (Date.now() >= intent.deadlineEpochMs) fail();
-          if (!evidence.installed)
+          same(inspectRecoveryInstalledFile(path, stage, 8192), observed);
+          settling = true;
+          if (staged) {
+            readRecoveryInstalledFile(
+              path,
+              stage,
+              (bytes) => {
+                if (!bytes.equals(resumeIntent)) fail();
+              },
+              staged
+            );
+          } else if (!observed.target) {
             installRecoveryIntent(path, resumeIntent, stage);
+          }
           const settled = inspectRecoveryInstalledFile(path, stage, 8192);
-          if (!settled.target?.bytes.equals(resumeIntent) || settled.candidate)
+          if (
+            !settled.target?.bytes.equals(resumeIntent) ||
+            settled.candidate ||
+            (staged &&
+              (settled.target.dev !== staged.dev ||
+                settled.target.ino !== staged.ino))
+          )
             return fail();
+          if (stagedPath) originalEntries.delete(stagedPath);
           originalEntries.set(retryPath, {
             path: retryPath,
             kind: "file",
@@ -2129,6 +2190,7 @@ export async function resumeRecoveredGmailThirdSelectedLoad(
             path: retryStage,
             kind: "directory",
           });
+          retrySettled = true;
           attempt.readonlyFiles.set(path, resumeIntent);
           attempt.assertCurrent();
         });
@@ -2162,6 +2224,21 @@ export async function resumeRecoveredGmailThirdSelectedLoad(
     input?.resumeIntent.fill(0);
     wire.fill(0);
   }
+}
+
+/** Finish the already committed third load without another catalog import. */
+export function resumeRecoveredGmailThirdSelectedLoad(
+  input: RecoveryGmailThirdSelectedLoadResumeFrameInput
+) {
+  return resumeThirdSelectedLoad(input);
+}
+
+/** Stop a disposable fixture at the durable retry-intent staging boundary. */
+export function resumeRecoveredGmailThirdSelectedLoadForTest(
+  input: RecoveryGmailThirdSelectedLoadResumeFrameInput,
+  point: "intent-flushed" | "intent-linked"
+) {
+  return resumeThirdSelectedLoad(input, point);
 }
 
 /** Execute a distinct installed second receipt against the released first load. */

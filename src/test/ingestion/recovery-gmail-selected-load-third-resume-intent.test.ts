@@ -1,6 +1,16 @@
 import { createHmac } from "node:crypto";
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+  observeThirdSelectedLoadResumeIntentTail,
   readInstalledThirdSelectedLoadResumeIntent,
   signThirdSelectedLoadResumeIntent,
   verifyThirdSelectedLoadResumeIntent,
@@ -189,5 +199,97 @@ describe("signed third-load resume intent", () => {
       ).toThrow(invalid);
       expect(read).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("third resume installation tail", () => {
+  const loadPath = "recovery-gmail-load/" + gap.runId;
+  const path = loadPath + "/resume-intent.json";
+  const stage = path + "-stage";
+  const candidate = stage + "/resume-intent.json.123.0123456789abcdef.tmp";
+  const bytes = signThirdSelectedLoadResumeIntent(gap, epoch + 1, key);
+  const dir: RecoveryRuntimeEntry = { path: stage, kind: "directory" };
+  const file = (
+    path: string,
+    value = bytes
+  ): Extract<RecoveryRuntimeEntry, { kind: "file" }> => ({
+    path,
+    kind: "file",
+    size: value.length,
+    sha256: sha256(value),
+  });
+  function fixture(run: (root: string) => void) {
+    const root = mkdtempSync(join(tmpdir(), "third-resume-tail-"));
+    try {
+      mkdirSync(join(root, loadPath), { recursive: true });
+      run(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+  const observe = (root: string, entries: RecoveryRuntimeEntry[]) =>
+    observeThirdSelectedLoadResumeIntentTail(
+      root,
+      loadPath,
+      entries,
+      bytes,
+      key
+    );
+  it("recognizes pristine, empty, staged, linked, and settled states", () => {
+    fixture((root) => {
+      expect(observe(root, [])).toMatchObject({ path, stage });
+      mkdirSync(join(root, stage));
+      expect(observe(root, [dir])).toMatchObject({ path, stage });
+      writeFileSync(join(root, candidate), bytes);
+      expect(
+        observe(root, [dir, file(candidate)]).observed.candidate?.bytes
+      ).toEqual(bytes);
+      linkSync(join(root, candidate), join(root, path));
+      const linked = observe(root, [dir, file(candidate), file(path)]).observed;
+      expect(linked.target?.ino).toBe(linked.candidate?.ino);
+      expect(linked.target?.nlink).toBe(2);
+      rmSync(join(root, candidate));
+      expect(observe(root, [dir, file(path)]).observed.target?.bytes).toEqual(
+        bytes
+      );
+    });
+  });
+  it("rejects partial, different, and independently copied candidates", () => {
+    fixture((root) => {
+      mkdirSync(join(root, stage));
+      for (const value of [
+        bytes.subarray(0, bytes.length - 1),
+        Buffer.from("different"),
+      ]) {
+        writeFileSync(join(root, candidate), value);
+        expect(() => observe(root, [dir, file(candidate, value)])).toThrow();
+      }
+      writeFileSync(join(root, candidate), bytes);
+      writeFileSync(join(root, path), bytes);
+      expect(() => observe(root, [dir, file(candidate), file(path)])).toThrow();
+    });
+  });
+  it("rejects unknown and prefix-neighbor entries and mismatched inventory", () => {
+    fixture((root) => {
+      mkdirSync(join(root, stage));
+      writeFileSync(join(root, candidate), bytes);
+      const entries = [dir, file(candidate)];
+      expect(() =>
+        observe(root, [
+          ...entries,
+          { path: stage + "/unknown", kind: "directory" },
+        ])
+      ).toThrow();
+      expect(() =>
+        observe(root, [
+          ...entries,
+          { path: path + ".neighbor", kind: "directory" },
+        ])
+      ).toThrow();
+      expect(() => observe(root, [dir])).toThrow();
+      expect(() =>
+        observe(root, [dir, { ...file(candidate), sha256: sha256("wrong") }])
+      ).toThrow();
+    });
   });
 });
