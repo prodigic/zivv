@@ -64,6 +64,7 @@ const thirdSelectedLoadStartCommands = [
   "install-third-selected-load-start",
   "execute-third-selected-load",
   "inspect-third-selected-load-interruption",
+  "inspect-third-selected-load-acquired-retry",
   "prepare-third-selected-load-resume",
   "resume-third-selected-load",
 ];
@@ -206,16 +207,28 @@ async function runThirdSelectedLoadCommand(command, family, options) {
           path,
           maxThirdSelectedLoadBaselineBytes
         );
-        if (command === "resume-third-selected-load") {
+        if (
+          command === "resume-third-selected-load" ||
+          command === "inspect-third-selected-load-acquired-retry"
+        ) {
           const { maxThirdSelectedLoadResumeIntentBytes } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js");
-          const { runOperatorRecoveryGmailThirdSelectedLoadResume } =
-            await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
           const resumeIntent = privateInput(
             options["third-resume-intent-file"],
             maxThirdSelectedLoadResumeIntentBytes
           );
           try {
+            if (command === "inspect-third-selected-load-acquired-retry") {
+              const { inspectThirdSelectedLoadAcquiredRetry } =
+                await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
+              return inspectThirdSelectedLoadAcquiredRetry(
+                input,
+                executionBaseline,
+                resumeIntent
+              );
+            }
+            const { runOperatorRecoveryGmailThirdSelectedLoadResume } =
+              await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
             return await runOperatorRecoveryGmailThirdSelectedLoadResume({
               input,
               executionBaseline,
@@ -591,6 +604,7 @@ try {
                                 ? ["third-execution-baseline-file"]
                                 : []),
                               ...([
+                                "inspect-third-selected-load-acquired-retry",
                                 "prepare-third-selected-load-resume",
                                 "resume-third-selected-load",
                               ].includes(command)

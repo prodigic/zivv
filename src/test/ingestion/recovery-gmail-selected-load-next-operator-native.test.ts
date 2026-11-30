@@ -53,10 +53,13 @@ import { signSelectedThirdLoadExecutionBaseline } from "../../lib/ingestion/reco
 vi.setConfig({ testTimeout: 1_200_000 });
 
 it("prepares, installs, loads and replays one distinct retained receipt through the operator CLI", () =>
-  rehearseThirdSelectedLoad(false));
+  rehearseThirdSelectedLoad("complete"));
 
 it("recovers a third postcommit interruption through both staged retry crashes", () =>
-  rehearseThirdSelectedLoad(true));
+  rehearseThirdSelectedLoad("staged-retry"));
+
+it("inspects a third retry stopped after its lease was acquired", () =>
+  rehearseThirdSelectedLoad("acquired-retry"));
 
 async function stopThirdSelectedLoadTestChild(
   root: string,
@@ -122,7 +125,9 @@ async function stopThirdSelectedLoadTestChild(
   expect(exit.code === null || exit.code !== 0).toBe(true);
 }
 
-async function rehearseThirdSelectedLoad(interrupted: boolean) {
+async function rehearseThirdSelectedLoad(
+  scenario: "complete" | "staged-retry" | "acquired-retry"
+) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
     additionalReadyEdition: true,
@@ -1148,7 +1153,7 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
     expect(() =>
       inspectThirdSelectedLoadCompletion(installInput, freshStart)
     ).toThrow("INVALID_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_COMPLETION");
-    if (interrupted) {
+    if (scenario !== "complete") {
       const module = pathToFileURL(
         join(
           root,
@@ -1360,11 +1365,10 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
           "checkout/dist/lib/ingestion/recovery-gmail-selected-load-third-resume-framing.js"
         )
       ).href;
-      let candidate: string | undefined;
-      for (const [pause, marker] of [
-        ["intent-flushed", "SELECTED_LOAD_TEST_INTENT_FLUSHED"],
-        ["intent-linked", "SELECTED_LOAD_TEST_INTENT_LINKED"],
-      ] as const) {
+      const pauseRetry = async (
+        pause: "intent-flushed" | "intent-linked" | "lease-acquired",
+        marker: string
+      ) => {
         const probe = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(retryFraming)});const chunks=[];for await(const c of process.stdin)chunks.push(c);await e.resumeRecoveredGmailThirdSelectedLoadForTest(f.decodeThirdSelectedLoadResumeFrame(Buffer.concat(chunks)),${JSON.stringify(pause)});}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
         await stopThirdSelectedLoadTestChild(
           root,
@@ -1376,6 +1380,117 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
             resumeIntent: resumeBytes,
           })
         );
+      };
+      if (scenario === "acquired-retry") {
+        const inspect = "inspect-third-selected-load-acquired-retry";
+        const before = run(inspect, resumeArgs);
+        expect(before.status).toBe(1);
+        expect(before.stdout).toBe("");
+        assertPreserved();
+        await pauseRetry("lease-acquired", "SELECTED_LOAD_TEST_LEASE_ACQUIRED");
+
+        const observedJournal =
+          readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+        const observed = validateWeeklyJournalRecoverySnapshot(observedJournal);
+        const initial =
+          validateWeeklyJournalRecoverySnapshot(interruptedJournal);
+        expect(observedJournal).not.toEqual(interruptedJournal);
+        expect({
+          ...observed,
+          digest: initial.digest,
+          ownership: initial.ownership,
+        }).toEqual(initial);
+        const otherOwners = (owners: typeof observed.ownership) =>
+          owners.filter(({ scope }) => scope !== intent.previousOwner.scope);
+        expect(otherOwners(observed.ownership)).toEqual(
+          otherOwners(initial.ownership)
+        );
+        const retryOwner = observed.ownership.find(
+          ({ scope }) => scope === intent.previousOwner.scope
+        );
+        expect(retryOwner).toMatchObject({
+          owner: intent.owner,
+          fence: intent.fence,
+        });
+        expect(retryOwner?.expiresAtEpochMs).toBeGreaterThan(
+          intent.startedAtEpochMs
+        );
+        expect(retryOwner?.expiresAtEpochMs).toBeLessThanOrEqual(
+          intent.deadlineEpochMs
+        );
+
+        expect(readFileSync(retryTarget)).toEqual(resumeBytes);
+        expect(lstatSync(retryTarget).nlink).toBe(1);
+        expect(readdirSync(retryStage)).toEqual([]);
+        const acquiredInventory = inventory();
+        const retryRelative =
+          "recovery-gmail-load/" +
+          thirdInspection.runId +
+          "/resume-intent.json";
+        expect(acquiredInventory).toHaveLength(entries.length + 2);
+        expect(
+          acquiredInventory.filter(
+            ({ path }) =>
+              path !== retryRelative && path !== retryRelative + "-stage"
+          )
+        ).toEqual(entries);
+        const acquiredReport = success(inspect, resumeArgs);
+        expect(acquiredReport).toMatchObject({
+          status: "third-load-retry-acquired-interrupted",
+          runId: thirdInspection.runId,
+          generation: 4,
+          originalJournalSha256: digest(interruptedJournal),
+          observedJournalSha256: digest(observedJournal),
+          observedInventorySha256: digest(canonicalJson(acquiredInventory)),
+          retryIntentSha256: digest(resumeBytes),
+          retryFence: intent.fence,
+          lease: {
+            status: "active",
+            expiresAtEpochMs: retryOwner?.expiresAtEpochMs,
+            loadAllowed: false,
+          },
+          activationAllowed: false,
+          captureAllowed: false,
+          loadAllowed: false,
+          freezeAllowed: false,
+        });
+        const tampered = run(inspect, [
+          ...resumeArgs.slice(0, -1),
+          badIntentFile,
+        ]);
+        expect(tampered.status).toBe(1);
+        expect(tampered.stdout).toBe("");
+        const unauthorizedReplay = run(
+          "resume-third-selected-load",
+          resumeArgs
+        );
+        expect(unauthorizedReplay.status).toBe(1);
+        expect(unauthorizedReplay.stdout).toBe("");
+        expect(readFileSync(catalogPath)).toEqual(catalogBytes);
+        expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+          committed
+        );
+        expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+          observedJournal
+        );
+        expect(readFileSync(importReportPath)).toEqual(importReportBytes);
+        expect(readFileSync(installerBackupPath)).toEqual(
+          backupBeforeThirdInstall
+        );
+        expect(inventory()).toEqual(acquiredInventory);
+        expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
+          false
+        );
+        preserve = false;
+        return;
+      }
+
+      let candidate: string | undefined;
+      for (const [pause, marker] of [
+        ["intent-flushed", "SELECTED_LOAD_TEST_INTENT_FLUSHED"],
+        ["intent-linked", "SELECTED_LOAD_TEST_INTENT_LINKED"],
+      ] as const) {
+        await pauseRetry(pause, marker);
         const names = readdirSync(retryStage);
         expect(names).toHaveLength(1);
         expect(names[0]).toMatch(

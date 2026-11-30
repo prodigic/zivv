@@ -688,3 +688,12 @@ fence. It preserves and refuses partial bytes, conflicting files, unexpected
 stage entries or a changed journal. An interruption after acquisition or during
 completion needs a separate proof. Publication and activation remain separately
 controlled.
+
+`inspect-third-selected-load-acquired-retry` takes the same private inputs as
+`resume-third-selected-load`. It recognizes a durable acquisition of the exact
+installed retry intent when only the ownership row changed. The inspector
+replaces that row in memory with the signed prior owner and verifies the original
+journal hash, catalog, import report, inherited backup and complete inventory.
+It reports the observed retry fence and lease separately from the original
+journal. A changed run, backup or settlement record requires its own proof.
+The inspection is read-only and grants no authority to take another fence.
