@@ -471,6 +471,7 @@ try {
         "admission-file",
         "third-admission-file",
         "third-execution-baseline-file",
+        "third-resume-intent-file",
         "cutoff",
       ].includes(key) ||
       Object.hasOwn(options, key) ||
