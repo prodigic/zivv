@@ -577,7 +577,7 @@ export function inspectThirdSelectedLoadInterruption(
 }
 
 /** Verify the installed continuation's exact acquired fence before any load artifact. */
-export function inspectThirdSelectedLoadBackupContinuationAcquired(
+export function readThirdSelectedLoadBackupContinuationAcquiredEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
   continuation: Buffer,
@@ -612,15 +612,17 @@ export function inspectThirdSelectedLoadBackupContinuationAcquired(
   const lease = observeSelectedLoadLease(observedOwner.expiresAtEpochMs);
   if (lease.observedAtEpochMs < continuationTail.record.startedAtEpochMs)
     return invalid();
-  return {
+  const observedJournalSha256 = sha256(evidence.journal);
+  const observedInventorySha256 = sha256(canonicalJson(evidence.entries));
+  const report = {
     status: "third-load-backup-continuation-acquired" as const,
     runId: gap.runId,
     generation: gap.generation,
     ledgerRevision: gap.ledgerRevision,
     continuationSha256: sha256(continuation),
     priorJournalSha256: backupContinuation.observedJournalSha256,
-    observedJournalSha256: sha256(evidence.journal),
-    observedInventorySha256: sha256(canonicalJson(evidence.entries)),
+    observedJournalSha256,
+    observedInventorySha256,
     snapshotSha256: backupContinuation.snapshotSha256,
     snapshotSize: backupContinuation.snapshotSize,
     fence: observedOwner.fence,
@@ -630,4 +632,29 @@ export function inspectThirdSelectedLoadBackupContinuationAcquired(
     loadAllowed: false as const,
     freezeAllowed: false as const,
   };
+  return {
+    report,
+    predecessorDeadlineEpochMs: continuationTail.record.deadlineEpochMs,
+    nextFenceEvidence: {
+      observedJournalSha256,
+      observedInventorySha256,
+      previousOwner: observedOwner,
+    },
+  };
+}
+
+export function inspectThirdSelectedLoadBackupContinuationAcquired(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  continuation: Buffer,
+  resumeIntent?: Buffer,
+  successor?: Buffer
+) {
+  return readThirdSelectedLoadBackupContinuationAcquiredEvidence(
+    input,
+    executionBaseline,
+    continuation,
+    resumeIntent,
+    successor
+  ).report;
 }

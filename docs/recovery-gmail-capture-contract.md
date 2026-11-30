@@ -753,3 +753,10 @@ that lease. It rechecks the catalog, physical snapshot, complete inventory,
 and inherited proofs. It reports the live lease and both journal digests as
 read-only observations. Further execution needs separate evidence and
 authority for a successor.
+
+The command prepare-third-selected-load-backup-next-fence takes those
+same proof files and a detached output path in --third-backup-next-fence-file.
+It waits until both the acquired lease and the prior continuation deadline
+have elapsed, then signs the exact journal and inventory for the next fence.
+Repeating preparation with the same evidence returns the same record during
+the new deadline. Preparation leaves the existing run and snapshot in place.
