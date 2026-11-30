@@ -632,3 +632,21 @@ No third catalog effect or publication is part of this command.
 The Windows job helper observes both empty job accounting and the root process
 handle within the same deadline. A brief gap between the two observations
 does not establish an exit. An invalid handle or deadline still fails closed.
+
+### Inspect the third-load catalog commit gap
+
+`inspect-third-selected-load-interruption` takes the same prepared host, three
+selectors, signed admissions and detached start file as
+`execute-third-selected-load`. It independently authenticates the installed
+start and both predecessor loads, then reads the canonical SQLite catalog and
+weekly journal. It recognizes generation four with the exact third import
+committed, its first load attempt still running, the original third owner still
+recorded and no load artifact. The lease result reports its observed expiry.
+
+The signed inventory must match the complete live tree after accounting for the
+installed start and its stage, and the exact third import report. The encrypted
+backup must still match the generation-three bytes committed by the start
+evidence. A refreshed or staged backup, an advanced journal, or any additional
+run file requires a separate proof. The command reads both stores again before
+returning, and grants no authority to acquire a lease, finish the interruption,
+or publish.

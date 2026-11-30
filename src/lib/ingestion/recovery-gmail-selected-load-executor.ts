@@ -1888,10 +1888,10 @@ export function executeRecoveredGmailSelectedLoad(
 ) {
   return executeSelectedLoad(input);
 }
-/** Execute one settled, still-unmutated third start through the fixed runner. */
-export async function executeRecoveredGmailThirdSelectedLoad(
+async function executeThirdSelectedLoad(
   supplied: RecoveryGmailThirdSelectedLoadFrameInput,
-  signedStart: Buffer
+  signedStart: Buffer,
+  testPause?: "catalog-committed"
 ) {
   if (
     !Buffer.isBuffer(signedStart) ||
@@ -1905,7 +1905,7 @@ export async function executeRecoveredGmailThirdSelectedLoad(
   try {
     wire = encodeRecoveryGmailThirdSelectedLoadFrame(supplied);
     input = decodeRecoveryGmailThirdSelectedLoadFrame(wire);
-    return await executeSelectedLoad(input.family.prior, undefined, undefined, {
+    return await executeSelectedLoad(input.family.prior, testPause, undefined, {
       input,
       executionBaseline,
     });
@@ -1918,6 +1918,21 @@ export async function executeRecoveredGmailThirdSelectedLoad(
   }
 }
 
+/** Execute one settled, still-unmutated third start through the fixed runner. */
+export function executeRecoveredGmailThirdSelectedLoad(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  signedStart: Buffer
+) {
+  return executeThirdSelectedLoad(input, signedStart);
+}
+
+/** Test fixture pause immediately after the durable catalog commit. */
+export function executeRecoveredGmailThirdSelectedLoadForTest(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  signedStart: Buffer
+) {
+  return executeThirdSelectedLoad(input, signedStart, "catalog-committed");
+}
 /** Execute a distinct installed second receipt against the released first load. */
 export function executeRecoveredGmailNextSelectedLoad(
   prior: RecoveryGmailSelectedLoadInstallationInput,
