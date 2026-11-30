@@ -44,7 +44,7 @@
         }
       ],
       "slug": "2027-07-08-g-eazy-alameda-county-fair",
-      "sourceLineNumber": 943,
+      "sourceLineNumber": 871,
       "sources": [
         {
           "canonicalUrl": null,
@@ -54,8 +54,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 1749114421,
           "session": null,
           "sourceId": "steveslist"
@@ -85,20 +85,51 @@
       "headlinerArtistId": 987695552,
       "id": 712225986,
       "isFree": false,
-      "provenanceConflicts": [],
+      "notes": "$41.75+ seated",
+      "priceMax": 48.6,
+      "priceMin": 48.6,
+      "provenanceConflicts": [
+        {
+          "detectedAtEpochMs": 1795824264896,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": "undefined",
+          "field": "notes",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": "$41.75+ seated",
+          "reason": "source-update"
+        },
+        {
+          "detectedAtEpochMs": 1795824264896,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": "undefined",
+          "field": "priceMax",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": 48.6,
+          "reason": "source-update"
+        },
+        {
+          "detectedAtEpochMs": 1795824264896,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": "undefined",
+          "field": "priceMin",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": 48.6,
+          "reason": "source-update"
+        }
+      ],
       "slug": "2027-07-10-marsh-the-castro",
-      "sourceLineNumber": 944,
+      "sourceLineNumber": 872,
       "sources": [
         {
           "canonicalUrl": null,
-          "contentHash": "fnv1a64:0267bd7b7cea5a49",
+          "contentHash": "fnv1a64:b5c8de06b66740f6",
           "evidence": null,
           "externalEventId": null,
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 1383208152,
           "session": null,
           "sourceId": "steveslist"
@@ -109,7 +140,7 @@
       "tags": [],
       "timeBasis": "instant",
       "timezone": "America/Los_Angeles",
-      "updatedAtEpochMs": 1795221288328,
+      "updatedAtEpochMs": 1795824264896,
       "venueId": 1383208152,
       "venueType": "club"
     },
@@ -135,7 +166,7 @@
       "priceMin": 46.5,
       "provenanceConflicts": [],
       "slug": "2027-07-13-lizzy-mcalpine-the-warriors-stadium",
-      "sourceLineNumber": 945,
+      "sourceLineNumber": 873,
       "sources": [
         {
           "canonicalUrl": null,
@@ -145,8 +176,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 793025194,
           "session": null,
           "sourceId": "steveslist"
@@ -183,7 +214,7 @@
       "priceMin": 73.25,
       "provenanceConflicts": [],
       "slug": "2027-07-15-durand-jones-the-indications-the-greek-theater",
-      "sourceLineNumber": 946,
+      "sourceLineNumber": 874,
       "sources": [
         {
           "canonicalUrl": null,
@@ -193,8 +224,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 474218142,
           "session": null,
           "sourceId": "steveslist"
@@ -231,7 +262,7 @@
       "priceMin": 35.25,
       "provenanceConflicts": [],
       "slug": "2027-07-16-francisca-valenzuela-the-rickshaw-stop",
-      "sourceLineNumber": 947,
+      "sourceLineNumber": 875,
       "sources": [
         {
           "canonicalUrl": null,
@@ -241,8 +272,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 31041890,
           "session": null,
           "sourceId": "steveslist"
@@ -277,7 +308,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-07-17-hum-the-warfield",
-      "sourceLineNumber": 948,
+      "sourceLineNumber": 876,
       "sources": [
         {
           "canonicalUrl": null,
@@ -287,8 +318,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 1531618194,
           "session": null,
           "sourceId": "steveslist"
@@ -320,7 +351,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-07-27-ben-folds-five-the-fox-theater",
-      "sourceLineNumber": 949,
+      "sourceLineNumber": 877,
       "sources": [
         {
           "canonicalUrl": null,
@@ -330,8 +361,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795221288328,
-          "lastSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
+          "lastSeenAtEpochMs": 1795824264896,
+          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "originalVenueId": 631118593,
           "session": null,
           "sourceId": "steveslist"
