@@ -697,3 +697,12 @@ journal hash, catalog, import report, inherited backup and complete inventory.
 It reports the observed retry fence and lease separately from the original
 journal. A changed run, backup or settlement record requires its own proof.
 The inspection is read-only and grants no authority to take another fence.
+
+`prepare-third-selected-load-retry-successor` takes the same inputs as the
+acquired-retry inspector and a detached output path in
+`--third-retry-successor-file`. After the observed lease and the signed retry
+deadline expire, it signs the next fence against the exact acquired owner,
+observed journal and complete inventory. It keeps the original signed retry
+as the authority for the prior catalog and report. Repeating preparation
+returns the same valid record while its evidence and deadline match. A future
+worker must recheck the live state under both writer guards before using it.

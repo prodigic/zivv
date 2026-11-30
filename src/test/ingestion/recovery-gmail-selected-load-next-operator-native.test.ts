@@ -37,6 +37,7 @@ import {
 } from "../../lib/ingestion/recovery-gmail-selected-load-launcher.js";
 import { inspectThirdSelectedLoadCompletion } from "../../lib/ingestion/recovery-gmail-selected-load-third-completion.js";
 import { verifyThirdSelectedLoadResumeIntent } from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js";
+import { verifyThirdSelectedLoadRetrySuccessor } from "../../lib/ingestion/recovery-gmail-selected-load-third-retry-successor.js";
 import { readNextSelectedLoadCompletionEvidence } from "../../lib/ingestion/recovery-gmail-selected-load-next-replay.js";
 import {
   prepareThirdSelectedLoadExecutionBaseline,
@@ -58,7 +59,7 @@ it("prepares, installs, loads and replays one distinct retained receipt through 
 it("recovers a third postcommit interruption through both staged retry crashes", () =>
   rehearseThirdSelectedLoad("staged-retry"));
 
-it("inspects a third retry stopped after its lease was acquired", () =>
+it("prepares one detached successor after an acquired third retry expires", () =>
   rehearseThirdSelectedLoad("acquired-retry"));
 
 async function stopThirdSelectedLoadTestChild(
@@ -1466,6 +1467,95 @@ async function rehearseThirdSelectedLoad(
         );
         expect(unauthorizedReplay.status).toBe(1);
         expect(unauthorizedReplay.stdout).toBe("");
+
+        const prepareSuccessor = "prepare-third-selected-load-retry-successor";
+        const successorPath = join(fixture.base, "third-retry-successor.json");
+        const successorArgs = [
+          ...resumeArgs,
+          "--third-retry-successor-file",
+          successorPath,
+        ];
+        const activeLease = run(prepareSuccessor, successorArgs);
+        expect(activeLease.status).toBe(1);
+        expect(activeLease.stdout).toBe("");
+        expect(activeLease.stderr).toContain(
+          "THIRD_SELECTED_LOAD_RETRY_LEASE_NOT_EXPIRED"
+        );
+        expect(existsSync(successorPath)).toBe(false);
+        const waitDeadline = performance.now() + 185_000;
+        while (Date.now() <= intent.deadlineEpochMs) {
+          if (performance.now() > waitDeadline)
+            throw Error("THIRD_RETRY_EXPIRY_OBSERVATION_TIMEOUT");
+          await new Promise((resolveWait) =>
+            setTimeout(
+              resolveWait,
+              Math.min(
+                1000,
+                Math.max(1, intent.deadlineEpochMs - Date.now() + 1)
+              )
+            )
+          );
+        }
+        expect(success(inspect, resumeArgs)).toMatchObject({
+          observedJournalSha256: digest(observedJournal),
+          observedInventorySha256: digest(canonicalJson(acquiredInventory)),
+          lease: {
+            status: "expired",
+            expiresAtEpochMs: retryOwner?.expiresAtEpochMs,
+          },
+        });
+        const preparedSuccessor = success(prepareSuccessor, successorArgs);
+        const successorBytes = readFileSync(successorPath);
+        const successor = verifyThirdSelectedLoadRetrySuccessor(
+          successorBytes,
+          resumeBytes,
+          family.prior.recoveryKey
+        );
+        expect(successor).toMatchObject({
+          runId: thirdInspection.runId,
+          retryIntentSha256: digest(resumeBytes),
+          observedJournalSha256: digest(observedJournal),
+          observedInventorySha256: digest(canonicalJson(acquiredInventory)),
+          previousOwner: retryOwner,
+          owner: intent.owner,
+          fence: intent.fence + 1,
+        });
+        expect(successor.startedAtEpochMs).toBeGreaterThanOrEqual(
+          intent.deadlineEpochMs
+        );
+        expect(preparedSuccessor).toEqual({
+          command: prepareSuccessor,
+          status: "third-load-retry-successor-prepared",
+          runId: thirdInspection.runId,
+          generation: 4,
+          successorSha256: digest(successorBytes),
+          observedJournalSha256: digest(observedJournal),
+          observedInventorySha256: digest(canonicalJson(acquiredInventory)),
+          retryFence: intent.fence,
+          successorFence: intent.fence + 1,
+          activationAllowed: false,
+          captureAllowed: false,
+          loadAllowed: false,
+          freezeAllowed: false,
+        });
+        expect(success(prepareSuccessor, successorArgs)).toEqual(
+          preparedSuccessor
+        );
+        expect(readFileSync(successorPath)).toEqual(successorBytes);
+
+        const badSuccessorPath = join(
+          fixture.base,
+          "third-retry-successor-tampered.json"
+        );
+        const badSuccessor = Buffer.concat([successorBytes, Buffer.from("\n")]);
+        writeFileSync(badSuccessorPath, badSuccessor, { flag: "wx" });
+        const badPrepared = run(prepareSuccessor, [
+          ...successorArgs.slice(0, -1),
+          badSuccessorPath,
+        ]);
+        expect(badPrepared.status).toBe(1);
+        expect(badPrepared.stdout).toBe("");
+        expect(readFileSync(badSuccessorPath)).toEqual(badSuccessor);
         expect(readFileSync(catalogPath)).toEqual(catalogBytes);
         expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
           committed
