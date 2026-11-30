@@ -11,7 +11,7 @@ import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-
 import { maxThirdSelectedLoadBaselineBytes } from "./recovery-gmail-selected-load-third-start-framing.js";
 import { readThirdSelectedLoadPlanFromHistory } from "./recovery-gmail-selected-load-third-start.js";
 import {
-  readInstalledThirdSelectedLoadResumeIntent,
+  observeThirdSelectedLoadResumeIntentTail,
   type ThirdSelectedLoadResumeGap,
 } from "./recovery-gmail-selected-load-third-resume-intent.js";
 import { openPreparedRuntimeForAdmission } from "./recovery-runtime.js";
@@ -175,15 +175,17 @@ export function readThirdSelectedLoadInterruptionEvidence(
       reportPath,
       report,
     });
-    const installed = resumeIntent
-      ? readInstalledThirdSelectedLoadResumeIntent(loadPath, entries, read, key)
-      : undefined;
-    if (resumeIntent && installed && !installed.bytes.equals(resumeIntent))
-      return invalid();
-    const originalEntries = installed
-      ? entries.filter(
-          ({ path }) => path !== installed.path && path !== installed.stage
+    const resumeTail = resumeIntent
+      ? observeThirdSelectedLoadResumeIntentTail(
+          root,
+          loadPath,
+          entries,
+          resumeIntent,
+          key
         )
+      : undefined;
+    const originalEntries = resumeTail
+      ? entries.filter(({ path }) => !resumeTail.paths.has(path))
       : entries;
     const serializedEntries = canonicalJson(entries);
     const originalInventory = canonicalJson(originalEntries);
@@ -228,7 +230,7 @@ export function readThirdSelectedLoadInterruptionEvidence(
       reportPath,
       sqlPaths,
       sqlIdentities,
-      installed,
+      resumeTail,
     };
   } catch {
     return invalid();

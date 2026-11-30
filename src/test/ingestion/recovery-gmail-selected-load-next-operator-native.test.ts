@@ -8,6 +8,7 @@ import {
   mkdirSync,
   renameSync,
   readFileSync,
+  readdirSync,
   rmdirSync,
   unlinkSync,
   writeFileSync,
@@ -45,6 +46,7 @@ import {
 } from "../../lib/ingestion/recovery-gmail-selected-load-third-start.js";
 import { readThirdSelectedLoadPredecessorHistory } from "../../lib/ingestion/recovery-gmail-selected-load-third-history.js";
 import { encodeRecoveryGmailThirdSelectedLoadFrame } from "../../lib/ingestion/recovery-gmail-selected-load-third-framing.js";
+import { encodeThirdSelectedLoadResumeFrame } from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-framing.js";
 import { openPreparedRuntimeForAdmission } from "../../lib/ingestion/recovery-runtime.js";
 import { signSelectedThirdLoadExecutionBaseline } from "../../lib/ingestion/recovery-gmail-execution-baseline.js";
 
@@ -53,8 +55,72 @@ vi.setConfig({ testTimeout: 1_200_000 });
 it("prepares, installs, loads and replays one distinct retained receipt through the operator CLI", () =>
   rehearseThirdSelectedLoad(false));
 
-it("inspects a third postcommit interruption without changing the retained state", () =>
+it("recovers a third postcommit interruption through both staged retry crashes", () =>
   rehearseThirdSelectedLoad(true));
+
+async function stopThirdSelectedLoadTestChild(
+  root: string,
+  script: string,
+  marker: string,
+  frame: Buffer
+) {
+  const bootstrap = pathToFileURL(
+    join(root, "bootstrap/module-boundary.mjs")
+  ).href;
+  const child = spawn(
+    process.execPath,
+    ["--import", bootstrap, "--input-type=module", "--eval", script],
+    {
+      cwd: join(root, "checkout"),
+      env: { ...process.env, ZIVV_LEDGER_HOME: join(root, "operator") },
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    }
+  );
+  let stdout = "",
+    stderr = "",
+    markerSeen = false,
+    killed = false,
+    timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    child.kill("SIGKILL");
+  }, 180_000);
+  child.stdout.on("data", (chunk: Buffer) => {
+    stdout += chunk.toString("utf8");
+    if (!markerSeen && stdout.split(/\r?\n/).includes(marker)) {
+      markerSeen = true;
+      killed = child.kill("SIGKILL");
+    }
+  });
+  child.stderr.on("data", (chunk: Buffer) => {
+    stderr = (stderr + chunk.toString("utf8")).slice(0, 2048);
+  });
+  const ended = new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+  }>((resolveExit, reject) => {
+    child.once("error", reject);
+    child.once("exit", (code, signal) => resolveExit({ code, signal }));
+  });
+  child.stdin.on("error", () => {});
+  child.stdin.end(frame);
+  let exit: { code: number | null; signal: NodeJS.Signals | null };
+  try {
+    exit = await ended;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!markerSeen || !killed || timedOut)
+    console.error("THIRD_LOAD_CHILD_DIAGNOSTIC", marker, stderr);
+  expect(timedOut).toBe(false);
+  expect(markerSeen).toBe(true);
+  expect(killed).toBe(true);
+  expect(exit.signal).not.toBe("SIGABRT");
+  expect(exit.code).not.toBe(134);
+  expect(exit.code).not.toBe(3);
+  expect(exit.code === null || exit.code !== 0).toBe(true);
+}
 
 async function rehearseThirdSelectedLoad(interrupted: boolean) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
@@ -1095,66 +1161,13 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
           "checkout/dist/lib/ingestion/recovery-gmail-selected-load-third-framing.js"
         )
       ).href;
-      const bootstrap = pathToFileURL(
-        join(root, "bootstrap/module-boundary.mjs")
-      ).href;
       const script = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(framing)});const chunks=[];for await(const c of process.stdin)chunks.push(c);const input=f.decodeRecoveryGmailThirdSelectedLoadFrame(Buffer.concat(chunks));const start=(await import('node:fs')).readFileSync(${JSON.stringify(detachedStartPath)});await e.executeRecoveredGmailThirdSelectedLoadForTest(input,start);}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
-      const child = spawn(
-        process.execPath,
-        ["--import", bootstrap, "--input-type=module", "--eval", script],
-        {
-          cwd: join(root, "checkout"),
-          env: { ...process.env, ZIVV_LEDGER_HOME: join(root, "operator") },
-          stdio: ["pipe", "pipe", "pipe"],
-          windowsHide: true,
-        }
+      await stopThirdSelectedLoadTestChild(
+        root,
+        script,
+        "SELECTED_LOAD_TEST_CATALOG_COMMITTED",
+        encodeRecoveryGmailThirdSelectedLoadFrame(installInput)
       );
-      let stdout = "",
-        stderr = "",
-        markerSeen = false,
-        killed = false,
-        timedOut = false;
-      const timer = setTimeout(() => {
-        timedOut = true;
-        child.kill("SIGKILL");
-      }, 180_000);
-      child.stdout.on("data", (chunk: Buffer) => {
-        stdout += chunk.toString("utf8");
-        if (
-          !markerSeen &&
-          stdout.split(/\r?\n/).includes("SELECTED_LOAD_TEST_CATALOG_COMMITTED")
-        ) {
-          markerSeen = true;
-          killed = child.kill("SIGKILL");
-        }
-      });
-      child.stderr.on("data", (chunk: Buffer) => {
-        stderr += chunk.toString("utf8").slice(0, 2048);
-      });
-      const ended = new Promise<{
-        code: number | null;
-        signal: NodeJS.Signals | null;
-      }>((resolveExit, reject) => {
-        child.once("error", reject);
-        child.once("exit", (code, signal) => resolveExit({ code, signal }));
-      });
-      child.stdin.on("error", () => {});
-      child.stdin.end(encodeRecoveryGmailThirdSelectedLoadFrame(installInput));
-      let exit: { code: number | null; signal: NodeJS.Signals | null };
-      try {
-        exit = await ended;
-      } finally {
-        clearTimeout(timer);
-      }
-      if (!markerSeen || !killed || timedOut)
-        console.error("THIRD_GAP_CHILD_DIAGNOSTIC", stderr.slice(0, 1500));
-      expect(timedOut).toBe(false);
-      expect(markerSeen).toBe(true);
-      expect(killed).toBe(true);
-      expect(exit.signal).not.toBe("SIGABRT");
-      expect(exit.code).not.toBe(134);
-      expect(exit.code).not.toBe(3);
-      expect(exit.code === null || exit.code !== 0).toBe(true);
 
       const committed = readCanonicalSqliteLedgerReadOnly(catalogPath);
       const interruptedJournal =
@@ -1192,7 +1205,7 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
       const importReportBytes = readFileSync(importReportPath);
       const catalogBytes = readFileSync(catalogPath);
       const journalBytes = readFileSync(journalPath);
-      const assertPreserved = () => {
+      const assertPreserved = (expectedInventory = entries) => {
         expect(readFileSync(catalogPath)).toEqual(catalogBytes);
         expect(readFileSync(journalPath)).toEqual(journalBytes);
         expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
@@ -1201,7 +1214,7 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
         expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
           interruptedJournal
         );
-        expect(inventory()).toEqual(entries);
+        expect(inventory()).toEqual(expectedInventory);
       };
       const report = success(
         "inspect-third-selected-load-interruption",
@@ -1339,7 +1352,75 @@ async function rehearseThirdSelectedLoad(interrupted: boolean) {
       expect(badResume.stdout).toBe("");
       assertPreserved();
 
+      const retryTarget = join(thirdDirectory, "resume-intent.json");
+      const retryStage = retryTarget + "-stage";
+      const retryFraming = pathToFileURL(
+        join(
+          root,
+          "checkout/dist/lib/ingestion/recovery-gmail-selected-load-third-resume-framing.js"
+        )
+      ).href;
+      let candidate: string | undefined;
+      for (const [pause, marker] of [
+        ["intent-flushed", "SELECTED_LOAD_TEST_INTENT_FLUSHED"],
+        ["intent-linked", "SELECTED_LOAD_TEST_INTENT_LINKED"],
+      ] as const) {
+        const probe = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(retryFraming)});const chunks=[];for await(const c of process.stdin)chunks.push(c);await e.resumeRecoveredGmailThirdSelectedLoadForTest(f.decodeThirdSelectedLoadResumeFrame(Buffer.concat(chunks)),${JSON.stringify(pause)});}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
+        await stopThirdSelectedLoadTestChild(
+          root,
+          probe,
+          marker,
+          encodeThirdSelectedLoadResumeFrame({
+            input: installInput,
+            executionBaseline: freshStart,
+            resumeIntent: resumeBytes,
+          })
+        );
+        const names = readdirSync(retryStage);
+        expect(names).toHaveLength(1);
+        expect(names[0]).toMatch(
+          /^resume-intent\.json(?:\.\d+\.[a-f0-9]{16}\.tmp){1,2}$/
+        );
+        const staged = join(retryStage, names[0]!);
+        expect(readFileSync(staged)).toEqual(resumeBytes);
+        const stagedStat = lstatSync(staged);
+        if (pause === "intent-flushed") {
+          expect(existsSync(retryTarget)).toBe(false);
+          expect(stagedStat.nlink).toBe(1);
+          candidate = staged;
+        } else {
+          expect(staged).toBe(candidate);
+          expect(readFileSync(retryTarget)).toEqual(resumeBytes);
+          const targetStat = lstatSync(retryTarget);
+          expect(stagedStat.nlink).toBe(2);
+          expect(targetStat.nlink).toBe(2);
+          expect(stagedStat.dev).toBe(targetStat.dev);
+          expect(stagedStat.ino).toBe(targetStat.ino);
+        }
+        const stagedInventory = inventory();
+        const retryRelative =
+          "recovery-gmail-load/" +
+          thirdInspection.runId +
+          "/resume-intent.json";
+        const stagedRelative = retryRelative + "-stage";
+        const stageEntries = stagedInventory.filter(
+          ({ path }) =>
+            path === retryRelative ||
+            path === stagedRelative ||
+            path.startsWith(stagedRelative + "/")
+        );
+        expect(stageEntries).toHaveLength(pause === "intent-flushed" ? 2 : 3);
+        expect(
+          stagedInventory.filter((entry) => !stageEntries.includes(entry))
+        ).toEqual(entries);
+        assertPreserved(stagedInventory);
+        expect(readFileSync(resumeIntentFile)).toEqual(resumeBytes);
+      }
+
       const resumed = success("resume-third-selected-load", resumeArgs);
+      expect(readFileSync(retryTarget)).toEqual(resumeBytes);
+      expect(lstatSync(retryTarget).nlink).toBe(1);
+      expect(readdirSync(retryStage)).toEqual([]);
       expect(resumed).toMatchObject({
         status: "selected-load-complete",
         runId: thirdInspection.runId,
