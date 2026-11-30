@@ -744,3 +744,12 @@ before taking the new fence, a retry verifies the recorded candidate and
 reconstructs the precise signed inventory before finishing the same run.
 Once released, the command returns the verified result without a new worker
 or another catalog import.
+
+The command inspect-third-selected-load-backup-continuation-acquired takes
+the same proof files. It verifies the exact retained continuation after its
+next lease was acquired and before any load artifact was saved. The verifier
+checks the live journal against the signed predecessor by reversing just
+that lease. It rechecks the catalog, physical snapshot, complete inventory,
+and inherited proofs. It reports the live lease and both journal digests as
+read-only observations. Further execution needs separate evidence and
+authority for a successor.

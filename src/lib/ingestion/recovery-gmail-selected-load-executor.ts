@@ -2532,12 +2532,13 @@ export function resumeRecoveredGmailThirdSelectedLoadBackupContinuation(
 
 /** Stop a disposable continuation after its guarded rename and before reacquisition. */
 export function resumeRecoveredGmailThirdSelectedLoadBackupContinuationForTest(
-  input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput
+  input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput,
+  point: "third-backup-adopted" | "lease-acquired" = "third-backup-adopted"
 ) {
   return resumeThirdSelectedLoad(
     encodeThirdSelectedLoadBackupContinuationFrame(input),
     "backup-continuation",
-    "third-backup-adopted"
+    point
   );
 }
 
