@@ -38,6 +38,7 @@ import {
 import { inspectThirdSelectedLoadCompletion } from "../../lib/ingestion/recovery-gmail-selected-load-third-completion.js";
 import { verifyThirdSelectedLoadResumeIntent } from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js";
 import { verifyThirdSelectedLoadRetrySuccessor } from "../../lib/ingestion/recovery-gmail-selected-load-third-retry-successor.js";
+import { verifyThirdSelectedLoadBackupNextFence } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-next-fence.js";
 import { verifyThirdSelectedLoadBackupContinuation } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js";
 import { readNextSelectedLoadCompletionEvidence } from "../../lib/ingestion/recovery-gmail-selected-load-next-replay.js";
 import {
@@ -78,8 +79,8 @@ it(
 );
 
 it.skipIf(process.platform !== "win32")(
-  "inspects an acquired third backup continuation without another load",
-  { timeout: 1_380_000 },
+  "prepares the next fence from an interrupted acquired backup continuation",
+  { timeout: 1_560_000 },
   () => rehearseThirdSelectedLoad("backup-continuation-acquired")
 );
 
@@ -1956,6 +1957,83 @@ async function rehearseThirdSelectedLoad(
             expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
               false
             );
+            const prepareFence =
+              "prepare-third-selected-load-backup-next-fence";
+            const nextFencePath = join(
+              fixture.base,
+              "third-backup-next-fence.json"
+            );
+            const nextFenceArgs = [
+              ...continuationArgs,
+              "--third-backup-next-fence-file",
+              nextFencePath,
+            ];
+            const earlyFence = run(prepareFence, nextFenceArgs);
+            expect(earlyFence.status).toBe(1);
+            expect(earlyFence.stdout).toBe("");
+            expect(earlyFence.stderr).toContain(
+              "THIRD_SELECTED_LOAD_BACKUP_CONTINUATION_NOT_EXPIRED"
+            );
+            expect(existsSync(nextFencePath)).toBe(false);
+            const finishWaiting = performance.now() + 185_000;
+            while (Date.now() <= continuation.deadlineEpochMs) {
+              if (performance.now() > finishWaiting)
+                throw Error(
+                  "THIRD_BACKUP_NEXT_FENCE_EXPIRY_OBSERVATION_TIMEOUT"
+                );
+              await new Promise((resolveWait) =>
+                setTimeout(
+                  resolveWait,
+                  Math.min(
+                    1000,
+                    Math.max(1, continuation.deadlineEpochMs - Date.now() + 1)
+                  )
+                )
+              );
+            }
+            const preparedFence = success(prepareFence, nextFenceArgs);
+            const nextFenceBytes = readFileSync(nextFencePath);
+            const nextFence = verifyThirdSelectedLoadBackupNextFence(
+              nextFenceBytes,
+              continuationBytes,
+              family.prior.recoveryKey
+            );
+            expect(nextFence).toMatchObject({
+              runId: thirdInspection.runId,
+              continuationSha256: digest(continuationBytes),
+              evidence: {
+                observedJournalSha256: digest(acquiredJournal),
+                observedInventorySha256: digest(canonicalJson(acquiredFiles)),
+                previousOwner: acquiredOwner,
+              },
+              owner: continuation.owner,
+              fence: continuation.fence + 1,
+            });
+            expect(nextFence.startedAtEpochMs).toBeGreaterThanOrEqual(
+              continuation.deadlineEpochMs
+            );
+            expect(preparedFence).toEqual({
+              command: prepareFence,
+              status: "third-load-backup-next-fence-prepared",
+              runId: thirdInspection.runId,
+              generation: 4,
+              continuationSha256: digest(continuationBytes),
+              nextFenceSha256: digest(nextFenceBytes),
+              previousFence: continuation.fence,
+              nextFence: continuation.fence + 1,
+              activationAllowed: false,
+              captureAllowed: false,
+              loadAllowed: false,
+              freezeAllowed: false,
+            });
+            expect(success(prepareFence, nextFenceArgs)).toEqual(preparedFence);
+            expect(readFileSync(nextFencePath)).toEqual(nextFenceBytes);
+            expect(readFileSync(installerBackupPath)).toEqual(refreshed);
+            expect(
+              readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
+            ).toEqual(acquiredJournal);
+            expect(digest(readFileSync(catalogPath))).toBe(acquiredCatalogHash);
+            expect(inventory()).toEqual(acquiredFiles);
             preserve = false;
             return;
           }

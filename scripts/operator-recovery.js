@@ -64,6 +64,7 @@ const thirdSelectedLoadStartCommands = [
   "prepare-third-selected-load-backup-continuation",
   "resume-third-selected-load-backup-continuation",
   "inspect-third-selected-load-backup-continuation-acquired",
+  "prepare-third-selected-load-backup-next-fence",
   "prepare-third-selected-load-retry-successor",
   "resume-third-selected-load-retry-successor",
   "prepare-third-selected-load-resume",
@@ -219,6 +220,79 @@ async function prepareThirdSelectedLoadBackupContinuation(
   };
 }
 
+async function prepareThirdSelectedLoadBackupNextFence(
+  input,
+  executionBaseline,
+  continuation,
+  resumeIntent,
+  successor,
+  requested
+) {
+  const { readThirdSelectedLoadBackupContinuationAcquiredEvidence } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
+  const {
+    assertThirdSelectedLoadBackupNextFenceCurrent,
+    maxThirdSelectedLoadBackupNextFenceBytes,
+    signThirdSelectedLoadBackupNextFence,
+    verifyThirdSelectedLoadBackupNextFence,
+  } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-backup-next-fence.js");
+  const { recoveryKey, destination } = input.family.prior;
+  const output = selectedLoadAdmissionOutput(destination, requested);
+  const { nextFenceEvidence, predecessorDeadlineEpochMs } =
+    readThirdSelectedLoadBackupContinuationAcquiredEvidence(
+      input,
+      executionBaseline,
+      continuation,
+      resumeIntent,
+      successor
+    );
+  const now = Date.now();
+  if (
+    now < predecessorDeadlineEpochMs ||
+    now <= nextFenceEvidence.previousOwner.expiresAtEpochMs
+  )
+    throw Error("THIRD_SELECTED_LOAD_BACKUP_CONTINUATION_NOT_EXPIRED");
+  const { record, admissionSha256 } = await saveSelectedLoadAdmission(
+    output,
+    () =>
+      signThirdSelectedLoadBackupNextFence(
+        nextFenceEvidence,
+        continuation,
+        Date.now(),
+        recoveryKey
+      ),
+    (bytes) => {
+      const parsed = verifyThirdSelectedLoadBackupNextFence(
+        bytes,
+        continuation,
+        recoveryKey
+      );
+      assertThirdSelectedLoadBackupNextFenceCurrent(
+        parsed,
+        nextFenceEvidence,
+        Date.now()
+      );
+      return parsed;
+    },
+    "RECOVERY_GMAIL_THIRD_BACKUP_NEXT_FENCE_REPORT_MISMATCH",
+    maxThirdSelectedLoadBackupNextFenceBytes
+  );
+  return {
+    status: "third-load-backup-next-fence-prepared",
+    runId: record.runId,
+    generation: 4,
+    continuationSha256: record.continuationSha256,
+    nextFenceSha256: admissionSha256,
+    previousFence: record.evidence.previousOwner.fence,
+    nextFence: record.fence,
+    activationAllowed: false,
+    captureAllowed: false,
+    loadAllowed: false,
+    freezeAllowed: false,
+  };
+}
+
 async function prepareThirdSelectedLoadRetrySuccessor(
   input,
   executionBaseline,
@@ -347,6 +421,7 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             "prepare-third-selected-load-backup-continuation",
             "resume-third-selected-load-backup-continuation",
             "inspect-third-selected-load-backup-continuation-acquired",
+            "prepare-third-selected-load-backup-next-fence",
           ].includes(command)
         ) {
           const {
@@ -381,7 +456,8 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             if (
               command === "resume-third-selected-load-backup-continuation" ||
               command ===
-                "inspect-third-selected-load-backup-continuation-acquired"
+                "inspect-third-selected-load-backup-continuation-acquired" ||
+              command === "prepare-third-selected-load-backup-next-fence"
             ) {
               const { maxThirdSelectedLoadBackupContinuationBytes } =
                 await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js");
@@ -391,6 +467,15 @@ async function runThirdSelectedLoadCommand(command, family, options) {
                 maxThirdSelectedLoadBackupContinuationBytes
               );
               try {
+                if (command === "prepare-third-selected-load-backup-next-fence")
+                  return await prepareThirdSelectedLoadBackupNextFence(
+                    input,
+                    executionBaseline,
+                    continuation,
+                    resumeIntent,
+                    successor,
+                    options["third-backup-next-fence-file"]
+                  );
                 if (
                   command ===
                   "inspect-third-selected-load-backup-continuation-acquired"
@@ -761,6 +846,7 @@ try {
         "third-resume-intent-file",
         "third-retry-successor-file",
         "third-backup-continuation-file",
+        "third-backup-next-fence-file",
         "cutoff",
       ].includes(key) ||
       Object.hasOwn(options, key) ||
@@ -879,6 +965,7 @@ try {
                                 "prepare-third-selected-load-backup-continuation",
                                 "resume-third-selected-load-backup-continuation",
                                 "inspect-third-selected-load-backup-continuation-acquired",
+                                "prepare-third-selected-load-backup-next-fence",
                               ].includes(command)
                                 ? options["third-retry-successor-file"]
                                   ? [
@@ -893,8 +980,13 @@ try {
                                 "prepare-third-selected-load-backup-continuation",
                                 "resume-third-selected-load-backup-continuation",
                                 "inspect-third-selected-load-backup-continuation-acquired",
+                                "prepare-third-selected-load-backup-next-fence",
                               ].includes(command)
                                 ? ["third-backup-continuation-file"]
+                                : []),
+                              ...(command ===
+                              "prepare-third-selected-load-backup-next-fence"
+                                ? ["third-backup-next-fence-file"]
                                 : []),
                               ...(command ===
                               "inspect-composed-gmail-obligations"
