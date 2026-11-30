@@ -55,6 +55,7 @@ export function observeThirdSelectedLoadBackupRefresh(input: {
   const snapshot = staged?.entry ?? target;
   return {
     state: staged ? ("flushed" as const) : ("installed" as const),
+    stagedBackupPath: staged?.entry.path ?? null,
     snapshotSha256: snapshot.sha256,
     snapshotSize: snapshot.size,
     normalizedEntries: input.entries

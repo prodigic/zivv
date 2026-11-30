@@ -337,6 +337,7 @@ function readThirdSelectedLoadGap(
           observedJournalSha256: sha256(journal),
           observedInventorySha256: sha256(serializedEntries),
           backupState: backupRefresh.state,
+          stagedBackupPath: backupRefresh.stagedBackupPath,
           snapshotSha256: backupRefresh.snapshotSha256,
           snapshotSize: backupRefresh.snapshotSize,
           previousOwner: acquiredRetry?.owner ?? gap.previousOwner,

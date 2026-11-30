@@ -5,6 +5,7 @@ import {
   verifyThirdSelectedLoadBackupContinuation,
   type ThirdSelectedLoadBackupContinuationEvidence,
 } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js";
+import { selectedLoadBackupPath } from "../../lib/ingestion/recovery-gmail-selected-load-historical-predecessor.js";
 import { canonicalJson } from "../../lib/ingestion/sqlite-store.js";
 import { sha256 } from "../../lib/ingestion/steve-preflight.js";
 
@@ -18,6 +19,7 @@ const evidence: ThirdSelectedLoadBackupContinuationEvidence = {
   observedJournalSha256: sha256("journal"),
   observedInventorySha256: sha256("inventory"),
   backupState: "flushed",
+  stagedBackupPath: selectedLoadBackupPath + ".73.0123456789abcdef.tmp",
   snapshotSha256: sha256("snapshot"),
   snapshotSize: 123,
   previousOwner: {
@@ -34,7 +36,12 @@ describe("third backup continuation", () => {
   it.each(["flushed", "installed"] as const)(
     "round trips canonical signed evidence for %s with one next fence",
     (backupState) => {
-      const current = { ...evidence, backupState };
+      const current = {
+        ...evidence,
+        backupState,
+        stagedBackupPath:
+          backupState === "flushed" ? evidence.stagedBackupPath : null,
+      };
       const bytes = signThirdSelectedLoadBackupContinuation(
         current,
         started,
@@ -103,6 +110,18 @@ describe("third backup continuation", () => {
     ).toThrow();
   });
 
+  it("binds a flushed candidate by its exact confined relative path", () => {
+    for (const invalid of [
+      { ...evidence, stagedBackupPath: null },
+      { ...evidence, stagedBackupPath: selectedLoadBackupPath + ".tmp" },
+      { ...evidence, stagedBackupPath: "../" + evidence.stagedBackupPath },
+      { ...evidence, backupState: "installed" as const },
+    ])
+      expect(() =>
+        signThirdSelectedLoadBackupContinuation(invalid, started, key)
+      ).toThrow();
+  });
+
   it("allows only repeated exact live evidence within the signed deadline", () => {
     const bytes = signThirdSelectedLoadBackupContinuation(
       evidence,
@@ -129,6 +148,10 @@ describe("third backup continuation", () => {
       { ...evidence, observedInventorySha256: sha256("changed inventory") },
       { ...evidence, snapshotSha256: sha256("changed snapshot") },
       { ...evidence, snapshotSize: evidence.snapshotSize + 1 },
+      {
+        ...evidence,
+        stagedBackupPath: selectedLoadBackupPath + ".74.0123456789abcdef.tmp",
+      },
       { ...evidence, backupState: "installed" as const },
       {
         ...evidence,

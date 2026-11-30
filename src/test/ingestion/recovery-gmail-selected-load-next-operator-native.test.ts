@@ -1751,6 +1751,11 @@ async function rehearseThirdSelectedLoad(
               observedJournalSha256: digest(interruptedBackupJournal),
               observedInventorySha256: digest(canonicalJson(backupInventory)),
               backupState: flushed ? "flushed" : "installed",
+              stagedBackupPath: flushed
+                ? backupInventory.find(({ path }) =>
+                    path.endsWith("/" + files[0]!)
+                  )?.path
+                : null,
               snapshotSha256: digest(refreshed),
               snapshotSize: refreshed.length,
               previousOwner: backupOwner,

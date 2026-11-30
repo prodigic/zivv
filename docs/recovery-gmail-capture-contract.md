@@ -729,7 +729,8 @@ the load.
 `prepare-third-selected-load-backup-continuation` takes the inspector inputs
 and a detached output path in `--third-backup-continuation-file`. After the
 observed lease and its signed deadline expire, it signs one next fence against
-the exact unresolved snapshot, live journal, inventory and original load
+the exact unresolved snapshot, its relative candidate path when flushed, the
+live journal, inventory and original load
 proof. Repeating preparation returns the same valid bytes while the evidence
 and deadline match. Preparing the record leaves the existing backup, candidate,
 catalog and journal untouched.

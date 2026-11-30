@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { selectedLoadBackupPath } from "./recovery-gmail-selected-load-historical-predecessor.js";
 import { canonicalJson } from "./sqlite-store.js";
 import type { WeeklyRunLease } from "./weekly-run-journal.js";
 
@@ -14,6 +15,7 @@ export interface ThirdSelectedLoadBackupContinuationEvidence {
   observedJournalSha256: string;
   observedInventorySha256: string;
   backupState: "flushed" | "installed";
+  stagedBackupPath: string | null;
   snapshotSha256: string;
   snapshotSize: number;
   previousOwner: WeeklyRunLease;
@@ -48,6 +50,7 @@ function bodyFor(
     observedJournalSha256,
     observedInventorySha256,
     backupState,
+    stagedBackupPath,
     snapshotSha256,
     snapshotSize,
     priorDeadlineEpochMs,
@@ -66,6 +69,13 @@ function bodyFor(
     (successorSha256 !== null &&
       (!isDigest(successorSha256) || resumeIntentSha256 === null)) ||
     (backupState !== "flushed" && backupState !== "installed") ||
+    (backupState === "flushed"
+      ? typeof stagedBackupPath !== "string" ||
+        !stagedBackupPath.startsWith(selectedLoadBackupPath) ||
+        !/^\.[1-9][0-9]*\.[a-f0-9]{16}\.tmp$/.test(
+          stagedBackupPath.slice(selectedLoadBackupPath.length)
+        )
+      : stagedBackupPath !== null) ||
     !Number.isSafeInteger(snapshotSize) ||
     snapshotSize < 1 ||
     snapshotSize > 512 * 1024 * 1024 ||
@@ -96,6 +106,7 @@ function bodyFor(
       observedJournalSha256,
       observedInventorySha256,
       backupState,
+      stagedBackupPath,
       snapshotSha256,
       snapshotSize,
       previousOwner: { scope, owner, fence, expiresAtEpochMs },
