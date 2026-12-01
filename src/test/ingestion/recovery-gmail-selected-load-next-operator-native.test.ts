@@ -41,6 +41,7 @@ import {
   verifyThirdSelectedLoadRollbackIntent,
 } from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js";
 import { verifyThirdSelectedLoadRetrySuccessor } from "../../lib/ingestion/recovery-gmail-selected-load-third-retry-successor.js";
+import { verifyThirdSelectedLoadRollbackNextFence } from "../../lib/ingestion/recovery-gmail-selected-load-third-rollback-next-fence.js";
 import { verifyThirdSelectedLoadBackupNextFence } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-next-fence.js";
 import { verifyThirdSelectedLoadBackupContinuation } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js";
 import { readNextSelectedLoadCompletionEvidence } from "../../lib/ingestion/recovery-gmail-selected-load-next-replay.js";
@@ -116,6 +117,12 @@ it(
   "inspects an acquired third rollback without reusing its fence",
   { timeout: 1_380_000 },
   () => rehearseThirdSelectedLoad("third-rollback-acquired")
+);
+
+it(
+  "prepares the exact successor of an acquired third rollback",
+  { timeout: 1_560_000 },
+  () => rehearseThirdSelectedLoad("third-rollback-acquired-next-fence")
 );
 
 async function stopThirdSelectedLoadTestChild(
@@ -199,6 +206,7 @@ async function rehearseThirdSelectedLoad(
     | "third-rollback-writer"
     | "third-rollback-staged"
     | "third-rollback-acquired"
+    | "third-rollback-acquired-next-fence"
 ) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
@@ -1229,7 +1237,8 @@ async function rehearseThirdSelectedLoad(
       scenario === "third-rollback" ||
       scenario === "third-rollback-writer" ||
       scenario === "third-rollback-staged" ||
-      scenario === "third-rollback-acquired"
+      scenario === "third-rollback-acquired" ||
+      scenario === "third-rollback-acquired-next-fence"
     ) {
       const module = pathToFileURL(
         join(
@@ -1406,7 +1415,10 @@ async function rehearseThirdSelectedLoad(
         ino: priorSnapshotIdentity.ino,
         nlink: 1,
       });
-      if (scenario === "third-rollback-acquired") {
+      if (
+        scenario === "third-rollback-acquired" ||
+        scenario === "third-rollback-acquired-next-fence"
+      ) {
         const retryFraming = pathToFileURL(
           join(
             root,
@@ -1507,6 +1519,81 @@ async function rehearseThirdSelectedLoad(
         expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
           false
         );
+        if (scenario === "third-rollback-acquired-next-fence") {
+          const prepareNext = "prepare-third-selected-load-rollback-next-fence";
+          const nextPath = join(fixture.base, "third-rollback-next-fence.json");
+          const nextArgs = [
+            ...rollbackArgs,
+            "--third-rollback-next-fence-file",
+            nextPath,
+          ];
+          const refused = run(prepareNext, nextArgs);
+          expect(refused.status).toBe(1);
+          expect(refused.stdout).toBe("");
+          expect(refused.stderr).toContain(
+            "THIRD_SELECTED_LOAD_ROLLBACK_PREDECESSOR_NOT_EXPIRED"
+          );
+          expect(existsSync(nextPath)).toBe(false);
+          const notBefore = Math.max(
+            record.deadlineEpochMs,
+            acquiredOwner!.expiresAtEpochMs + 1
+          );
+          const expiryWait = performance.now() + 185000;
+          while (Date.now() < notBefore) {
+            if (performance.now() > expiryWait)
+              throw Error("THIRD_ROLLBACK_NEXT_FENCE_EXPIRY_TIMEOUT");
+            await new Promise((complete) =>
+              setTimeout(
+                complete,
+                Math.min(1000, Math.max(1, notBefore - Date.now()))
+              )
+            );
+          }
+          const preparedNext = success(prepareNext, nextArgs);
+          const nextBytes = readFileSync(nextPath);
+          const next = verifyThirdSelectedLoadRollbackNextFence(
+            nextBytes,
+            bytes,
+            family.prior.recoveryKey
+          );
+          expect(next).toMatchObject({
+            runId: thirdInspection.runId,
+            rollbackSha256: digest(bytes),
+            evidence: {
+              observedJournalSha256: digest(acquiredJournal),
+              observedInventorySha256: digest(canonicalJson(acquiredInventory)),
+              previousOwner: acquiredOwner,
+            },
+            owner: record.owner,
+            fence: record.fence + 1,
+          });
+          expect(next.startedAtEpochMs).toBeGreaterThanOrEqual(notBefore);
+          expect(preparedNext).toEqual({
+            command: prepareNext,
+            status: "third-load-rollback-next-fence-prepared",
+            runId: thirdInspection.runId,
+            generation: 3,
+            rollbackSha256: digest(bytes),
+            nextFenceSha256: digest(nextBytes),
+            previousFence: record.fence,
+            nextFence: record.fence + 1,
+            activationAllowed: false,
+            captureAllowed: false,
+            loadAllowed: false,
+            freezeAllowed: false,
+          });
+          expect(success(prepareNext, nextArgs)).toEqual(preparedNext);
+          expect(readFileSync(nextPath)).toEqual(nextBytes);
+          expect(inventory()).toEqual(acquiredInventory);
+          expect(
+            readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
+          ).toEqual(acquiredJournal);
+          expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+            catalog
+          );
+          expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
+          expect(readFileSync(reportPath)).toEqual(reportBytes);
+        }
         preserve = false;
         return;
       }
