@@ -62,6 +62,7 @@ const thirdSelectedLoadStartCommands = [
   "recover-third-selected-load-completion",
   "inspect-third-selected-load-interruption",
   "inspect-third-selected-load-rollback",
+  "prepare-third-selected-load-rollback",
   "inspect-third-selected-load-acquired-retry",
   "inspect-third-selected-load-backup-interruption",
   "prepare-third-selected-load-backup-continuation",
@@ -151,6 +152,70 @@ async function saveSelectedLoadAdmission(
   if (!observed.target?.bytes.equals(bytes) || observed.candidate)
     throw Error(mismatch);
   return { record, admissionSha256: sha256(bytes) };
+}
+
+async function prepareThirdSelectedLoadRollback(
+  input,
+  executionBaseline,
+  requested
+) {
+  const { readThirdSelectedLoadRollbackEvidence } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
+  const {
+    maxThirdSelectedLoadResumeIntentBytes,
+    signThirdSelectedLoadRollbackIntent,
+    thirdSelectedLoadRollbackGap,
+    verifyThirdSelectedLoadRollbackIntent,
+  } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js");
+  const { canonicalJson } =
+    await import("../dist/lib/ingestion/sqlite-store.js");
+  const { gap, lease } = readThirdSelectedLoadRollbackEvidence(
+    input,
+    executionBaseline
+  );
+  if (
+    lease.status !== "expired" ||
+    Date.now() <= gap.previousOwner.expiresAtEpochMs
+  )
+    throw Error("THIRD_SELECTED_LOAD_ROLLBACK_LEASE_NOT_EXPIRED");
+
+  const output = selectedLoadAdmissionOutput(
+    input.family.prior.destination,
+    requested
+  );
+  const key = input.family.prior.recoveryKey;
+  const { record, admissionSha256: rollbackIntentSha256 } =
+    await saveSelectedLoadAdmission(
+      output,
+      () => signThirdSelectedLoadRollbackIntent(gap, Date.now(), key),
+      (bytes) => {
+        const intent = verifyThirdSelectedLoadRollbackIntent(bytes, key);
+        const now = Date.now();
+        if (
+          canonicalJson(thirdSelectedLoadRollbackGap(intent)) !==
+            canonicalJson(gap) ||
+          now < intent.startedAtEpochMs ||
+          now >= intent.deadlineEpochMs
+        )
+          throw Error("INVALID_THIRD_SELECTED_LOAD_ROLLBACK_INTENT");
+        return intent;
+      },
+      "RECOVERY_GMAIL_THIRD_ROLLBACK_REPORT_MISMATCH",
+      maxThirdSelectedLoadResumeIntentBytes
+    );
+  return {
+    status: "third-load-rollback-prepared",
+    runId: record.runId,
+    generation: record.generation,
+    rollbackIntentSha256,
+    previousFence: record.previousOwner.fence,
+    nextFence: record.fence,
+    activationAllowed: false,
+    captureAllowed: false,
+    loadAllowed: false,
+    freezeAllowed: false,
+  };
 }
 
 async function prepareThirdSelectedLoadBackupContinuation(
@@ -655,6 +720,12 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             freezeAllowed: false,
           };
         }
+        if (command === "prepare-third-selected-load-rollback")
+          return await prepareThirdSelectedLoadRollback(
+            input,
+            executionBaseline,
+            options["third-rollback-intent-file"]
+          );
         if (
           command === "inspect-third-selected-load-interruption" ||
           command === "inspect-third-selected-load-rollback"
@@ -893,6 +964,7 @@ try {
         "third-retry-successor-file",
         "third-backup-continuation-file",
         "third-backup-next-fence-file",
+        "third-rollback-intent-file",
         "cutoff",
       ].includes(key) ||
       Object.hasOwn(options, key) ||
@@ -1037,6 +1109,10 @@ try {
                               command ===
                                 "resume-third-selected-load-backup-next-fence"
                                 ? ["third-backup-next-fence-file"]
+                                : []),
+                              ...(command ===
+                              "prepare-third-selected-load-rollback"
+                                ? ["third-rollback-intent-file"]
                                 : []),
                               ...(command ===
                               "inspect-composed-gmail-obligations"

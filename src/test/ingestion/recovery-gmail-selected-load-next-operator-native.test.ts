@@ -36,7 +36,10 @@ import {
   runOperatorRecoveryGmailThirdSelectedLoadExecution,
 } from "../../lib/ingestion/recovery-gmail-selected-load-launcher.js";
 import { inspectThirdSelectedLoadCompletion } from "../../lib/ingestion/recovery-gmail-selected-load-third-completion.js";
-import { verifyThirdSelectedLoadResumeIntent } from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js";
+import {
+  verifyThirdSelectedLoadResumeIntent,
+  verifyThirdSelectedLoadRollbackIntent,
+} from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-intent.js";
 import { verifyThirdSelectedLoadRetrySuccessor } from "../../lib/ingestion/recovery-gmail-selected-load-third-retry-successor.js";
 import { verifyThirdSelectedLoadBackupNextFence } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-next-fence.js";
 import { verifyThirdSelectedLoadBackupContinuation } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js";
@@ -1297,6 +1300,77 @@ async function rehearseThirdSelectedLoad(
       } finally {
         unlinkSync(unexpected);
       }
+      expect(inventory()).toEqual(afterKill);
+      const prepareRollback = "prepare-third-selected-load-rollback";
+      const rollbackPath = join(fixture.base, "third-rollback-intent.json");
+      const rollbackArgs = [
+        ...startArgs,
+        "--third-rollback-intent-file",
+        rollbackPath,
+      ];
+      const active = run(prepareRollback, rollbackArgs);
+      expect(active.status).toBe(1);
+      expect(active.stdout).toBe("");
+      expect(active.stderr).toContain(
+        "THIRD_SELECTED_LOAD_ROLLBACK_LEASE_NOT_EXPIRED"
+      );
+      expect(existsSync(rollbackPath)).toBe(false);
+      const expiry = owner!.expiresAtEpochMs;
+      const waitLimit = performance.now() + 185_000;
+      while (Date.now() <= expiry) {
+        if (performance.now() > waitLimit)
+          throw Error("THIRD_ROLLBACK_LEASE_EXPIRY_TIMEOUT");
+        await new Promise((complete) =>
+          setTimeout(
+            complete,
+            Math.min(1000, Math.max(1, expiry - Date.now() + 1))
+          )
+        );
+      }
+      const prepared = success(prepareRollback, rollbackArgs);
+      const bytes = readFileSync(rollbackPath);
+      const record = verifyThirdSelectedLoadRollbackIntent(
+        bytes,
+        family.prior.recoveryKey
+      );
+      expect(record).toMatchObject({
+        generation: 3,
+        runId: thirdInspection.runId,
+        journalSha256: digest(journalAfterKill),
+        inventorySha256: digest(canonicalJson(afterKill)),
+        backupSha256: digest(priorSnapshot),
+        previousOwner: owner,
+        fence: owner!.fence + 1,
+      });
+      expect(record.startedAtEpochMs).toBeGreaterThan(expiry);
+      expect(prepared).toEqual({
+        command: prepareRollback,
+        status: "third-load-rollback-prepared",
+        runId: thirdInspection.runId,
+        generation: 3,
+        rollbackIntentSha256: digest(bytes),
+        previousFence: owner!.fence,
+        nextFence: owner!.fence + 1,
+        activationAllowed: false,
+        captureAllowed: false,
+        loadAllowed: false,
+        freezeAllowed: false,
+      });
+      expect(success(prepareRollback, rollbackArgs)).toEqual(prepared);
+      expect(readFileSync(rollbackPath)).toEqual(bytes);
+      const tamperedPath = join(
+        fixture.base,
+        "third-rollback-intent-tampered.json"
+      );
+      const tampered = Buffer.concat([bytes, Buffer.from("\n")]);
+      writeFileSync(tamperedPath, tampered, { flag: "wx" });
+      const refusal = run(prepareRollback, [
+        ...rollbackArgs.slice(0, -1),
+        tamperedPath,
+      ]);
+      expect(refusal.status).toBe(1);
+      expect(refusal.stdout).toBe("");
+      expect(readFileSync(tamperedPath)).toEqual(tampered);
       expect(inventory()).toEqual(afterKill);
       expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
         journalAfterKill

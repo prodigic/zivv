@@ -502,14 +502,25 @@ export function readThirdSelectedLoadInterruptionEvidence(
   });
 }
 
+/** Verify only the exact unsigned generation-three rollback evidence. */
+export function readThirdSelectedLoadRollbackEvidence(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer
+) {
+  return readThirdSelectedLoadGap(input, executionBaseline, 3, {
+    kind: "original",
+  });
+}
+
 /** Prove a killed third attempt rolled back without granting a new load. */
 export function inspectThirdSelectedLoadRollback(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer
 ) {
-  const { gap, lease } = readThirdSelectedLoadGap(input, executionBaseline, 3, {
-    kind: "original",
-  });
+  const { gap, lease } = readThirdSelectedLoadRollbackEvidence(
+    input,
+    executionBaseline
+  );
   const {
     previousOwner: _previousOwner,
     backupSize: _backupSize,
