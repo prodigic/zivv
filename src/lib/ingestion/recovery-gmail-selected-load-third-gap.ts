@@ -63,16 +63,22 @@ type ThirdGapSource =
       nextFence?: Buffer;
     };
 
-function readThirdSelectedLoadGap(
+function readThirdSelectedLoadGap<Generation extends 3 | 4>(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
+  generation: Generation,
   source: ThirdGapSource
 ) {
   const { resumeIntent } = source;
   const suppliedSuccessor =
     "successor" in source ? source.successor : undefined;
   try {
-    if (suppliedSuccessor && !resumeIntent) return invalid();
+    const rolledBack = generation === 3;
+    if (
+      (suppliedSuccessor && !resumeIntent) ||
+      (rolledBack && (source.kind !== "original" || resumeIntent))
+    )
+      return invalid();
     const { baseline, effective } = readThirdSelectedLoadPlanFromHistory(
       input,
       executionBaseline
@@ -161,13 +167,22 @@ function readThirdSelectedLoadGap(
       });
     }
     const parentJournal = continuationAcquisition?.previousJournal ?? journal;
-    if (catalog.generation !== baseline.generation + 1) return invalid();
-    assertSelectedGmailLoadCatalog(
-      plan,
-      effective.catalog.ledger,
-      catalog.ledger,
-      baseline.startedAtEpochMs
-    );
+    if (
+      catalog.generation !== generation ||
+      catalog.generation !== baseline.generation + (rolledBack ? 0 : 1)
+    )
+      return invalid();
+    if (rolledBack) {
+      if (canonicalJson(catalog) !== canonicalJson(effective.catalog))
+        return invalid();
+    } else {
+      assertSelectedGmailLoadCatalog(
+        plan,
+        effective.catalog.ledger,
+        catalog.ledger,
+        baseline.startedAtEpochMs
+      );
+    }
 
     const retryIntent =
       source.kind !== "original" && resumeIntent
@@ -207,22 +222,31 @@ function readThirdSelectedLoadGap(
     );
     const owner = initial.ownership.find(({ scope }) => scope === production);
     const run = initial.runState.find(({ id }) => id === baseline.runId);
-    const commitTime = catalog.ledger.runs.find(
+    const imported = catalog.ledger.runs.find(
       ({ runId }) => runId === plan.receipt.importRunId
-    )?.committedAtEpochMs;
-    if (
-      priorOwner?.expiresAtEpochMs !== 0 ||
-      !owner ||
-      !run ||
-      typeof commitTime !== "number" ||
-      commitTime < baseline.startedAtEpochMs ||
-      commitTime >= owner.expiresAtEpochMs
-    )
-      return invalid();
+    );
+    if (priorOwner?.expiresAtEpochMs !== 0 || !owner || !run) return invalid();
     const lease = observeSelectedLoadLease(owner.expiresAtEpochMs);
-    if (lease.status === "released" || commitTime > lease.observedAtEpochMs)
-      return invalid();
+    if (lease.status === "released") return invalid();
+    if (rolledBack) {
+      if (
+        imported ||
+        owner.expiresAtEpochMs <= baseline.startedAtEpochMs ||
+        lease.observedAtEpochMs < baseline.startedAtEpochMs
+      )
+        return invalid();
+    } else {
+      const commitTime = imported?.committedAtEpochMs;
+      if (
+        typeof commitTime !== "number" ||
+        commitTime < baseline.startedAtEpochMs ||
+        commitTime >= owner.expiresAtEpochMs ||
+        commitTime > lease.observedAtEpochMs
+      )
+        return invalid();
+    }
 
+    const catalogDisposition = rolledBack ? "unchanged" : "committed";
     const delta = proveSelectedLoadRunDelta({
       priorJournal: effective.journal,
       observedJournal: originalJournal,
@@ -233,12 +257,13 @@ function readThirdSelectedLoadGap(
       runId: baseline.runId,
       raw,
       observedLedger: catalog.ledger,
-      catalogDisposition: "committed",
+      catalogDisposition,
     });
     const state = parseWeeklyRunState(JSON.parse(run.payload));
     const load = state.stages.find(({ stage }) => stage === "load");
     if (
-      delta.status !== "committed" ||
+      delta.status !== catalogDisposition ||
+      state.stages.slice(0, 3).some(({ status }) => status !== "succeeded") ||
       load?.status !== "running" ||
       load.attempt !== 1 ||
       initial.stageArtifacts.some(
@@ -343,9 +368,9 @@ function readThirdSelectedLoadGap(
     )
       return invalid();
 
-    const gap: ThirdSelectedLoadResumeGap = {
+    const gap = {
       runId: baseline.runId,
-      generation: 4,
+      generation,
       ledgerRevision: ledgerDigest(catalog.ledger),
       admissionSha256: baseline.admissionSha256,
       executionBaselineSha256: sha256(executionBaseline),
@@ -356,6 +381,8 @@ function readThirdSelectedLoadGap(
       reportSha256: plan.receipt.reportSha256,
       backupSize,
       previousOwner: owner,
+    } satisfies Omit<ThirdSelectedLoadResumeGap, "generation"> & {
+      generation: Generation;
     };
     let acquiredRetry;
     if (acquired && retryIntent && resumeIntent) {
@@ -469,10 +496,34 @@ export function readThirdSelectedLoadInterruptionEvidence(
   executionBaseline: Buffer,
   resumeIntent?: Buffer
 ) {
-  return readThirdSelectedLoadGap(input, executionBaseline, {
+  return readThirdSelectedLoadGap(input, executionBaseline, 4, {
     kind: "original",
     resumeIntent,
   });
+}
+
+/** Prove a killed third attempt rolled back without granting a new load. */
+export function inspectThirdSelectedLoadRollback(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer
+) {
+  const { gap, lease } = readThirdSelectedLoadGap(input, executionBaseline, 3, {
+    kind: "original",
+  });
+  const {
+    previousOwner: _previousOwner,
+    backupSize: _backupSize,
+    ...report
+  } = gap;
+  return {
+    status: "third-load-rolled-back" as const,
+    ...report,
+    lease,
+    activationAllowed: false as const,
+    captureAllowed: false as const,
+    loadAllowed: false as const,
+    freezeAllowed: false as const,
+  };
 }
 
 /** Prove an acquired retry with no other durable effects. The actual observed
@@ -483,7 +534,7 @@ export function readThirdSelectedLoadAcquiredRetryEvidence(
   resumeIntent: Buffer,
   successor?: Buffer
 ) {
-  const evidence = readThirdSelectedLoadGap(input, executionBaseline, {
+  const evidence = readThirdSelectedLoadGap(input, executionBaseline, 4, {
     kind: "acquired-retry",
     resumeIntent,
     successor,
@@ -527,7 +578,7 @@ export function readThirdSelectedLoadBackupInterruptionEvidence(
   successor?: Buffer,
   continuation?: Buffer
 ) {
-  const evidence = readThirdSelectedLoadGap(input, executionBaseline, {
+  const evidence = readThirdSelectedLoadGap(input, executionBaseline, 4, {
     kind: "backup-refresh",
     resumeIntent,
     successor,
@@ -608,7 +659,7 @@ export function readThirdSelectedLoadBackupContinuationAcquiredEvidence(
   successor?: Buffer,
   nextFence?: Buffer
 ) {
-  const evidence = readThirdSelectedLoadGap(input, executionBaseline, {
+  const evidence = readThirdSelectedLoadGap(input, executionBaseline, 4, {
     kind: "backup-refresh",
     resumeIntent,
     successor,

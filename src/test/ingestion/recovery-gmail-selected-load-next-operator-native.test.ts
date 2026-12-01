@@ -96,6 +96,9 @@ for (const [scenario, title] of [
 ] as const) {
   it(title, { timeout: 1_380_000 }, () => rehearseThirdSelectedLoad(scenario));
 }
+it("inspects a third load rolled back before catalog commit", () =>
+  rehearseThirdSelectedLoad("third-rollback"));
+
 async function stopThirdSelectedLoadTestChild(
   root: string,
   script: string,
@@ -173,6 +176,7 @@ async function rehearseThirdSelectedLoad(
     | "completion-prefix"
     | "completion-before-intent"
     | "completion-intent-partial"
+    | "third-rollback"
 ) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
@@ -1199,6 +1203,114 @@ async function rehearseThirdSelectedLoad(
     expect(() =>
       inspectThirdSelectedLoadCompletion(installInput, freshStart)
     ).toThrow("INVALID_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_COMPLETION");
+    if (scenario === "third-rollback") {
+      const module = pathToFileURL(
+        join(
+          root,
+          "checkout/dist/lib/ingestion/recovery-gmail-selected-load-executor.js"
+        )
+      ).href;
+      const framing = pathToFileURL(
+        join(
+          root,
+          "checkout/dist/lib/ingestion/recovery-gmail-selected-load-third-start-framing.js"
+        )
+      ).href;
+      const inventory = () =>
+        openPreparedRuntimeForAdmission(
+          fixture.input
+        ).inventoryGmailSelectedLoadExecution();
+      const priorEntries = inventory().filter(({ path }) =>
+        [String(firstResult.runId), String(loaded.runId)].some((runId) =>
+          path.startsWith(`recovery-gmail-load/${runId}/`)
+        )
+      );
+      expect(priorEntries.length).toBeGreaterThan(0);
+      const priorSnapshot = readFileSync(installerBackupPath);
+      const priorSnapshotIdentity = lstatSync(installerBackupPath);
+      const script = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(framing)});const chunks=[];for await(const c of process.stdin)chunks.push(c);const input=f.decodeThirdSelectedLoadStartFrame(Buffer.concat(chunks));await e.executeRecoveredGmailThirdSelectedLoadForTest(input.input,input.executionBaseline,"catalog-before-commit");}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
+      await stopThirdSelectedLoadTestChild(
+        root,
+        script,
+        "SELECTED_LOAD_TEST_CATALOG_BEFORE_COMMIT",
+        encodeThirdSelectedLoadStartFrame(execution)
+      );
+      expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(catalog);
+      expect(catalog.generation).toBe(3);
+      expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
+      const journalAfterKill =
+        readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+      const journalState =
+        validateWeeklyJournalRecoverySnapshot(journalAfterKill);
+      const owner = journalState.ownership.find(
+        ({ scope }) => scope === "prodigic/zivv/production"
+      );
+      expect(owner).toBeDefined();
+      expect(
+        journalState.stageArtifacts.some(
+          ({ runId, stage }) =>
+            runId === thirdInspection.runId && stage === "load"
+        )
+      ).toBe(false);
+      expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(false);
+      const afterKill = inventory();
+      expect(
+        afterKill.filter(({ path }) =>
+          [String(firstResult.runId), String(loaded.runId)].some((runId) =>
+            path.startsWith(`recovery-gmail-load/${runId}/`)
+          )
+        )
+      ).toEqual(priorEntries);
+      const inspect = "inspect-third-selected-load-rollback";
+      const observed = success(inspect, startArgs);
+      expect(observed).toMatchObject({
+        status: "third-load-rolled-back",
+        generation: 3,
+        runId: thirdInspection.runId,
+        lease: { status: "active", expiresAtEpochMs: owner!.expiresAtEpochMs },
+        activationAllowed: false,
+        captureAllowed: false,
+        loadAllowed: false,
+        freezeAllowed: false,
+      });
+      const { lease: _lease, ...stableObserved } = observed;
+      expect(success(inspect, startArgs)).toMatchObject({
+        ...stableObserved,
+        lease: { expiresAtEpochMs: owner!.expiresAtEpochMs },
+      });
+      const committedInspection = run(
+        "inspect-third-selected-load-interruption",
+        startArgs
+      );
+      expect(committedInspection.status).toBe(1);
+      expect(committedInspection.stdout).toBe("");
+      const unexpected = join(thirdDirectory, "unexpected.json");
+      const unexpectedBytes = Buffer.from("unrelated retained file");
+      writeFileSync(unexpected, unexpectedBytes, { flag: "wx" });
+      try {
+        const drifted = inventory();
+        const refused = run(inspect, startArgs);
+        expect(refused.status).toBe(1);
+        expect(refused.stdout).toBe("");
+        expect(readFileSync(unexpected)).toEqual(unexpectedBytes);
+        expect(inventory()).toEqual(drifted);
+      } finally {
+        unlinkSync(unexpected);
+      }
+      expect(inventory()).toEqual(afterKill);
+      expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+        journalAfterKill
+      );
+      expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(catalog);
+      expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
+      expect(lstatSync(installerBackupPath)).toMatchObject({
+        dev: priorSnapshotIdentity.dev,
+        ino: priorSnapshotIdentity.ino,
+        nlink: 1,
+      });
+      preserve = false;
+      return;
+    }
     if (
       scenario === "completion-prefix" ||
       scenario === "completion-before-intent" ||
