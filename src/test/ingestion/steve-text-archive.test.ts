@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sha256 } from "../../lib/ingestion/steve-preflight.js";
 import type { SteveEmailReceipt } from "../../lib/ingestion/steve-email-intake.js";
@@ -72,8 +72,15 @@ function add(
   retained.items.push({ receipt, source: Buffer.alloc(0) });
 }
 afterEach(() => {
-  for (const dir of dirs.splice(0))
-    rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) {
+    const path = resolve(dir);
+    if (
+      dirname(path) !== resolve(tmpdir()) ||
+      !basename(path).startsWith("zivv-archive-test-")
+    )
+      throw Error("UNSAFE_ARCHIVE_FIXTURE_PATH");
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 
 describe("Steve text archive", () => {
@@ -107,6 +114,15 @@ describe("Steve text archive", () => {
     writeFileSync(join(input.archiveDirectory, "2025-07-11.txt"), "old");
     const created = await archiveRetainedSteveEmails(input);
     expect(created.status).toBe("created");
+    expect(dirname(dirname(created.auditPath!))).toBe(
+      dirname(input.operatorDirectory)
+    );
+    expect(basename(dirname(created.auditPath!))).toMatch(
+      /^steve-archive-audit-[a-f0-9]{16}$/
+    );
+    expect(
+      existsSync(join(input.operatorDirectory, "steve-archive-audit"))
+    ).toBe(false);
     expect(JSON.parse(readFileSync(created.auditPath!, "utf8"))).toMatchObject({
       status: "created",
       messageId: "one",
@@ -252,6 +268,23 @@ describe("Steve text archive", () => {
       })
     ).toMatchObject({ status: "already-matched", receiptId: "two" });
   });
+  it("preserves audit records written to the previous location", async () => {
+    const input = setup();
+    const legacy = join(input.operatorDirectory, "steve-archive-audit");
+    mkdirSync(legacy);
+    const older = join(legacy, "original.result.json");
+    writeFileSync(older, "previous audit evidence");
+    add(
+      input,
+      "one",
+      email(`First\r\n${footer}`, "Content-Type: text/plain\r\n")
+    );
+    const created = await archiveRetainedSteveEmails(input);
+    expect(created.status).toBe("created");
+    expect(dirname(created.auditPath!)).not.toBe(legacy);
+    expect(readFileSync(older, "utf8")).toBe("previous audit evidence");
+  });
+
   it("reports missing configuration and ambiguous or unreviewed sources", async () => {
     const input = setup();
     add(

@@ -11,7 +11,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { resolvePrivateCandidateDirectory } from "./private-artifacts.js";
 import PostalMime from "postal-mime";
 import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 import {
@@ -299,11 +300,25 @@ export async function archiveRetainedSteveEmails(
   let auditPath: string;
   try {
     const operator = resolve(input.operatorDirectory);
-    const directory = join(operator, "steve-archive-audit");
-    if (!existsSync(directory)) mkdirSync(directory, { mode: 0o700 });
+    if (
+      resolvePrivateCandidateDirectory(operator) !== operator ||
+      !lstatSync(operator).isDirectory() ||
+      dirname(operator) === operator
+    )
+      archiveError("ARCHIVE_UNSAFE_DIRECTORY");
+    const directory = join(
+      dirname(operator),
+      "steve-archive-audit-" + sha256(operator).slice(0, 16)
+    );
+    if (
+      !relative(operator, directory) ||
+      resolvePrivateCandidateDirectory(directory) !== directory
+    )
+      archiveError("ARCHIVE_UNSAFE_DIRECTORY");
+    mkdirSync(directory, { mode: 0o700, recursive: true });
     const stat = lstatSync(directory);
     if (!stat.isDirectory() || stat.isSymbolicLink())
-      throw new Error("unsafe audit directory");
+      archiveError("ARCHIVE_UNSAFE_DIRECTORY");
     const id = randomUUID();
     auditPath = join(directory, `${id}.result.json`);
     writeAudit(join(directory, `${id}.intent.json`), {

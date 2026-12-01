@@ -156,8 +156,11 @@ and receipt IDs when known, and a reason when attention is required. The
 capture command exits with status 2 when archiving needs attention, even if
 capture or loading succeeded. A caller of the retained-load API must check both
 its load entries and the archive status; loading and archiving are independent.
-The operator store's `steve-archive-audit` directory retains a separate intent
-and result record for each attempt. An intent without a result indicates an
+A private `steve-archive-audit-<store digest>` directory beside the operator
+store retains a separate intent and result record for each attempt.
+This keeps new audit records outside the recovery capsule's exact operator
+directory. Earlier audit records remain in their existing location and can
+be reviewed separately during recovery preparation. An intent without a result indicates an
 interruption requiring inspection. Audit write failures are reported separately;
 the result indicates whether an archive action occurred before the failure.
 
