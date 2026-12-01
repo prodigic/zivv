@@ -92,3 +92,32 @@ the signature and exact edition and start time, then checks evidence freshness
 with the local clock. It reports the edition and queue status. An unknown or
 stale report queues nothing. Replaying a valid report uses the existing notice
 key. Delivery is performed by the separately configured worker.
+
+## Produce a signed report on the independent observer
+
+Build the reviewed checkout on the separate observer. Give it a private
+JSON document with `editionId`, `expectedStartEpochMs`, `endpoint`,
+`accessToken`, and `signerPkcs8Base64`. The endpoint and schedule come from
+operator configuration. The key is the observer's private Ed25519 PKCS8 DER
+encoded as base64. Deliver the credential and key through protected stdin.
+
+```text
+node scripts/observe-friday-start.js < private-observer-input.json
+```
+
+The observer sends an authenticated GET to the configured HTTPS endpoint
+with the exact edition and expected start in the query. A successful
+registry response is a JSON object with unique fields `kind`
+(`zivv-friday-start-registry-observation`), `version` (`1`), `editionId`,
+`expectedStartEpochMs`, `status`, and `coveredThroughEpochMs`. The status
+is `started`, `not-started`, or `unknown`. A known observation supplies a
+coverage timestamp from the registry's independently readable start
+records. An unknown observation has null coverage.
+
+The registry must establish coverage independently of the Windows runner.
+Use `not-started` only when the complete observation supports absence.
+An unavailable registry, error response, redirect, or invalid response shape
+yields a signed unknown observation. Future-dated coverage fails signing.
+Persist the report privately and use its exact bytes for `observationBase64`
+in the outbox input. The outbox verifies the signature and decides whether
+coverage is fresh enough to queue.
