@@ -35,7 +35,10 @@ import { canonicalJson } from "../../lib/ingestion/sqlite-store.js";
 import { sha256 } from "../../lib/ingestion/steve-preflight.js";
 import { bootstrapLedger } from "../../lib/ingestion/ledger.js";
 import { writeSqliteLedger } from "../../lib/ingestion/sqlite-store.js";
-import { loadRetainedSteveEmailSources } from "../../lib/ingestion/steve-email-load.js";
+import {
+  inspectRetainedSteveEmailContinuation,
+  loadRetainedSteveEmailSources,
+} from "../../lib/ingestion/steve-email-load.js";
 import { readSqliteLedger } from "../../lib/ingestion/sqlite-store.js";
 import { runWeeklyImport } from "../../lib/ingestion/weekly-import-runner.js";
 
@@ -942,6 +945,14 @@ describe("durable Steve Gmail handoff", () => {
       expectedEditionId: editionId,
     });
     expect(loaded.counts).toMatchObject({ loaded: 1, reviewRequired: 1 });
+    const inspect = () =>
+      inspectRetainedSteveEmailContinuation({
+        root: checkout,
+        operatorDirectory,
+        accountId,
+        expectedEditionId: editionId,
+      });
+    expect(inspect).toThrow("FRIDAY_CONTINUATION_SOURCE_REVIEW_REQUIRED");
     const runId = loaded.entries.find(
       (entry) => entry.disposition === "loaded"
     )!.runId!;
@@ -966,6 +977,7 @@ describe("durable Steve Gmail handoff", () => {
       expectedEditionId: editionId,
       correctionOfByMessageId: { b2: parent.receiptId },
     });
+    expect(inspect()).toEqual({ editionId, status: "load-incomplete" });
     const complete = await loadRetainedSteveEmailSources({
       root: checkout,
       operatorDirectory,
@@ -973,6 +985,13 @@ describe("durable Steve Gmail handoff", () => {
       expectedEditionId: editionId,
     });
     expect(complete.counts.loaded, JSON.stringify(complete)).toBe(2);
+    const correction = complete.entries.find((entry) => entry.runId !== runId);
+    expect(correction?.runId).toMatch(/^[a-f0-9]{64}$/);
+    expect(inspect()).toEqual({
+      editionId,
+      status: "continuation-found",
+      runId: correction?.runId,
+    });
     const frozen = await freeze();
     expect(frozen.runId).toBe(runId);
     expect(

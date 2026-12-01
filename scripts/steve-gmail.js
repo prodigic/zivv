@@ -75,7 +75,7 @@ function printLoadReport(report) {
   console.log(JSON.stringify(report));
 }
 
-async function loadRetained(root) {
+async function readRetainedRunRequest(root) {
   const invalid = () => {
     throw Error("INVALID_FRIDAY_GMAIL_LOAD_INPUT");
   };
@@ -111,15 +111,12 @@ async function loadRetained(root) {
   } finally {
     bytes.fill(0);
   }
-  const { loadRetainedSteveEmailSources, summarizeRetainedSteveEmailLoad } =
-    await import("../dist/lib/ingestion/steve-email-load.js");
-  const loaded = await loadRetainedSteveEmailSources({
+  return {
     root,
     operatorDirectory: input.operatorDirectory,
     accountId: input.expectedAccountId,
     expectedEditionId: input.expectedEditionId,
-  });
-  return summarizeRetainedSteveEmailLoad(loaded);
+  };
 }
 
 try {
@@ -190,9 +187,28 @@ try {
     } finally {
       frame.fill(0);
     }
-  } else if (command === "load-retained") {
+  } else if (
+    command === "inspect-loaded-friday" ||
+    command === "load-retained"
+  ) {
     const root = options(args, ["--root"])("--root");
-    printLoadReport(await loadRetained(root));
+    const request = await readRetainedRunRequest(root);
+    const {
+      inspectRetainedSteveEmailContinuation,
+      loadRetainedSteveEmailSources,
+      summarizeRetainedSteveEmailLoad,
+    } = await import("../dist/lib/ingestion/steve-email-load.js");
+    if (command === "inspect-loaded-friday") {
+      const report = inspectRetainedSteveEmailContinuation(request);
+      if (report.status !== "continuation-found") process.exitCode = 1;
+      console.log(JSON.stringify(report));
+    } else {
+      printLoadReport(
+        summarizeRetainedSteveEmailLoad(
+          await loadRetainedSteveEmailSources(request)
+        )
+      );
+    }
   } else if (command === "poll" || command === "poll-friday") {
     const get = options(args, [
       "--credential-dir",

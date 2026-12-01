@@ -180,6 +180,32 @@ source has already been retained and the provider is unavailable. Freeze,
 publication, notification delivery, task registration and operating-system restart
 acceptance remain separate steps.
 
+## Find the retained run for release preparation
+
+Use the reviewed checkout after compiling the ETL. Supply a private JSON
+document with the same `operatorDirectory`, `expectedAccountId` and
+`expectedEditionId` fields used for offline retained load.
+
+```powershell
+Get-Content -Raw -LiteralPath "$privateRetainedLoadConfig" |
+  node scripts/steve-gmail.js inspect-loaded-friday --root "$reviewedCheckout"
+```
+
+The command reads the exact source receipts and journal snapshot together.
+It returns `continuation-found` with the existing `runId` once all retained
+deliveries have succeeded load entries and their acquisition and load
+artifacts. When the edition has a confirmed correction chain, it selects
+the run at the end of that chain. A missing source, incomplete load,
+unresolved correction or ambiguous run requires attention and exits 1.
+Keep the output private.
+
+Pass the returned run ID to the existing [journaled release stages](journaled-candidate-stages.md).
+The controller reacquires the writer lease and revalidates the sources,
+load artifacts and current state before proceeding. Use the [edition
+freeze instructions](journaled-edition-freeze.md) to choose the reviewed
+initial cutoff or reuse an existing frozen edition. Resolve archive
+attention separately using the wake result and private archive audit.
+
 ## File-backed input for Windows Task Scheduler
 
 Use the reviewed Node executable and compiled checkout. Task Scheduler can
