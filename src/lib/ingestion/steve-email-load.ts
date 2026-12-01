@@ -5,6 +5,10 @@ import {
   type SteveEmailReceipt,
 } from "./steve-email-intake.js";
 import { sha256 } from "./steve-preflight.js";
+import {
+  archiveRetainedSteveEmails,
+  type SteveArchiveResult,
+} from "./steve-text-archive.js";
 import { projectLedgerLocation } from "./store-location.js";
 import {
   runWeeklyImport,
@@ -28,6 +32,7 @@ export interface SteveEmailLoadEntry {
 
 export interface SteveEmailLoadResult {
   editionId: string;
+  archive?: SteveArchiveResult;
   counts: {
     ready: number;
     reviewRequired: number;
@@ -44,6 +49,7 @@ export interface LoadRetainedSteveEmailSourcesInput {
   operatorDirectory: string;
   accountId: string;
   expectedEditionId: string;
+  archiveDirectory?: string;
   onProgress?: (event: WeeklyImportProgress) => void | Promise<void>;
 }
 
@@ -101,13 +107,14 @@ function errorDisposition(errorCode: string): "blocked" | "failed" {
     : "failed";
 }
 
-/** Load retained ready receipts in receipt order through the normal weekly worker. */
-export async function loadRetainedSteveEmailSources(
-  input: LoadRetainedSteveEmailSourcesInput
-): Promise<SteveEmailLoadResult> {
+/** Resolve only the same existing operator SQLite used by the reviewed checkout. */
+export function requireConfiguredSteveEmailLoadOperator(
+  root: string,
+  operatorDirectory: string
+) {
   let location: ReturnType<typeof projectLedgerLocation>;
   try {
-    location = projectLedgerLocation(input.root);
+    location = projectLedgerLocation(root);
   } catch {
     return fail("INVALID_PROJECT_LEDGER_CONFIGURATION");
   }
@@ -117,12 +124,51 @@ export async function loadRetainedSteveEmailSources(
   let suppliedOperator: string;
   try {
     configuredOperator = realpathSync(location.directory);
-    suppliedOperator = realpathSync(resolve(input.operatorDirectory));
+    suppliedOperator = realpathSync(resolve(operatorDirectory));
   } catch {
     return fail("OPERATOR_STORE_MISMATCH");
   }
   if (configuredOperator !== suppliedOperator) fail("OPERATOR_STORE_MISMATCH");
   if (!existsSync(location.path)) fail("SHARED_SQLITE_REQUIRED");
+  return suppliedOperator;
+}
+
+export function summarizeRetainedSteveEmailLoad({
+  editionId,
+  counts,
+  archive,
+}: SteveEmailLoadResult) {
+  const needsAttention =
+    counts.reviewRequired ||
+    counts.blocked ||
+    counts.failed ||
+    counts.notProcessed;
+  return {
+    editionId,
+    status: needsAttention
+      ? ("attention-required" as const)
+      : counts.loaded
+        ? ("loaded" as const)
+        : ("no-retained-source" as const),
+    counts,
+    ...(archive
+      ? {
+          archive: {
+            status: archive.status,
+            ...(archive.reason ? { reason: archive.reason } : {}),
+          },
+        }
+      : {}),
+  };
+}
+/** Load retained ready receipts in receipt order through the normal weekly worker. */
+export async function loadRetainedSteveEmailSources(
+  input: LoadRetainedSteveEmailSourcesInput
+): Promise<SteveEmailLoadResult> {
+  const suppliedOperator = requireConfiguredSteveEmailLoadOperator(
+    input.root,
+    input.operatorDirectory
+  );
 
   let retained: Array<{ receipt: SteveEmailReceipt; source: Buffer }>;
   try {
@@ -200,5 +246,29 @@ export async function loadRetainedSteveEmailSources(
       (entry) => entry.disposition === "not-processed"
     ).length,
   };
-  return { editionId: input.expectedEditionId, counts, entries };
+  const archive = retained.length
+    ? await archiveRetainedSteveEmails({
+        operatorDirectory: suppliedOperator,
+        accountId: input.accountId,
+        expectedEditionId: input.expectedEditionId,
+        archiveDirectory:
+          input.archiveDirectory ?? process.env.ZIVV_STEVE_ARCHIVE_DIR,
+        loadSelection: {
+          receiptIds: retained.map(({ receipt }) => receipt.receiptId),
+          attemptedReceiptIds: entries
+            .filter(
+              ({ disposition }) =>
+                disposition !== "not-processed" &&
+                disposition !== "review-required"
+            )
+            .map(({ receiptId }) => receiptId),
+        },
+      })
+    : undefined;
+  return {
+    editionId: input.expectedEditionId,
+    counts,
+    entries,
+    ...(archive ? { archive } : {}),
+  };
 }
