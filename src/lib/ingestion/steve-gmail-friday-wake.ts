@@ -1,7 +1,19 @@
-import { lstatSync, mkdirSync, rmdirSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readSync,
+  rmdirSync,
+} from "node:fs";
+import { isAbsolute, join, resolve } from "node:path";
 import { recordOperatorFridayMailboxAbsence } from "./friday-operator-stage-notices.js";
-import { assertOperatorNotQuarantined } from "./private-artifacts.js";
+import {
+  assertOperatorNotQuarantined,
+  resolvePrivateCandidateDirectory,
+} from "./private-artifacts.js";
 import {
   loadRetainedSteveEmailSources,
   requireConfiguredSteveEmailLoadOperator,
@@ -13,6 +25,8 @@ import {
 } from "./steve-gmail-friday-supervised.js";
 import { planFridayMailboxWake } from "./weekly.js";
 
+const wakeInputLimit = 16 * 1024;
+
 export interface FridayMailboxWakeDependencies {
   clock: () => number;
   poll: typeof pollFridayGmailInWindowsJob;
@@ -21,6 +35,67 @@ export interface FridayMailboxWakeDependencies {
 
 function invalid(): never {
   throw Error("INVALID_FRIDAY_MAILBOX_WAKE_INPUT");
+}
+
+/** Read one bounded wake configuration from stable private local storage. */
+export function readFridayWakeConfigFile(filePath: string): Buffer {
+  let fd: number | undefined;
+  let bytes: Buffer | undefined;
+  let stable = false;
+  try {
+    if (!isAbsolute(filePath)) return invalid();
+    const path = resolve(filePath);
+    if (resolvePrivateCandidateDirectory(path) !== path) return invalid();
+    const before = lstatSync(path, { bigint: true });
+    if (
+      !before.isFile() ||
+      before.isSymbolicLink() ||
+      before.nlink !== 1n ||
+      before.ino === 0n ||
+      before.size < 1n ||
+      before.size > BigInt(wakeInputLimit)
+    )
+      return invalid();
+    fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    const matches = (stat: typeof before) =>
+      stat.isFile() &&
+      stat.nlink === 1n &&
+      stat.dev === before.dev &&
+      stat.ino === before.ino &&
+      stat.size === before.size &&
+      stat.mtimeNs === before.mtimeNs &&
+      stat.ctimeNs === before.ctimeNs;
+    if (!matches(fstatSync(fd, { bigint: true }))) return invalid();
+    bytes = Buffer.alloc(Number(before.size) + 1);
+    let length = 0;
+    while (length < bytes.length) {
+      const count = readSync(fd, bytes, length, bytes.length - length, null);
+      if (!count) break;
+      length += count;
+    }
+    if (
+      length !== Number(before.size) ||
+      !matches(fstatSync(fd, { bigint: true })) ||
+      !matches(lstatSync(path, { bigint: true })) ||
+      resolvePrivateCandidateDirectory(path) !== path
+    )
+      return invalid();
+    stable = true;
+    return bytes.subarray(0, length);
+  } catch {
+    return invalid();
+  } finally {
+    if (!stable) bytes?.fill(0);
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+/** Plan from the same configuration shape as an operational wake. */
+export function planFridayMailboxWakeFromConfig(
+  bytes: Buffer,
+  nowEpochMs = Date.now()
+) {
+  return planFridayMailboxWake(nowEpochMs, readConfig(bytes).earlyScanDays);
 }
 
 function readMissingSourceNotice(value: unknown) {
@@ -44,7 +119,11 @@ function readMissingSourceNotice(value: unknown) {
 }
 
 function readConfig(bytes: Buffer) {
-  if (!Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.length > 16384)
+  if (
+    !Buffer.isBuffer(bytes) ||
+    bytes.length === 0 ||
+    bytes.length > wakeInputLimit
+  )
     return invalid();
   try {
     const value: unknown = JSON.parse(
