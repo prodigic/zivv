@@ -7,6 +7,10 @@ import { expect, it } from "vitest";
 import { canonicalJson } from "../../lib/ingestion/sqlite-store.js";
 import { readVerifiedFridayWatchdogEvidence } from "../../lib/ingestion/friday-independent-watchdog.js";
 import { FridayNoticeOutbox } from "../../lib/ingestion/friday-notice-outbox.js";
+import {
+  dispatchFridayNotice,
+  type FridayNoticeProvider,
+} from "../../lib/ingestion/friday-notice-dispatch.js";
 
 const keys = generateKeyPairSync("ed25519");
 const other = generateKeyPairSync("ed25519");
@@ -155,4 +159,75 @@ it("rejects substituted authority, changed content and noncanonical or future ev
     expect(() => readVerifiedFridayWatchdogEvidence(value)).toThrow(
       "FRIDAY_WATCHDOG_OBSERVATION_UNVERIFIED"
     );
+});
+
+it("reconciles one ambiguous watchdog delivery across an outbox restart", async () => {
+  const prefix = "zivv-friday-watchdog-chain-";
+  const root = resolve(mkdtempSync(join(tmpdir(), prefix)));
+  const path = join(root, "outbox.sqlite");
+  const observation = input();
+  let db: DatabaseSync | undefined = new DatabaseSync(path);
+  let sends = 0;
+  let retained:
+    | { key: string; attemptId: string; receiptSha256: string }
+    | undefined;
+  const provider: FridayNoticeProvider<string> = {
+    async prepare(notice) {
+      return notice.key;
+    },
+    async send(prepared, claim) {
+      expect(prepared).toBe(claim.notice.key);
+      sends++;
+      retained = {
+        key: claim.notice.key,
+        attemptId: claim.attemptId,
+        receiptSha256: "a".repeat(64),
+      };
+      throw Error("synthetic ambiguous send");
+    },
+    async findDelivery(claim) {
+      expect(claim.notice.key).toBe(retained?.key);
+      expect(claim.attemptId).toBe(retained?.attemptId);
+      return retained ?? null;
+    },
+  };
+  try {
+    let outbox = FridayNoticeOutbox.initialize(db);
+    const pending = outbox.recordVerifiedWatchdog(observation)!;
+    await expect(
+      dispatchFridayNotice(outbox, pending.notice.key, provider)
+    ).rejects.toThrow("FRIDAY_NOTICE_DELIVERY_UNKNOWN");
+    const unknown = outbox.inspect(pending.notice.key)!;
+    expect(unknown).toMatchObject({
+      status: "delivery-unknown",
+      attemptId: retained!.attemptId,
+    });
+    db.close();
+    db = new DatabaseSync(path);
+    outbox = new FridayNoticeOutbox(db);
+    expect(outbox.recordVerifiedWatchdog(observation)).toEqual(unknown);
+    const sent = await dispatchFridayNotice(
+      outbox,
+      pending.notice.key,
+      provider
+    );
+    expect(sent).toMatchObject({
+      status: "sent",
+      attemptId: retained!.attemptId,
+      receiptSha256: retained!.receiptSha256,
+    });
+    expect(outbox.recordVerifiedWatchdog(observation)).toEqual(sent);
+    expect(
+      await dispatchFridayNotice(outbox, pending.notice.key, provider)
+    ).toEqual(sent);
+    expect(sends).toBe(1);
+  } finally {
+    db?.close();
+    if (
+      dirname(root) !== resolve(tmpdir()) ||
+      !basename(root).startsWith(prefix)
+    )
+      throw Error("UNSAFE_TEST_CLEANUP");
+    rmSync(root, { recursive: true, force: true });
+  }
 });
