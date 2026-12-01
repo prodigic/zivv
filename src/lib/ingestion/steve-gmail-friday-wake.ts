@@ -1,4 +1,6 @@
-import { isAbsolute } from "node:path";
+import { lstatSync, mkdirSync, rmdirSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
+import { assertOperatorNotQuarantined } from "./private-artifacts.js";
 import {
   loadRetainedSteveEmailSources,
   requireConfiguredSteveEmailLoadOperator,
@@ -10,6 +12,7 @@ import { planFridayMailboxWake } from "./weekly.js";
 export interface FridayMailboxWakeDependencies {
   clock: () => number;
   poll: typeof pollFridayGmailInWindowsJob;
+  load?: typeof loadRetainedSteveEmailSources;
 }
 
 function invalid(): never {
@@ -63,13 +66,56 @@ function readConfig(bytes: Buffer) {
   }
 }
 
+// A name on the canonical operator filesystem coordinates independent wakes.
+function claimFridayMailboxWake(operatorDirectory: string): () => void {
+  const path = join(operatorDirectory, "friday-mailbox-wake-active");
+  try {
+    mkdirSync(path, { mode: 0o700 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST")
+      throw Error("FRIDAY_MAILBOX_WAKE_OCCUPIED");
+    throw Error("FRIDAY_MAILBOX_WAKE_CLAIM_UNAVAILABLE");
+  }
+
+  try {
+    const claimed = lstatSync(path, { bigint: true });
+    if (
+      !claimed.isDirectory() ||
+      claimed.isSymbolicLink() ||
+      claimed.ino === 0n
+    )
+      throw Error();
+    return () => {
+      try {
+        const current = lstatSync(path, { bigint: true });
+        if (
+          !current.isDirectory() ||
+          current.isSymbolicLink() ||
+          current.dev !== claimed.dev ||
+          current.ino !== claimed.ino
+        )
+          throw Error();
+        rmdirSync(path);
+      } catch {
+        throw Error("FRIDAY_MAILBOX_WAKE_RELEASE_UNVERIFIED");
+      }
+    };
+  } catch {
+    throw Error("FRIDAY_MAILBOX_WAKE_CLAIM_UNAVAILABLE");
+  }
+}
+
 /** One explicitly requested wake. The fixed worker handles provider access,
  * then the normal private loader stops at load. */
 export async function runFridayMailboxWake(
   root: string,
   bytes: Buffer,
   workerBudgetMs: number,
-  { clock, poll }: FridayMailboxWakeDependencies = {
+  {
+    clock,
+    poll,
+    load = loadRetainedSteveEmailSources,
+  }: FridayMailboxWakeDependencies = {
     clock: Date.now,
     poll: pollFridayGmailInWindowsJob,
   }
@@ -89,6 +135,9 @@ export async function runFridayMailboxWake(
     root,
     config.operatorDirectory
   );
+  assertOperatorNotQuarantined(operatorDirectory);
+  const releaseWake = claimFridayMailboxWake(operatorDirectory);
+  assertOperatorNotQuarantined(operatorDirectory);
   const frame = Buffer.from(
     JSON.stringify({
       credentialDirectory: config.credentialDirectory,
@@ -107,15 +156,19 @@ export async function runFridayMailboxWake(
   const { status: mailboxStatus } = report;
   if (report.editionId !== editionId)
     throw Error("FRIDAY_GMAIL_WORKER_REPORT_UNVERIFIED");
-  if (mailboxStatus === "not-open" || mailboxStatus === "closed-for-review")
+  if (mailboxStatus === "not-open" || mailboxStatus === "closed-for-review") {
+    releaseWake();
     return { ...wake, status: mailboxStatus };
+  }
   if (mailboxStatus !== "captured" && mailboxStatus !== "missing")
     throw Error("FRIDAY_GMAIL_WORKER_REPORT_UNVERIFIED");
-  const loaded = await loadRetainedSteveEmailSources({
+  const loaded = await load({
     root,
     operatorDirectory,
     accountId: config.expectedAccountId,
     expectedEditionId: editionId,
   });
-  return { ...summarizeRetainedSteveEmailLoad(loaded), mailboxStatus };
+  const result = { ...summarizeRetainedSteveEmailLoad(loaded), mailboxStatus };
+  releaseWake();
+  return result;
 }
