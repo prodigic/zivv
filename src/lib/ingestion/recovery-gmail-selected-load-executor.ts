@@ -2182,6 +2182,7 @@ async function resumeThirdSelectedLoad(
     | "lease-acquired"
     | "successor-flushed"
     | "successor-linked"
+    | "rollback-catalog-committed"
     | "third-backup-flushed"
     | "third-backup-installed"
     | "third-backup-installed-release"
@@ -2727,16 +2728,21 @@ export function resumeRecoveredGmailThirdSelectedLoadRollbackNextFence(
   );
 }
 
-/** Stop only a disposable rollback retry at an intent or ownership boundary. */
+/** Stop only a disposable rollback retry at a fixed durability boundary. */
 export function resumeRecoveredGmailThirdSelectedLoadRollbackForTest(
   input: RecoveryGmailThirdSelectedLoadResumeFrameInput,
-  point: "successor-flushed" | "successor-linked" | "lease-acquired"
+  point:
+    | "successor-flushed"
+    | "successor-linked"
+    | "lease-acquired"
+    | "rollback-catalog-committed"
 ) {
   if (
     !input.resumeIntent ||
     (point !== "successor-flushed" &&
       point !== "successor-linked" &&
-      point !== "lease-acquired")
+      point !== "lease-acquired" &&
+      point !== "rollback-catalog-committed")
   )
     return fail();
   return resumeThirdSelectedLoad(
