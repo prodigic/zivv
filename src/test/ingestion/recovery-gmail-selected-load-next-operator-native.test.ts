@@ -1,3 +1,4 @@
+import { verifyThirdSelectedLoadCommittedRollbackContinuation } from "../../lib/ingestion/recovery-gmail-selected-load-third-committed-rollback-continuation.js";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
 import { decryptLedgerSnapshot } from "../../lib/ingestion/encrypted-backup.js";
@@ -18,6 +19,7 @@ import { pathToFileURL } from "node:url";
 import { expect, it, vi } from "vitest";
 import {
   canonicalJson,
+  ledgerDigest,
   readCanonicalSqliteLedgerReadOnly,
 } from "../../lib/ingestion/sqlite-store.js";
 import {
@@ -137,6 +139,12 @@ it(
   () => rehearseThirdSelectedLoad("third-rollback-committed")
 );
 
+it(
+  "prepares a continuation for a committed third rollback",
+  { timeout: 1_560_000 },
+  () => rehearseThirdSelectedLoad("third-rollback-committed-continuation")
+);
+
 async function stopThirdSelectedLoadTestChild(
   root: string,
   script: string,
@@ -221,6 +229,7 @@ async function rehearseThirdSelectedLoad(
     | "third-rollback-acquired-next-fence"
     | "third-rollback-acquired-next-fence-writer"
     | "third-rollback-committed"
+    | "third-rollback-committed-continuation"
 ) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
@@ -1254,7 +1263,8 @@ async function rehearseThirdSelectedLoad(
       scenario === "third-rollback-acquired" ||
       scenario === "third-rollback-acquired-next-fence" ||
       scenario === "third-rollback-acquired-next-fence-writer" ||
-      scenario === "third-rollback-committed"
+      scenario === "third-rollback-committed" ||
+      scenario === "third-rollback-committed-continuation"
     ) {
       const module = pathToFileURL(
         join(
@@ -1431,7 +1441,10 @@ async function rehearseThirdSelectedLoad(
         ino: priorSnapshotIdentity.ino,
         nlink: 1,
       });
-      if (scenario === "third-rollback-committed") {
+      if (
+        scenario === "third-rollback-committed" ||
+        scenario === "third-rollback-committed-continuation"
+      ) {
         const retryFraming = pathToFileURL(
           join(
             root,
@@ -1563,6 +1576,104 @@ async function rehearseThirdSelectedLoad(
         );
         expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
         expect(readFileSync(target)).toEqual(bytes);
+        if (scenario === "third-rollback-committed-continuation") {
+          const command =
+            "prepare-third-selected-load-committed-rollback-continuation";
+          const continuationPath = join(
+            fixture.base,
+            "third-committed-rollback-continuation.json"
+          );
+          const continuationArgs = [
+            ...rollbackArgs,
+            "--third-committed-rollback-continuation-file",
+            continuationPath,
+          ];
+          const early = run(command, continuationArgs);
+          expect(early.status).toBe(1);
+          expect(early.stdout).toBe("");
+          expect(early.stderr).toContain(
+            "THIRD_COMMITTED_ROLLBACK_PREDECESSOR_NOT_EXPIRED"
+          );
+          expect(existsSync(continuationPath)).toBe(false);
+          const notBefore = Math.max(
+            record.deadlineEpochMs,
+            committedOwner!.expiresAtEpochMs + 1
+          );
+          const waitLimit = performance.now() + 185000;
+          while (Date.now() < notBefore) {
+            if (performance.now() > waitLimit)
+              throw Error("THIRD_COMMITTED_ROLLBACK_EXPIRY_TIMEOUT");
+            await new Promise((complete) =>
+              setTimeout(
+                complete,
+                Math.min(1000, Math.max(1, notBefore - Date.now()))
+              )
+            );
+          }
+          const preparedContinuation = success(command, continuationArgs);
+          const continuationBytes = readFileSync(continuationPath);
+          const continuation =
+            verifyThirdSelectedLoadCommittedRollbackContinuation(
+              continuationBytes,
+              bytes,
+              undefined,
+              family.prior.recoveryKey
+            );
+          const committedRun = committedCatalog.ledger.runs.find(
+            ({ runId }) => runId === thirdInspection.importRunId
+          );
+          expect(committedRun?.committedAtEpochMs).toBeDefined();
+          expect(continuation).toMatchObject({
+            runId: thirdInspection.runId,
+            rollbackSha256: digest(bytes),
+            nextFenceSha256: null,
+            evidence: {
+              ledgerRevision: ledgerDigest(committedCatalog.ledger),
+              committedAtEpochMs: committedRun!.committedAtEpochMs,
+              observedJournalSha256: digest(committedJournal),
+              observedInventorySha256: digest(
+                canonicalJson(committedInventory)
+              ),
+              previousOwner: committedOwner,
+            },
+            owner: record.owner,
+            fence: record.fence + 1,
+          });
+          expect(continuation.startedAtEpochMs).toBeGreaterThanOrEqual(
+            notBefore
+          );
+          expect(preparedContinuation).toEqual({
+            command,
+            status: "third-load-committed-rollback-continuation-prepared",
+            runId: thirdInspection.runId,
+            generation: 4,
+            rollbackSha256: digest(bytes),
+            nextFenceSha256: null,
+            continuationSha256: digest(continuationBytes),
+            previousFence: record.fence,
+            nextFence: record.fence + 1,
+            activationAllowed: false,
+            captureAllowed: false,
+            loadAllowed: false,
+            freezeAllowed: false,
+          });
+          expect(success(command, continuationArgs)).toEqual(
+            preparedContinuation
+          );
+          expect(readFileSync(continuationPath)).toEqual(continuationBytes);
+          expect(inventory()).toEqual(committedInventory);
+          expect(
+            readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
+          ).toEqual(committedJournal);
+          expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+            committedCatalog
+          );
+          expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
+          expect(readFileSync(target)).toEqual(bytes);
+          expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
+            false
+          );
+        }
         preserve = false;
         return;
       }
