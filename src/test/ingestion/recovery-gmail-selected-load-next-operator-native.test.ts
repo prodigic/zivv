@@ -125,6 +125,12 @@ it(
   () => rehearseThirdSelectedLoad("third-rollback-acquired-next-fence")
 );
 
+it(
+  "executes the next fence of an acquired third rollback",
+  { timeout: 1_560_000 },
+  () => rehearseThirdSelectedLoad("third-rollback-acquired-next-fence-writer")
+);
+
 async function stopThirdSelectedLoadTestChild(
   root: string,
   script: string,
@@ -207,6 +213,7 @@ async function rehearseThirdSelectedLoad(
     | "third-rollback-staged"
     | "third-rollback-acquired"
     | "third-rollback-acquired-next-fence"
+    | "third-rollback-acquired-next-fence-writer"
 ) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
@@ -1238,7 +1245,8 @@ async function rehearseThirdSelectedLoad(
       scenario === "third-rollback-writer" ||
       scenario === "third-rollback-staged" ||
       scenario === "third-rollback-acquired" ||
-      scenario === "third-rollback-acquired-next-fence"
+      scenario === "third-rollback-acquired-next-fence" ||
+      scenario === "third-rollback-acquired-next-fence-writer"
     ) {
       const module = pathToFileURL(
         join(
@@ -1417,7 +1425,8 @@ async function rehearseThirdSelectedLoad(
       });
       if (
         scenario === "third-rollback-acquired" ||
-        scenario === "third-rollback-acquired-next-fence"
+        scenario === "third-rollback-acquired-next-fence" ||
+        scenario === "third-rollback-acquired-next-fence-writer"
       ) {
         const retryFraming = pathToFileURL(
           join(
@@ -1519,7 +1528,10 @@ async function rehearseThirdSelectedLoad(
         expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
           false
         );
-        if (scenario === "third-rollback-acquired-next-fence") {
+        if (
+          scenario === "third-rollback-acquired-next-fence" ||
+          scenario === "third-rollback-acquired-next-fence-writer"
+        ) {
           const prepareNext = "prepare-third-selected-load-rollback-next-fence";
           const nextPath = join(fixture.base, "third-rollback-next-fence.json");
           const nextArgs = [
@@ -1593,6 +1605,113 @@ async function rehearseThirdSelectedLoad(
           );
           expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
           expect(readFileSync(reportPath)).toEqual(reportBytes);
+          if (scenario === "third-rollback-acquired-next-fence-writer") {
+            const resumeNext = "resume-third-selected-load-rollback-next-fence";
+            const badNextPath = join(
+              fixture.base,
+              "third-rollback-next-fence-tampered.json"
+            );
+            const badNext = Buffer.concat([nextBytes, Buffer.from("\n")]);
+            writeFileSync(badNextPath, badNext, { flag: "wx" });
+            const refusedNext = run(resumeNext, [
+              ...nextArgs.slice(0, -1),
+              badNextPath,
+            ]);
+            expect(refusedNext.status).toBe(1);
+            expect(refusedNext.stdout).toBe("");
+            expect(readFileSync(badNextPath)).toEqual(badNext);
+            expect(inventory()).toEqual(acquiredInventory);
+            expect(
+              readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
+            ).toEqual(acquiredJournal);
+            expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+              catalog
+            );
+            expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
+            expect(readFileSync(reportPath)).toEqual(reportBytes);
+            const completed = success(resumeNext, nextArgs);
+            expect(completed).toMatchObject({
+              status: "selected-load-complete",
+              runId: thirdInspection.runId,
+              generation: 4,
+              activationAllowed: false,
+              captureAllowed: false,
+              loadAllowed: false,
+            });
+            const finalCatalog = readCanonicalSqliteLedgerReadOnly(catalogPath);
+            expect(finalCatalog.generation).toBe(4);
+            expect(finalCatalog.ledger.runs).toHaveLength(
+              catalog.ledger.runs.length + 1
+            );
+            for (const previous of catalog.ledger.runs)
+              expect(
+                finalCatalog.ledger.runs.find(
+                  ({ runId }) => runId === previous.runId
+                )
+              ).toEqual(previous);
+            expect(
+              finalCatalog.ledger.runs.filter(
+                ({ runId }) => runId === thirdInspection.importRunId
+              )
+            ).toHaveLength(1);
+            const finalJournal =
+              readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+            const finalState =
+              validateWeeklyJournalRecoverySnapshot(finalJournal);
+            expect(finalState.ownership).toHaveLength(
+              journalState.ownership.length
+            );
+            expect(
+              finalState.ownership.find(({ scope }) => scope === owner!.scope)
+            ).toEqual({
+              ...acquiredOwner,
+              owner: next.owner,
+              fence: next.fence,
+              expiresAtEpochMs: 0,
+            });
+            expect(
+              finalState.ownership.filter(({ scope }) => scope !== owner!.scope)
+            ).toEqual(
+              journalState.ownership.filter(
+                ({ scope }) => scope !== owner!.scope
+              )
+            );
+            expect(
+              finalState.stageArtifacts.filter(
+                ({ runId, stage }) =>
+                  runId === thirdInspection.runId && stage === "load"
+              )
+            ).toHaveLength(1);
+            const snapshot = readFileSync(installerBackupPath);
+            expect(snapshot).not.toEqual(priorSnapshot);
+            expect(
+              decryptLedgerSnapshot(snapshot, family.prior.recoveryKey)
+            ).toEqual(finalCatalog.ledger);
+            const installedNext = join(
+              thirdDirectory,
+              "rollback-next-fence.json"
+            );
+            expect(readFileSync(target)).toEqual(bytes);
+            expect(readdirSync(target + "-stage")).toEqual([]);
+            expect(readFileSync(installedNext)).toEqual(nextBytes);
+            expect(readdirSync(installedNext + "-stage")).toEqual([]);
+            const finalInventory = inventory();
+            expect(success(resumeNext, nextArgs)).toEqual(completed);
+            expect(success("execute-third-selected-load", startArgs)).toEqual({
+              ...completed,
+              command: "execute-third-selected-load",
+            });
+            expect(inventory()).toEqual(finalInventory);
+            expect(
+              readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
+            ).toEqual(finalJournal);
+            expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+              finalCatalog
+            );
+            expect(readFileSync(installerBackupPath)).toEqual(snapshot);
+            expect(readFileSync(target)).toEqual(bytes);
+            expect(readFileSync(installedNext)).toEqual(nextBytes);
+          }
         }
         preserve = false;
         return;

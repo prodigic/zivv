@@ -66,6 +66,7 @@ const thirdSelectedLoadStartCommands = [
   "resume-third-selected-load-rollback",
   "inspect-third-selected-load-rollback-acquired",
   "prepare-third-selected-load-rollback-next-fence",
+  "resume-third-selected-load-rollback-next-fence",
   "inspect-third-selected-load-acquired-retry",
   "inspect-third-selected-load-backup-interruption",
   "prepare-third-selected-load-backup-continuation",
@@ -807,7 +808,8 @@ async function runThirdSelectedLoadCommand(command, family, options) {
         if (
           command === "resume-third-selected-load-rollback" ||
           command === "inspect-third-selected-load-rollback-acquired" ||
-          command === "prepare-third-selected-load-rollback-next-fence"
+          command === "prepare-third-selected-load-rollback-next-fence" ||
+          command === "resume-third-selected-load-rollback-next-fence"
         ) {
           const { maxThirdSelectedLoadResumeIntentBytes } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-frame-limits.js");
@@ -832,8 +834,31 @@ async function runThirdSelectedLoadCommand(command, family, options) {
                 resumeIntent
               );
             }
-            const { runOperatorRecoveryGmailThirdSelectedLoadRollback } =
+            const {
+              runOperatorRecoveryGmailThirdSelectedLoadRollback,
+              runOperatorRecoveryGmailThirdSelectedLoadRollbackNextFence,
+            } =
               await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
+            if (command === "resume-third-selected-load-rollback-next-fence") {
+              const { maxThirdSelectedLoadRollbackNextFenceBytes } =
+                await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-rollback-next-fence.js");
+              const successor = privateInput(
+                options["third-rollback-next-fence-file"],
+                maxThirdSelectedLoadRollbackNextFenceBytes
+              );
+              try {
+                return await runOperatorRecoveryGmailThirdSelectedLoadRollbackNextFence(
+                  {
+                    input,
+                    executionBaseline,
+                    resumeIntent,
+                    successor,
+                  }
+                );
+              } finally {
+                successor.fill(0);
+              }
+            }
             return await runOperatorRecoveryGmailThirdSelectedLoadRollback({
               input,
               executionBaseline,
@@ -1237,7 +1262,9 @@ try {
                                 ? ["third-rollback-intent-file"]
                                 : []),
                               ...(command ===
-                              "prepare-third-selected-load-rollback-next-fence"
+                                "prepare-third-selected-load-rollback-next-fence" ||
+                              command ===
+                                "resume-third-selected-load-rollback-next-fence"
                                 ? [
                                     "third-rollback-intent-file",
                                     "third-rollback-next-fence-file",

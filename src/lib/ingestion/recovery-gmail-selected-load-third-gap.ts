@@ -28,6 +28,8 @@ import {
   verifyThirdSelectedLoadResumeIntent,
   type ThirdSelectedLoadResumeGap,
 } from "./recovery-gmail-selected-load-third-resume-intent.js";
+import { assertThirdSelectedLoadRollbackNextFenceCurrent } from "./recovery-gmail-selected-load-third-rollback-next-fence.js";
+import { observeThirdSelectedLoadRollbackNextFenceTail } from "./recovery-gmail-selected-load-third-rollback-next-fence-tail.js";
 import { observeThirdSelectedLoadRollbackTail } from "./recovery-gmail-selected-load-third-rollback-tail.js";
 import { openPreparedRuntimeForAdmission } from "./recovery-runtime.js";
 import {
@@ -59,6 +61,7 @@ type ThirdGapSource =
       resumeIntent?: Buffer;
       rollbackIntent?: Buffer;
       acquiredRollback?: true;
+      rollbackNextFence?: Buffer;
     }
   | { kind: "acquired-retry"; resumeIntent: Buffer; successor?: Buffer }
   | {
@@ -86,7 +89,9 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
       (rolledBack && (source.kind !== "original" || resumeIntent)) ||
       (source.kind === "original" &&
         ((!rolledBack && source.rollbackIntent) ||
-          (source.acquiredRollback && !source.rollbackIntent)))
+          (source.acquiredRollback && !source.rollbackIntent) ||
+          (source.rollbackNextFence &&
+            (!source.acquiredRollback || !source.rollbackIntent))))
     )
       return invalid();
     const { baseline, effective } = readThirdSelectedLoadPlanFromHistory(
@@ -123,9 +128,27 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
             key
           )
         : undefined;
-    const predecessorEntries = rollbackTail
-      ? entries.filter(({ path }) => !rollbackTail.paths.has(path))
+    const rollbackNextFenceTail =
+      source.kind === "original" &&
+      source.rollbackNextFence &&
+      source.rollbackIntent
+        ? observeThirdSelectedLoadRollbackNextFenceTail(
+            root,
+            loadPath,
+            entries,
+            source.rollbackNextFence,
+            source.rollbackIntent,
+            key
+          )
+        : undefined;
+    const acquiredRollbackEntries = rollbackNextFenceTail
+      ? entries.filter(({ path }) => !rollbackNextFenceTail.paths.has(path))
       : entries;
+    const predecessorEntries = rollbackTail
+      ? acquiredRollbackEntries.filter(
+          ({ path }) => !rollbackTail.paths.has(path)
+        )
+      : acquiredRollbackEntries;
     const continuationTail =
       source.kind === "backup-refresh" && source.continuation
         ? observeThirdSelectedLoadBackupContinuationTail(
@@ -520,6 +543,8 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
       nextFenceTail,
       rollbackTail,
       rollbackAcquisition,
+      rollbackNextFenceTail,
+      acquiredRollbackEntries,
       continuationEntries,
       report,
       reportPath,
@@ -587,14 +612,22 @@ export function inspectThirdSelectedLoadRollback(
 export function readThirdSelectedLoadRollbackAcquiredEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
-  rollbackIntent: Buffer
+  rollbackIntent: Buffer,
+  rollbackNextFence?: Buffer
 ) {
   const evidence = readThirdSelectedLoadGap(input, executionBaseline, 3, {
     kind: "original",
     rollbackIntent,
     acquiredRollback: true,
+    rollbackNextFence,
   });
-  const { gap, rollbackTail, rollbackAcquisition, journal, entries } = evidence;
+  const {
+    gap,
+    rollbackTail,
+    rollbackAcquisition,
+    journal,
+    acquiredRollbackEntries,
+  } = evidence;
   if (!rollbackTail || !rollbackAcquisition) return invalid();
   const lease = observeSelectedLoadLease(
     rollbackAcquisition.observedOwner.expiresAtEpochMs
@@ -602,7 +635,9 @@ export function readThirdSelectedLoadRollbackAcquiredEvidence(
   if (lease.observedAtEpochMs < rollbackTail.intent.startedAtEpochMs)
     return invalid();
   const observedJournalSha256 = sha256(journal);
-  const observedInventorySha256 = sha256(canonicalJson(entries));
+  const observedInventorySha256 = sha256(
+    canonicalJson(acquiredRollbackEntries)
+  );
   return {
     evidence,
     report: {
@@ -638,6 +673,38 @@ export function inspectThirdSelectedLoadRollbackAcquired(
     executionBaseline,
     rollbackIntent
   ).report;
+}
+
+/** Admit only one successor for the exact acquired rollback and its original catalog. */
+export function readThirdSelectedLoadRollbackNextFenceExecutionEvidence(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  rollbackIntent: Buffer,
+  rollbackNextFence: Buffer
+) {
+  const { evidence, report, predecessorDeadlineEpochMs, nextFenceEvidence } =
+    readThirdSelectedLoadRollbackAcquiredEvidence(
+      input,
+      executionBaseline,
+      rollbackIntent,
+      rollbackNextFence
+    );
+  if (!evidence.rollbackTail || !evidence.rollbackNextFenceTail)
+    return invalid();
+  const now = Date.now();
+  if (report.lease.status === "active" || now < predecessorDeadlineEpochMs)
+    throw Error("THIRD_SELECTED_LOAD_ROLLBACK_PREDECESSOR_NOT_EXPIRED");
+  assertThirdSelectedLoadRollbackNextFenceCurrent(
+    evidence.rollbackNextFenceTail.record,
+    nextFenceEvidence,
+    now
+  );
+  return {
+    ...evidence,
+    rollbackTail: evidence.rollbackTail,
+    rollbackNextFenceTail: evidence.rollbackNextFenceTail,
+    nextFenceEvidence,
+  };
 }
 
 /** Prove an acquired retry with no other durable effects. The actual observed
