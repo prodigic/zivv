@@ -79,7 +79,7 @@ it(
 );
 
 it.skipIf(process.platform !== "win32")(
-  "prepares the next fence from an interrupted acquired backup continuation",
+  "finishes an interrupted backup continuation through the exact next fence",
   { timeout: 1_560_000 },
   () => rehearseThirdSelectedLoad("backup-continuation-acquired")
 );
@@ -1853,6 +1853,10 @@ async function rehearseThirdSelectedLoad(
             thirdDirectory,
             "backup-continuation.json"
           );
+          let completionCommand = executeContinuation;
+          let completionArgs = continuationArgs;
+          let completionFence = continuation.fence;
+          let expectedCatalogFileSha256: string | undefined;
           if (scenario === "backup-continuation-acquired") {
             const continuationFraming = pathToFileURL(
               join(
@@ -2034,8 +2038,36 @@ async function rehearseThirdSelectedLoad(
             ).toEqual(acquiredJournal);
             expect(digest(readFileSync(catalogPath))).toBe(acquiredCatalogHash);
             expect(inventory()).toEqual(acquiredFiles);
-            preserve = false;
-            return;
+
+            completionCommand = "resume-third-selected-load-backup-next-fence";
+            completionArgs = nextFenceArgs;
+            completionFence = nextFence.fence;
+            expectedCatalogFileSha256 = acquiredCatalogHash;
+            const badNextFencePath = join(
+              fixture.base,
+              "third-backup-next-fence-tampered.json"
+            );
+            const badNextFence = Buffer.concat([
+              nextFenceBytes,
+              Buffer.from("\n"),
+            ]);
+            writeFileSync(badNextFencePath, badNextFence, { flag: "wx" });
+            const refused = run(completionCommand, [
+              ...completionArgs.slice(0, -1),
+              badNextFencePath,
+            ]);
+            expect(refused.status).toBe(1);
+            expect(refused.stdout).toBe("");
+            expect(readFileSync(badNextFencePath)).toEqual(badNextFence);
+            expect(inventory()).toEqual(acquiredFiles);
+            expect(
+              readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
+            ).toEqual(acquiredJournal);
+            expect(digest(readFileSync(catalogPath))).toBe(acquiredCatalogHash);
+            expect(readFileSync(installerBackupPath)).toEqual(refreshed);
+            expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
+              false
+            );
           }
           if (flushed) {
             const continuationFraming = pathToFileURL(
@@ -2078,7 +2110,7 @@ async function rehearseThirdSelectedLoad(
               false
             );
           }
-          const completed = success(executeContinuation, continuationArgs);
+          const completed = success(completionCommand, completionArgs);
           expect(completed).toMatchObject({
             status: "selected-load-complete",
             runId: thirdInspection.runId,
@@ -2118,7 +2150,7 @@ async function rehearseThirdSelectedLoad(
           ).toEqual({
             scope: continuation.evidence.previousOwner.scope,
             owner: continuation.owner,
-            fence: continuation.fence,
+            fence: completionFence,
             expiresAtEpochMs: 0,
           });
           expect(
@@ -2129,6 +2161,17 @@ async function rehearseThirdSelectedLoad(
           ).toHaveLength(1);
           const finalInventory = inventory();
           const finalCatalogSha256 = digest(readFileSync(catalogPath));
+          if (expectedCatalogFileSha256) {
+            expect(finalCatalogSha256).toBe(expectedCatalogFileSha256);
+            const installedFence = join(
+              thirdDirectory,
+              "backup-next-fence.json"
+            );
+            expect(readFileSync(installedFence)).toEqual(
+              readFileSync(completionArgs.at(-1)!)
+            );
+            expect(readdirSync(installedFence + "-stage")).toEqual([]);
+          }
           expect(
             finalInventory.filter(({ path }) =>
               [String(firstResult.runId), String(loaded.runId)].some((runId) =>
@@ -2136,9 +2179,7 @@ async function rehearseThirdSelectedLoad(
               )
             )
           ).toEqual(predecessorEntries);
-          expect(success(executeContinuation, continuationArgs)).toEqual(
-            completed
-          );
+          expect(success(completionCommand, completionArgs)).toEqual(completed);
           expect(success("execute-third-selected-load", startArgs)).toEqual({
             ...completed,
             command: "execute-third-selected-load",

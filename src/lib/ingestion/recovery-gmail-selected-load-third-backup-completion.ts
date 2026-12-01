@@ -3,6 +3,7 @@ import { proveSelectedLoadRunDelta } from "./recovery-gmail-selected-journal-del
 import type { SelectedLoadCompletionIntent } from "./recovery-gmail-selected-load-completion-intent.js";
 import { selectedLoadBackupPath } from "./recovery-gmail-selected-load-historical-predecessor.js";
 import { nextSelectedLoadGapInventory } from "./recovery-gmail-selected-load-next-gap.js";
+import type { readInstalledThirdSelectedLoadBackupNextFence } from "./recovery-gmail-selected-load-third-backup-next-fence-tail.js";
 import type { readInstalledThirdSelectedLoadBackupContinuation } from "./recovery-gmail-selected-load-third-backup-tail.js";
 import {
   thirdSelectedLoadResumeGap,
@@ -30,6 +31,7 @@ export function proveThirdSelectedLoadBackupContinuationCompletion(input: {
   continuation: NonNullable<
     ReturnType<typeof readInstalledThirdSelectedLoadBackupContinuation>
   >;
+  nextFence?: ReturnType<typeof readInstalledThirdSelectedLoadBackupNextFence>;
   saved?: ReturnType<typeof readInstalledThirdSelectedLoadResumeIntent>;
   successor?: ReturnType<typeof readInstalledThirdSelectedLoadRetrySuccessor>;
   start: ReturnType<typeof readThirdSelectedLoadPlanFromHistory>;
@@ -42,7 +44,8 @@ export function proveThirdSelectedLoadBackupContinuationCompletion(input: {
   reportPath: string;
   report: Buffer;
 }) {
-  const { continuation, completion, saved, successor, start } = input;
+  const { continuation, nextFence, completion, saved, successor, start } =
+    input;
   const { baseline, effective } = start;
   const { plan, proof, raw } = effective;
   const { record } = continuation;
@@ -51,6 +54,7 @@ export function proveThirdSelectedLoadBackupContinuationCompletion(input: {
     ({ path }) => path === selectedLoadBackupPath
   );
   const parent = successor?.intent ?? saved?.intent;
+  const finalOwner = nextFence?.record ?? record;
   if (
     evidence.runId !== baseline.runId ||
     inherited?.kind !== "file" ||
@@ -64,26 +68,39 @@ export function proveThirdSelectedLoadBackupContinuationCompletion(input: {
         (evidence.previousOwner.expiresAtEpochMs !== 0 &&
           evidence.previousOwner.expiresAtEpochMs <=
             parent.startedAtEpochMs))) ||
-    record.startedAtEpochMs > Date.now() ||
-    completion.owner.owner !== record.owner ||
-    completion.owner.fence !== record.fence ||
-    completion.owner.expiresAtEpochMs <= record.startedAtEpochMs ||
-    completion.owner.expiresAtEpochMs > record.deadlineEpochMs ||
+    finalOwner.startedAtEpochMs > Date.now() ||
+    completion.owner.owner !== finalOwner.owner ||
+    completion.owner.fence !== finalOwner.fence ||
+    completion.owner.expiresAtEpochMs <= finalOwner.startedAtEpochMs ||
+    completion.owner.expiresAtEpochMs > finalOwner.deadlineEpochMs ||
     input.snapshot.length !== evidence.snapshotSize ||
     sha256(input.snapshot) !== evidence.snapshotSha256
   )
     return invalid();
 
-  const priorJournal = reconstructSelectedLoadResumeJournal({
+  const completedPredecessor = reconstructSelectedLoadResumeJournal({
     completedJournal: input.releasedJournal,
     intent: {
-      owner: record.owner,
-      fence: record.fence,
-      previousOwner: evidence.previousOwner,
-      journalSha256: evidence.observedJournalSha256,
+      owner: finalOwner.owner,
+      fence: finalOwner.fence,
+      previousOwner:
+        nextFence?.record.evidence.previousOwner ?? evidence.previousOwner,
+      journalSha256:
+        nextFence?.record.evidence.observedJournalSha256 ??
+        evidence.observedJournalSha256,
     },
     runId: baseline.runId,
   });
+  const priorJournal = nextFence
+    ? reconstructSelectedLoadAcquiredIntentJournal({
+        observedJournal: completedPredecessor,
+        intent: {
+          ...record,
+          previousOwner: evidence.previousOwner,
+          journalSha256: evidence.observedJournalSha256,
+        },
+      }).previousJournal
+    : completedPredecessor;
   const retryJournal = successor
     ? reconstructSelectedLoadAcquiredIntentJournal({
         observedJournal: priorJournal,
@@ -209,17 +226,33 @@ export function proveThirdSelectedLoadBackupContinuationCompletion(input: {
     evidence.observedInventorySha256
   )
     return invalid();
+  if (nextFence) {
+    const installedInventory = sorted([
+      ...continuableInventory.filter(
+        ({ path }) =>
+          path !== selectedLoadBackupPath && path !== evidence.stagedBackupPath
+      ),
+      { ...priorSnapshot, path: selectedLoadBackupPath },
+      ...tailEntries(continuation),
+    ]);
+    if (
+      sha256(canonicalJson(installedInventory)) !==
+      nextFence.record.evidence.observedInventorySha256
+    )
+      return invalid();
+  }
   return {
     successor: {
       previousOwner: originalOwner,
-      count: successor ? 3 : saved ? 2 : 1,
-      deadlineEpochMs: record.deadlineEpochMs,
+      count: (successor ? 3 : saved ? 2 : 1) + (nextFence ? 1 : 0),
+      deadlineEpochMs: finalOwner.deadlineEpochMs,
     },
-    successorSha256: sha256(continuation.bytes),
+    successorSha256: sha256(nextFence?.bytes ?? continuation.bytes),
     addedEntries: [
       ...(saved ? tailEntries(saved) : []),
       ...(successor ? tailEntries(successor) : []),
       ...tailEntries(continuation),
+      ...(nextFence ? tailEntries(nextFence) : []),
     ],
   };
 }

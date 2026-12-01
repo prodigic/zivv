@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { maxThirdSelectedLoadBackupNextFenceBytes } from "./recovery-gmail-selected-load-frame-limits.js";
 import { verifyThirdSelectedLoadBackupContinuation } from "./recovery-gmail-selected-load-third-backup-continuation.js";
 import { canonicalJson } from "./sqlite-store.js";
 import { sha256 } from "./steve-preflight.js";
@@ -6,7 +7,7 @@ import type { WeeklyRunLease } from "./weekly-run-journal.js";
 
 const kind = "zivv-third-selected-load-backup-next-fence";
 const digest = /^[a-f0-9]{64}$/;
-export const maxThirdSelectedLoadBackupNextFenceBytes = 8192;
+export { maxThirdSelectedLoadBackupNextFenceBytes } from "./recovery-gmail-selected-load-frame-limits.js";
 
 export interface ThirdSelectedLoadBackupNextFenceEvidence {
   observedJournalSha256: string;

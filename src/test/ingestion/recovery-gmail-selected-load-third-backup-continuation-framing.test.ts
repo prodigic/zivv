@@ -5,6 +5,11 @@ import {
   maxThirdSelectedLoadBackupContinuationFrameBytes,
 } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-continuation-framing.js";
 import { maxThirdSelectedLoadBackupContinuationBytes } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js";
+import {
+  decodeThirdSelectedLoadBackupNextFenceFrame as decodeNextFence,
+  encodeThirdSelectedLoadBackupNextFenceFrame as encodeNextFence,
+} from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-next-fence-framing.js";
+import { maxThirdSelectedLoadBackupNextFenceBytes } from "../../lib/ingestion/recovery-gmail-selected-load-frame-limits.js";
 const fixture = () => ({
   input: {
     family: {
@@ -135,4 +140,47 @@ it("bounds fields and rejects hostile shapes without invoking accessors", () => 
     ).toThrow();
     expect(getter).not.toHaveBeenCalled();
   }
+});
+
+it("transports the bounded successor and keeps independent private copies", () => {
+  const input = {
+    ...fixture(),
+    resumeIntent: Buffer.from("resume"),
+    successor: Buffer.from("successor"),
+    nextFence: Buffer.alloc(maxThirdSelectedLoadBackupNextFenceBytes, 8),
+  };
+  const wire = encodeNextFence(input);
+  expect(wire.subarray(0, 5)).toEqual(Buffer.from([90, 71, 76, 78, 1]));
+  const decoded = decodeNextFence(wire);
+  expect(decoded).toEqual(input);
+  input.input.family.prior.recoveryKey.fill(0);
+  input.nextFence.fill(0);
+  wire.fill(0);
+  expect(decoded.input.family.prior.recoveryKey).toEqual(Buffer.alloc(32, 7));
+  expect(decoded.nextFence).toEqual(
+    Buffer.alloc(maxThirdSelectedLoadBackupNextFenceBytes, 8)
+  );
+});
+
+it("rejects invalid next-fence lengths and hostile fields", () => {
+  const input = { ...fixture(), nextFence: Buffer.from("fence") };
+  const wire = encodeNextFence(input);
+  for (const [offset, length] of [
+    [5, 0],
+    [9, 0],
+    [9, maxThirdSelectedLoadBackupNextFenceBytes + 1],
+  ] as const) {
+    const bad = Buffer.from(wire);
+    bad.writeUInt32BE(length, offset);
+    expect(() => decodeNextFence(bad)).toThrow();
+  }
+  expect(() => decodeNextFence(wire.subarray(0, -1))).toThrow();
+  expect(() =>
+    decodeNextFence(Buffer.concat([wire, Buffer.from([0])]))
+  ).toThrow();
+  const getter = vi.fn();
+  expect(() =>
+    encodeNextFence(Object.defineProperty(input, "nextFence", { get: getter }))
+  ).toThrow();
+  expect(getter).not.toHaveBeenCalled();
 });

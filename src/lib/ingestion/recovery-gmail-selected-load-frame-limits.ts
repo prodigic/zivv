@@ -46,3 +46,10 @@ export const maxThirdSelectedLoadBackupContinuationFrameBytes =
   thirdBackupContinuationHeaderBytes +
   maxThirdSelectedLoadSuccessorFrameBytes +
   maxThirdSelectedLoadBackupContinuationBytes;
+
+export const thirdBackupNextFenceHeaderBytes = 13;
+export const maxThirdSelectedLoadBackupNextFenceBytes = 8192;
+export const maxThirdSelectedLoadBackupNextFenceFrameBytes =
+  thirdBackupNextFenceHeaderBytes +
+  maxThirdSelectedLoadBackupContinuationFrameBytes +
+  maxThirdSelectedLoadBackupNextFenceBytes;

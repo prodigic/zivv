@@ -12,6 +12,8 @@ import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-
 import { maxThirdSelectedLoadBaselineBytes } from "./recovery-gmail-selected-load-third-start-framing.js";
 import { readThirdSelectedLoadPlanFromHistory } from "./recovery-gmail-selected-load-third-start.js";
 import { observeThirdSelectedLoadBackupRefresh } from "./recovery-gmail-selected-load-third-backup.js";
+import { assertThirdSelectedLoadBackupNextFenceCurrent } from "./recovery-gmail-selected-load-third-backup-next-fence.js";
+import { observeThirdSelectedLoadBackupNextFenceTail } from "./recovery-gmail-selected-load-third-backup-next-fence-tail.js";
 import type { ThirdSelectedLoadBackupContinuationEvidence } from "./recovery-gmail-selected-load-third-backup-continuation.js";
 import {
   observeThirdSelectedLoadBackupContinuationTail,
@@ -58,6 +60,7 @@ type ThirdGapSource =
       successor?: Buffer;
       continuation?: Buffer;
       acquiredContinuation?: true;
+      nextFence?: Buffer;
     };
 
 function readThirdSelectedLoadGap(
@@ -104,9 +107,27 @@ function readThirdSelectedLoadGap(
             key
           )
         : undefined;
-    const backupEntries = continuationTail
-      ? entries.filter(({ path }) => !continuationTail.paths.has(path))
+    const nextFenceTail =
+      source.kind === "backup-refresh" &&
+      source.nextFence &&
+      source.continuation
+        ? observeThirdSelectedLoadBackupNextFenceTail(
+            root,
+            loadPath,
+            entries,
+            source.nextFence,
+            source.continuation,
+            key
+          )
+        : undefined;
+    const continuationEntries = nextFenceTail
+      ? entries.filter(({ path }) => !nextFenceTail.paths.has(path))
       : entries;
+    const backupEntries = continuationTail
+      ? continuationEntries.filter(
+          ({ path }) => !continuationTail.paths.has(path)
+        )
+      : continuationEntries;
     if (
       !read(
         loadPath + "/execution-baseline.json",
@@ -427,6 +448,8 @@ function readThirdSelectedLoadGap(
       backupContinuation,
       continuationTail,
       continuationAcquisition,
+      nextFenceTail,
+      continuationEntries,
       report,
       reportPath,
       sqlPaths,
@@ -582,7 +605,8 @@ export function readThirdSelectedLoadBackupContinuationAcquiredEvidence(
   executionBaseline: Buffer,
   continuation: Buffer,
   resumeIntent?: Buffer,
-  successor?: Buffer
+  successor?: Buffer,
+  nextFence?: Buffer
 ) {
   const evidence = readThirdSelectedLoadGap(input, executionBaseline, {
     kind: "backup-refresh",
@@ -590,6 +614,7 @@ export function readThirdSelectedLoadBackupContinuationAcquiredEvidence(
     successor,
     continuation,
     acquiredContinuation: true,
+    nextFence,
   });
   const {
     gap,
@@ -613,7 +638,9 @@ export function readThirdSelectedLoadBackupContinuationAcquiredEvidence(
   if (lease.observedAtEpochMs < continuationTail.record.startedAtEpochMs)
     return invalid();
   const observedJournalSha256 = sha256(evidence.journal);
-  const observedInventorySha256 = sha256(canonicalJson(evidence.entries));
+  const observedInventorySha256 = sha256(
+    canonicalJson(evidence.continuationEntries)
+  );
   const report = {
     status: "third-load-backup-continuation-acquired" as const,
     runId: gap.runId,
@@ -633,6 +660,7 @@ export function readThirdSelectedLoadBackupContinuationAcquiredEvidence(
     freezeAllowed: false as const,
   };
   return {
+    evidence,
     report,
     predecessorDeadlineEpochMs: continuationTail.record.deadlineEpochMs,
     nextFenceEvidence: {
@@ -640,6 +668,45 @@ export function readThirdSelectedLoadBackupContinuationAcquiredEvidence(
       observedInventorySha256,
       previousOwner: observedOwner,
     },
+  };
+}
+
+/** Admit a signed successor from the current acquired parent and its installed snapshot. */
+export function readThirdSelectedLoadBackupNextFenceExecutionEvidence(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  continuation: Buffer,
+  nextFence: Buffer,
+  resumeIntent?: Buffer,
+  successor?: Buffer
+) {
+  const acquired = readThirdSelectedLoadBackupContinuationAcquiredEvidence(
+    input,
+    executionBaseline,
+    continuation,
+    resumeIntent,
+    successor,
+    nextFence
+  );
+  const { evidence } = acquired;
+  if (!evidence.nextFenceTail || evidence.backupRefresh?.state !== "installed")
+    return invalid();
+  const now = Date.now();
+  if (
+    acquired.report.lease.status === "active" ||
+    now < acquired.predecessorDeadlineEpochMs
+  )
+    throw Error("THIRD_SELECTED_LOAD_BACKUP_CONTINUATION_LEASE_NOT_EXPIRED");
+  assertThirdSelectedLoadBackupNextFenceCurrent(
+    evidence.nextFenceTail.record,
+    acquired.nextFenceEvidence,
+    now
+  );
+  return {
+    ...evidence,
+    backupRefresh: evidence.backupRefresh,
+    nextFenceTail: evidence.nextFenceTail,
+    nextFenceEvidence: acquired.nextFenceEvidence,
   };
 }
 
