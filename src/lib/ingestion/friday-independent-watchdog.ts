@@ -1,6 +1,7 @@
-import { verify, type KeyObject } from "node:crypto";
+import { sign, verify, type KeyObject } from "node:crypto";
 import type { FridayMonitorEvaluation } from "./friday-monitor-evidence.js";
 import { canonicalJson } from "./sqlite-store.js";
+import { fridayDeliveryTimes } from "./weekly.js";
 
 interface WatchdogInput {
   bytes: Buffer;
@@ -25,6 +26,89 @@ function validInstant(value: unknown): value is number {
     value > 0 &&
     Number.isFinite(new Date(value).getTime())
   );
+}
+
+export interface FridayWatchdogTarget {
+  editionId: string;
+  expectedStartEpochMs: number;
+}
+
+type StartRegistryCoverage =
+  | { status: "started" | "not-started"; coveredThroughEpochMs: number }
+  | { status: "unknown"; coveredThroughEpochMs: null };
+
+export type FridayStartRegistryObservation = FridayWatchdogTarget &
+  StartRegistryCoverage;
+
+/** Sign a single exact observation made through the independently configured registry. */
+export async function collectSignedFridayWatchdogObservation({
+  editionId,
+  expectedStartEpochMs,
+  signer,
+  readRegistry,
+  clock = Date.now,
+}: FridayWatchdogTarget & {
+  signer: KeyObject;
+  readRegistry: (
+    target: FridayWatchdogTarget
+  ) => Promise<FridayStartRegistryObservation>;
+  clock?: () => number;
+}): Promise<Buffer> {
+  const fail = (): never => {
+    throw Error("FRIDAY_WATCHDOG_OBSERVATION_CANNOT_SIGN");
+  };
+  fridayDeliveryTimes(editionId);
+  if (
+    !validInstant(expectedStartEpochMs) ||
+    signer.type !== "private" ||
+    signer.asymmetricKeyType !== "ed25519" ||
+    typeof readRegistry !== "function"
+  )
+    return fail();
+
+  let observation: FridayStartRegistryObservation;
+  try {
+    observation = await readRegistry({ editionId, expectedStartEpochMs });
+  } catch {
+    observation = {
+      editionId,
+      expectedStartEpochMs,
+      status: "unknown",
+      coveredThroughEpochMs: null,
+    };
+  }
+  const observedAtEpochMs = clock();
+  if (
+    !observation ||
+    Object.keys(observation).length !== 4 ||
+    observation.editionId !== editionId ||
+    observation.expectedStartEpochMs !== expectedStartEpochMs ||
+    !validInstant(observedAtEpochMs) ||
+    (observation.status !== "started" &&
+      observation.status !== "not-started" &&
+      observation.status !== "unknown") ||
+    (observation.status === "unknown"
+      ? observation.coveredThroughEpochMs !== null
+      : !validInstant(observation.coveredThroughEpochMs) ||
+        observation.coveredThroughEpochMs > observedAtEpochMs)
+  )
+    return fail();
+
+  const body = {
+    kind,
+    version: 1,
+    editionId,
+    expectedStartEpochMs,
+    observedAtEpochMs,
+    coveredThroughEpochMs: observation.coveredThroughEpochMs,
+    status: observation.status,
+  };
+  const signature = sign(
+    null,
+    Buffer.from(domain + canonicalJson(body)),
+    signer
+  ).toString("hex");
+  return Buffer.from(canonicalJson({ ...body, signature }) + "\n");
 }
 
 /** Authenticate one exact observation from the separately configured watchdog.

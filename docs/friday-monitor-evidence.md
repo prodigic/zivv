@@ -61,5 +61,8 @@ and the exact signed edition, expected start, result and covered-through time.
 It measures freshness from the covered-through time. A new signature cannot
 extend old coverage. An exact due-time observation can produce one durable
 missed-start claim. A failed, uncertain or incomplete observation produces no
-claim. Deploying an independent start registry, choosing the observer and
-configuring its key remain operational work.
+claim. The observer can sign a report from its configured registry using a
+separate Ed25519 key. The signer binds the exact edition and expected
+start. A registry query failure produces signed unknown evidence, which
+cannot queue a notice. Deploying the registry, choosing the observer and
+provisioning the key remain operational work.
