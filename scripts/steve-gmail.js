@@ -120,6 +120,16 @@ try {
     if (!isAbsolute(directory)) throw Error("GMAIL_CREDENTIAL_STORAGE_UNSAFE");
     await provision(directory);
     console.log(JSON.stringify({ status: "credential-provisioned" }));
+  } else if (command === "plan-friday-wake" && args.includes("--config-file")) {
+    const path = options(args, ["--config-file"])("--config-file");
+    const { planFridayMailboxWakeFromConfig, readFridayWakeConfigFile } =
+      await import("../dist/lib/ingestion/steve-gmail-friday-wake.js");
+    const frame = readFridayWakeConfigFile(path);
+    try {
+      console.log(JSON.stringify(planFridayMailboxWakeFromConfig(frame)));
+    } finally {
+      frame.fill(0);
+    }
   } else if (command === "plan-friday-wake") {
     const raw = options(args, ["--early-scan-days"])("--early-scan-days");
     if (raw.length !== 1 || !/^[0-4]$/.test(raw))
@@ -142,16 +152,24 @@ try {
       frame.fill(0);
     }
   } else if (command === "run-friday-wake") {
-    const get = options(args, ["--root", "--worker-budget-ms"]);
+    const fromFile = args.includes("--config-file");
+    const get = options(args, [
+      "--root",
+      "--worker-budget-ms",
+      ...(fromFile ? ["--config-file"] : []),
+    ]);
     const raw = get("--worker-budget-ms");
     if (!/^[1-9][0-9]{0,5}$/.test(raw) || Number(raw) > 600000)
       throw Error("INVALID_FRIDAY_GMAIL_WORKER_BUDGET");
-    if (process.stdin.isTTY) throw Error("INVALID_FRIDAY_MAILBOX_WAKE_INPUT");
-    const { runFridayMailboxWake } =
+    if (!fromFile && process.stdin.isTTY)
+      throw Error("INVALID_FRIDAY_MAILBOX_WAKE_INPUT");
+    const { readFridayWakeConfigFile, runFridayMailboxWake } =
       await import("../dist/lib/ingestion/steve-gmail-friday-wake.js");
     const { readFridayGmailWorkerInput } =
       await import("../dist/lib/ingestion/steve-gmail-friday-supervised.js");
-    const frame = await readFridayGmailWorkerInput(process.stdin);
+    const frame = fromFile
+      ? readFridayWakeConfigFile(get("--config-file"))
+      : await readFridayGmailWorkerInput(process.stdin);
     try {
       const report = await runFridayMailboxWake(
         get("--root"),

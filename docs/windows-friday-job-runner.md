@@ -120,8 +120,10 @@ neither registers a task nor invokes a worker.
 
 Use a reviewed checkout that already has its production build dependencies
 and private SQLite layout. Keep the JSON configuration outside the worktree.
-It contains exactly the absolute credentialDirectory and operatorDirectory,
-the confirmed expectedAccountId and the reviewed integer earlyScanDays.
+Include the absolute credentialDirectory and operatorDirectory, the
+confirmed expectedAccountId and the reviewed integer earlyScanDays. To
+queue missing-source notices, add the optional settings described in
+[the Gmail handoff runbook](steve-gmail-durable-handoff.md).
 
 ```powershell
 Get-Content -LiteralPath "$privateWakeConfig" -Raw -Encoding utf8 |
@@ -169,5 +171,31 @@ retained selection leaves the archive and audit untouched.
 The budget limits the mailbox worker and its descendants. Normal load uses
 the existing private writer controls. Use the offline load command when the
 source has already been retained and the provider is unavailable. Freeze,
-publication, alerting, task registration and operating-system restart
+publication, notification delivery, task registration and operating-system restart
 acceptance remain separate steps.
+
+## File-backed input for Windows Task Scheduler
+
+Use the reviewed Node executable and compiled checkout. Task Scheduler can
+invoke the same command directly with an absolute config path. Store that
+JSON in private local storage outside Git and protect it under the task
+principal. Keep OAuth credentials in the separate Windows credential store.
+
+Plan the current wake with the same JSON before reviewing the task action.
+
+```powershell
+& $nodeExe "$reviewedCheckout/scripts/steve-gmail.js" plan-friday-wake --config-file "$privateWakeConfig"
+```
+
+Use the reviewed checkout as the task action's working directory. The
+explicit action is equivalent to this PowerShell invocation.
+
+```powershell
+& $nodeExe "$reviewedCheckout/scripts/steve-gmail.js" run-friday-wake --root "$reviewedCheckout" --worker-budget-ms $workerBudgetMs --config-file "$privateWakeConfig"
+```
+
+The file must be an ordinary single-link local file. The command reads a
+bounded snapshot and refuses it if it changes during the read. The
+plan-only invocation emits the edition and timing without opening the
+operator store or starting Gmail. Review the task principal, missed-wake
+behavior, retained claim handling and restart rehearsal before activation.
