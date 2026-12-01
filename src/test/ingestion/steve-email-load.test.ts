@@ -361,12 +361,123 @@ describe("local load of retained Steve email receipts", () => {
       scanStartsAtEpochMs: Date.parse("2026-10-16T07:00:00Z"),
     });
     expect(poll).not.toHaveBeenCalled();
+    expect(
+      existsSync(join(operatorDirectory, "friday-mailbox-wake-active"))
+    ).toBe(false);
     expect(existsSync(join(operatorDirectory, "weekly-runs.sqlite"))).toBe(
       false
     );
     expect(existsSync(join(base, "absent-credentials"))).toBe(false);
   });
 
+  it.each(["poll", "load"] as const)(
+    "serializes Friday mailbox wakes during %s and reopens after completion",
+    async (heldStage) => {
+      const { root, base, operatorDirectory } = fixture();
+      vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
+      await initializeLedger(operatorDirectory);
+      const path = join(operatorDirectory, "ledger.sqlite");
+      const before = readCanonicalSqliteLedgerReadOnly(path);
+      const config = Buffer.from(
+        JSON.stringify({
+          operatorDirectory,
+          credentialDirectory: join(base, "credentials"),
+          expectedAccountId: accountId,
+          earlyScanDays: 0,
+        })
+      );
+      let release!: () => void;
+      let reached!: () => void;
+      const barrier = new Promise<void>((resolveBarrier) => {
+        release = resolveBarrier;
+      });
+      const entered = new Promise<void>((resolveEntered) => {
+        reached = resolveEntered;
+      });
+      const poll = vi.fn(async () => {
+        if (heldStage === "poll") {
+          reached();
+          await barrier;
+        }
+        return { status: "missing", editionId };
+      });
+      const load = vi.fn(
+        async (...args: Parameters<typeof loadRetainedSteveEmailSources>) => {
+          if (heldStage === "load") {
+            reached();
+            await barrier;
+          }
+          return loadRetainedSteveEmailSources(...args);
+        }
+      );
+      const deps = { clock: () => observedAt, poll, load };
+      const first = runFridayMailboxWake(root, config, 5000, deps);
+      try {
+        await Promise.race([
+          entered,
+          first.then(() => {
+            throw Error("Expected the wake to reach the held stage");
+          }),
+        ]);
+        const calls = {
+          poll: poll.mock.calls.length,
+          load: load.mock.calls.length,
+        };
+        expect(
+          existsSync(join(operatorDirectory, "friday-mailbox-wake-active"))
+        ).toBe(true);
+        await expect(
+          runFridayMailboxWake(root, config, 5000, deps)
+        ).rejects.toThrow("FRIDAY_MAILBOX_WAKE_OCCUPIED");
+        expect(poll).toHaveBeenCalledTimes(calls.poll);
+        expect(load).toHaveBeenCalledTimes(calls.load);
+        expect(readCanonicalSqliteLedgerReadOnly(path)).toEqual(before);
+      } finally {
+        release();
+        await first;
+      }
+      expect(
+        existsSync(join(operatorDirectory, "friday-mailbox-wake-active"))
+      ).toBe(false);
+      await runFridayMailboxWake(root, config, 5000, deps);
+      expect(poll).toHaveBeenCalledTimes(2);
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(readCanonicalSqliteLedgerReadOnly(path)).toEqual(before);
+    }
+  );
+
+  it("retains an occupied wake after unconfirmed worker termination", async () => {
+    const { root, base, operatorDirectory } = fixture();
+    vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
+    await initializeLedger(operatorDirectory);
+    const path = join(operatorDirectory, "ledger.sqlite");
+    const before = readCanonicalSqliteLedgerReadOnly(path);
+    const config = Buffer.from(
+      JSON.stringify({
+        operatorDirectory,
+        credentialDirectory: join(base, "credentials"),
+        expectedAccountId: accountId,
+        earlyScanDays: 0,
+      })
+    );
+    const poll = vi.fn(async () => {
+      throw Error("FRIDAY_GMAIL_WORKER_TERMINATION_UNCONFIRMED");
+    });
+    const load = vi.fn(loadRetainedSteveEmailSources);
+    const deps = { clock: () => observedAt, poll, load };
+    await expect(
+      runFridayMailboxWake(root, config, 5000, deps)
+    ).rejects.toThrow("FRIDAY_GMAIL_WORKER_TERMINATION_UNCONFIRMED");
+    expect(
+      existsSync(join(operatorDirectory, "friday-mailbox-wake-active"))
+    ).toBe(true);
+    await expect(
+      runFridayMailboxWake(root, config, 5000, deps)
+    ).rejects.toThrow("FRIDAY_MAILBOX_WAKE_OCCUPIED");
+    expect(poll).toHaveBeenCalledTimes(1);
+    expect(load).not.toHaveBeenCalled();
+    expect(readCanonicalSqliteLedgerReadOnly(path)).toEqual(before);
+  });
   it("passes one exact worker frame and loads the captured receipt without duplicate SQL effects", async () => {
     const { root, base, operatorDirectory } = fixture();
     vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);

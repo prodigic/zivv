@@ -138,8 +138,24 @@ status and aggregate load outcome. Missing, refused or uncertain worker
 results are handled by the existing evidence and retry paths. A receipt that
 requires attention stays visible as a nonzero result.
 
+Each wake creates one empty `friday-mailbox-wake-active` directory in the
+canonical private operator store. A second wake sees
+`FRIDAY_MAILBOX_WAKE_OCCUPIED` before it starts a mailbox worker. The first
+wake owns the marker through mailbox polling and retained-source load. A
+confirmed return clears the marker. An exception or uncertain result leaves
+it in place for reconciliation, including across restarts.
+
+If the marker persists, confirm that the launcher and its Windows job have
+terminated. Reconcile the private credential state, retained capture and load
+journal for the affected edition. Once those checks establish that the previous
+wake is finished, remove the verified empty marker using the reviewed operator
+store path. Preserve it and stop if any of that evidence is uncertain. This
+guard applies to `run-friday-wake`. Standalone operator commands still depend
+on the existing writer controls and manual coordination. A retained marker is
+an unclassified operator artifact during recovery inventory capture.
+
 The budget limits the mailbox worker and its descendants. Normal load uses
-the existing private writer controls. Reconcile a lost worker outcome before
-rerunning. Use the offline load command when the source has already been
-retained and the provider is unavailable. Freeze, publication, alerting, task
-registration and operating-system restart acceptance remain separate steps.
+the existing private writer controls. Use the offline load command when the
+source has already been retained and the provider is unavailable. Freeze,
+publication, alerting, task registration and operating-system restart
+acceptance remain separate steps.
