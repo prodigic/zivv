@@ -69,6 +69,7 @@ import {
   readThirdSelectedLoadBackupNextFenceExecutionEvidence,
   readThirdSelectedLoadInterruptionEvidence,
   readThirdSelectedLoadRollbackEvidence,
+  readThirdSelectedLoadRollbackNextFenceExecutionEvidence,
 } from "./recovery-gmail-selected-load-third-gap.js";
 import { assertThirdSelectedLoadRollbackCurrent } from "./recovery-gmail-selected-load-third-rollback-tail.js";
 import {
@@ -873,7 +874,7 @@ async function runOperatorThirdSelectedLoadRetry(
         input: RecoveryGmailThirdSelectedLoadResumeFrameInput;
       }
     | {
-        kind: "successor";
+        kind: "successor" | "rollback-next-fence";
         input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput;
       }
     | {
@@ -909,7 +910,10 @@ async function runOperatorThirdSelectedLoadRetry(
       input = decoded;
       successorBytes = decoded.successor;
       continuationBytes = decoded.continuation;
-    } else if (request.kind === "successor") {
+    } else if (
+      request.kind === "successor" ||
+      request.kind === "rollback-next-fence"
+    ) {
       wire = encodeThirdSelectedLoadSuccessorFrame(request.input);
       const decoded = decodeThirdSelectedLoadSuccessorFrame(wire);
       input = decoded;
@@ -921,67 +925,81 @@ async function runOperatorThirdSelectedLoadRetry(
     const owned = input;
     const { prior } = owned.input.family;
     const executorPath = "recovery-gmail-selected-load-executor.js";
-    const rollback = request.kind === "rollback";
-    if (rollback && !owned.resumeIntent) throw Error(errorCode);
-    const operation = rollback
+    const rollbackNext = request.kind === "rollback-next-fence";
+    const rollback = request.kind === "rollback" || rollbackNext;
+    if ((rollback && !owned.resumeIntent) || (rollbackNext && !successorBytes))
+      throw Error(errorCode);
+    const operation = rollbackNext
       ? {
-          framingPath: "recovery-gmail-selected-load-third-resume-framing.js",
-          framingVersion: "recoveryGmailThirdResumeFramingVersion",
-          executorVersion: "recoveryGmailThirdSelectedLoadRollbackVersion",
-          decode: "decodeThirdSelectedLoadResumeFrame",
-          execute: "resumeRecoveredGmailThirdSelectedLoadRollback",
-          maxBytes: maxThirdSelectedLoadResumeFrameBytes,
+          framingPath:
+            "recovery-gmail-selected-load-third-successor-framing.js",
+          framingVersion: "recoveryGmailThirdSuccessorFramingVersion",
+          executorVersion:
+            "recoveryGmailThirdSelectedLoadRollbackNextFenceVersion",
+          decode: "decodeThirdSelectedLoadSuccessorFrame",
+          execute: "resumeRecoveredGmailThirdSelectedLoadRollbackNextFence",
+          maxBytes: maxThirdSelectedLoadSuccessorFrameBytes,
         }
-      : request.kind === "backup-next-fence"
+      : rollback
         ? {
-            framingPath:
-              "recovery-gmail-selected-load-third-backup-next-fence-framing.js",
-            framingVersion: "recoveryGmailThirdBackupNextFenceFramingVersion",
-            executorVersion:
-              "recoveryGmailThirdSelectedLoadBackupNextFenceVersion",
-            decode: "decodeThirdSelectedLoadBackupNextFenceFrame",
-            execute: "resumeRecoveredGmailThirdSelectedLoadBackupNextFence",
-            maxBytes: maxThirdSelectedLoadBackupNextFenceFrameBytes,
+            framingPath: "recovery-gmail-selected-load-third-resume-framing.js",
+            framingVersion: "recoveryGmailThirdResumeFramingVersion",
+            executorVersion: "recoveryGmailThirdSelectedLoadRollbackVersion",
+            decode: "decodeThirdSelectedLoadResumeFrame",
+            execute: "resumeRecoveredGmailThirdSelectedLoadRollback",
+            maxBytes: maxThirdSelectedLoadResumeFrameBytes,
           }
-        : request.kind === "backup-continuation"
+        : request.kind === "backup-next-fence"
           ? {
               framingPath:
-                "recovery-gmail-selected-load-third-backup-continuation-framing.js",
-              framingVersion:
-                "recoveryGmailThirdBackupContinuationFramingVersion",
+                "recovery-gmail-selected-load-third-backup-next-fence-framing.js",
+              framingVersion: "recoveryGmailThirdBackupNextFenceFramingVersion",
               executorVersion:
-                "recoveryGmailThirdSelectedLoadBackupContinuationVersion",
-              decode: "decodeThirdSelectedLoadBackupContinuationFrame",
-              execute:
-                "resumeRecoveredGmailThirdSelectedLoadBackupContinuation",
-              maxBytes: maxThirdSelectedLoadBackupContinuationFrameBytes,
+                "recoveryGmailThirdSelectedLoadBackupNextFenceVersion",
+              decode: "decodeThirdSelectedLoadBackupNextFenceFrame",
+              execute: "resumeRecoveredGmailThirdSelectedLoadBackupNextFence",
+              maxBytes: maxThirdSelectedLoadBackupNextFenceFrameBytes,
             }
-          : request.kind === "successor"
+          : request.kind === "backup-continuation"
             ? {
                 framingPath:
-                  "recovery-gmail-selected-load-third-successor-framing.js",
-                framingVersion: "recoveryGmailThirdSuccessorFramingVersion",
+                  "recovery-gmail-selected-load-third-backup-continuation-framing.js",
+                framingVersion:
+                  "recoveryGmailThirdBackupContinuationFramingVersion",
                 executorVersion:
-                  "recoveryGmailThirdSelectedLoadSuccessorVersion",
-                decode: "decodeThirdSelectedLoadSuccessorFrame",
-                execute: "resumeRecoveredGmailThirdSelectedLoadSuccessor",
-                maxBytes: maxThirdSelectedLoadSuccessorFrameBytes,
+                  "recoveryGmailThirdSelectedLoadBackupContinuationVersion",
+                decode: "decodeThirdSelectedLoadBackupContinuationFrame",
+                execute:
+                  "resumeRecoveredGmailThirdSelectedLoadBackupContinuation",
+                maxBytes: maxThirdSelectedLoadBackupContinuationFrameBytes,
               }
-            : {
-                framingPath:
-                  "recovery-gmail-selected-load-third-resume-framing.js",
-                framingVersion: "recoveryGmailThirdResumeFramingVersion",
-                executorVersion: "recoveryGmailThirdSelectedLoadResumeVersion",
-                decode: "decodeThirdSelectedLoadResumeFrame",
-                execute: "resumeRecoveredGmailThirdSelectedLoadResume",
-                maxBytes: maxThirdSelectedLoadResumeFrameBytes,
-              };
+            : request.kind === "successor"
+              ? {
+                  framingPath:
+                    "recovery-gmail-selected-load-third-successor-framing.js",
+                  framingVersion: "recoveryGmailThirdSuccessorFramingVersion",
+                  executorVersion:
+                    "recoveryGmailThirdSelectedLoadSuccessorVersion",
+                  decode: "decodeThirdSelectedLoadSuccessorFrame",
+                  execute: "resumeRecoveredGmailThirdSelectedLoadSuccessor",
+                  maxBytes: maxThirdSelectedLoadSuccessorFrameBytes,
+                }
+              : {
+                  framingPath:
+                    "recovery-gmail-selected-load-third-resume-framing.js",
+                  framingVersion: "recoveryGmailThirdResumeFramingVersion",
+                  executorVersion:
+                    "recoveryGmailThirdSelectedLoadResumeVersion",
+                  decode: "decodeThirdSelectedLoadResumeFrame",
+                  execute: "resumeRecoveredGmailThirdSelectedLoadResume",
+                  maxBytes: maxThirdSelectedLoadResumeFrameBytes,
+                };
     verifyRetainedSelectedLoadCapabilities(prior, [
       [executorPath, operation.executorVersion + " = 1"],
       [operation.framingPath, operation.framingVersion + " = 1"],
     ]);
     const successor =
-      successorBytes && owned.resumeIntent
+      !rollback && successorBytes && owned.resumeIntent
         ? verifyThirdSelectedLoadRetrySuccessor(
             successorBytes,
             owned.resumeIntent,
@@ -1000,15 +1018,23 @@ async function runOperatorThirdSelectedLoadRetry(
         owned.input,
         owned.executionBaseline,
         rollback ? undefined : owned.resumeIntent,
-        successorBytes,
+        rollbackNext ? undefined : successorBytes,
         continuationBytes,
         nextFenceBytes,
-        rollback ? owned.resumeIntent : undefined
+        rollback ? owned.resumeIntent : undefined,
+        rollbackNext ? successorBytes : undefined
       );
     try {
       return verifyCompletion();
     } catch {
-      if (rollback) {
+      if (rollbackNext && owned.resumeIntent && successorBytes) {
+        readThirdSelectedLoadRollbackNextFenceExecutionEvidence(
+          owned.input,
+          owned.executionBaseline,
+          owned.resumeIntent,
+          successorBytes
+        );
+      } else if (rollback) {
         const { rollbackTail } = readThirdSelectedLoadRollbackEvidence(
           owned.input,
           owned.executionBaseline,
@@ -1132,6 +1158,16 @@ export function runOperatorRecoveryGmailThirdSelectedLoadRollback(
   input: RecoveryGmailThirdSelectedLoadResumeFrameInput
 ) {
   return runOperatorThirdSelectedLoadRetry({ kind: "rollback", input });
+}
+
+/** Apply one signed successor or verify its exactly released rollback result. */
+export function runOperatorRecoveryGmailThirdSelectedLoadRollbackNextFence(
+  input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput
+) {
+  return runOperatorThirdSelectedLoadRetry({
+    kind: "rollback-next-fence",
+    input,
+  });
 }
 
 /** Finish the authenticated third interruption or return its settled result. */

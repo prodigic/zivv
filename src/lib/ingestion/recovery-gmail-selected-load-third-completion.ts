@@ -25,6 +25,7 @@ import { proveThirdSelectedLoadBackupContinuationCompletion } from "./recovery-g
 import { readInstalledThirdSelectedLoadBackupNextFence } from "./recovery-gmail-selected-load-third-backup-next-fence-tail.js";
 import { readInstalledThirdSelectedLoadBackupContinuation } from "./recovery-gmail-selected-load-third-backup-tail.js";
 import { proveThirdSelectedLoadRollbackCompletion } from "./recovery-gmail-selected-load-third-rollback-completion.js";
+import { readInstalledThirdSelectedLoadRollbackNextFence } from "./recovery-gmail-selected-load-third-rollback-next-fence-tail.js";
 import { readInstalledThirdSelectedLoadRollbackIntent } from "./recovery-gmail-selected-load-third-rollback-tail.js";
 import { proveThirdSelectedLoadResumeCompletion } from "./recovery-gmail-selected-load-third-resume-completion.js";
 import { readInstalledThirdSelectedLoadResumeIntent } from "./recovery-gmail-selected-load-third-resume-intent.js";
@@ -56,7 +57,8 @@ export function readThirdSelectedLoadCompletionEvidence(
   expectedSuccessor?: Buffer,
   expectedContinuation?: Buffer,
   expectedNextFence?: Buffer,
-  expectedRollback?: Buffer
+  expectedRollback?: Buffer,
+  expectedRollbackNextFence?: Buffer
 ) {
   try {
     const start = readThirdSelectedLoadPlanFromHistory(
@@ -223,14 +225,25 @@ export function readThirdSelectedLoadCompletionEvidence(
       read,
       key
     );
+    const rollbackNextFence = readInstalledThirdSelectedLoadRollbackNextFence(
+      root,
+      loadPath,
+      entries,
+      read,
+      rollback?.bytes,
+      key
+    );
     if (
       (expectedRollback && !rollback?.bytes.equals(expectedRollback)) ||
+      (expectedRollbackNextFence &&
+        !rollbackNextFence?.bytes.equals(expectedRollbackNextFence)) ||
       (rollback && (saved || successor || continuation || nextFence))
     )
       return invalid();
     const resumed = rollback
       ? proveThirdSelectedLoadRollbackCompletion({
           rollback,
+          nextFence: rollbackNextFence,
           start,
           executionBaseline,
           completion: { owner: completionOwner },
