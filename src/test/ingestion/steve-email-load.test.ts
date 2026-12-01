@@ -470,7 +470,15 @@ describe("local load of retained Steve email receipts", () => {
         earlyScanDays: 0,
       })
     );
-    const poll = vi.fn(async () => ({ status: "missing", editionId }));
+    const poll = vi.fn(async () => ({
+      status: "missing",
+      editionId,
+      mailboxEvidence: {
+        kind: "mailbox-scan" as const,
+        status: "absent" as const,
+        scannedThroughEpochMs: observedAt,
+      },
+    }));
     const result = await runFridayMailboxWake(root, frame, 5000, {
       clock: () => Date.parse("2026-10-15T19:00:00Z"),
       poll,
@@ -519,7 +527,15 @@ describe("local load of retained Steve email receipts", () => {
           reached();
           await barrier;
         }
-        return { status: "missing", editionId };
+        return {
+          status: "missing",
+          editionId,
+          mailboxEvidence: {
+            kind: "mailbox-scan" as const,
+            status: "absent" as const,
+            scannedThroughEpochMs: observedAt,
+          },
+        };
       });
       const load = vi.fn(
         async (...args: Parameters<typeof loadRetainedSteveEmailSources>) => {
@@ -598,6 +614,81 @@ describe("local load of retained Steve email receipts", () => {
     expect(load).not.toHaveBeenCalled();
     expect(readCanonicalSqliteLedgerReadOnly(path)).toEqual(before);
   });
+  it("propagates exact missing mailbox evidence and rejects malformed reports before load", async () => {
+    const valid = {
+      kind: "mailbox-scan" as const,
+      status: "absent" as const,
+      scannedThroughEpochMs: observedAt,
+    };
+    for (const evidence of [
+      undefined,
+      { ...valid, kind: "other" },
+      { ...valid, status: "present" },
+      { ...valid, scannedThroughEpochMs: observedAt + 1 },
+      { ...valid, extra: true },
+    ]) {
+      const { root, base, operatorDirectory } = fixture();
+      vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
+      await initializeLedger(operatorDirectory);
+      const before = readCanonicalSqliteLedgerReadOnly(
+        join(operatorDirectory, "ledger.sqlite")
+      );
+      const config = Buffer.from(
+        JSON.stringify({
+          operatorDirectory,
+          credentialDirectory: join(base, "credentials"),
+          expectedAccountId: accountId,
+          earlyScanDays: 0,
+        })
+      );
+      const poll = vi.fn(async () => ({
+        status: "missing",
+        editionId,
+        ...(evidence === undefined ? {} : { mailboxEvidence: evidence }),
+      }));
+      const load = vi.fn(loadRetainedSteveEmailSources);
+      await expect(
+        runFridayMailboxWake(root, config, 5000, {
+          clock: () => observedAt,
+          poll,
+          load,
+        })
+      ).rejects.toThrow("FRIDAY_GMAIL_WORKER_REPORT_UNVERIFIED");
+      expect(load).not.toHaveBeenCalled();
+      expect(
+        readCanonicalSqliteLedgerReadOnly(
+          join(operatorDirectory, "ledger.sqlite")
+        )
+      ).toEqual(before);
+    }
+    const { root, base, operatorDirectory } = fixture();
+    vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
+    await initializeLedger(operatorDirectory);
+    const config = Buffer.from(
+      JSON.stringify({
+        operatorDirectory,
+        credentialDirectory: join(base, "credentials"),
+        expectedAccountId: accountId,
+        earlyScanDays: 0,
+      })
+    );
+    const poll = vi.fn(async () => ({
+      status: "missing",
+      editionId,
+      mailboxEvidence: valid,
+    }));
+    const load = vi.fn(loadRetainedSteveEmailSources);
+    const result = await runFridayMailboxWake(root, config, 5000, {
+      clock: () => observedAt,
+      poll,
+      load,
+    });
+    expect(result).toMatchObject({
+      mailboxStatus: "missing",
+      mailboxEvidence: valid,
+    });
+    expect(load).toHaveBeenCalledTimes(1);
+  });
   it("passes one exact worker frame and loads the captured receipt without duplicate SQL effects", async () => {
     const { root, base, operatorDirectory } = fixture();
     vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
@@ -641,6 +732,7 @@ describe("local load of retained Steve email receipts", () => {
         notProcessed: 0,
       },
     });
+    expect(result).not.toHaveProperty("mailboxEvidence");
     expect(frames).toEqual([
       {
         budget: 5000,

@@ -6,7 +6,10 @@ import {
   requireConfiguredSteveEmailLoadOperator,
   summarizeRetainedSteveEmailLoad,
 } from "./steve-email-load.js";
-import { pollFridayGmailInWindowsJob } from "./steve-gmail-friday-supervised.js";
+import {
+  pollFridayGmailInWindowsJob,
+  verifyFridayGmailMissingScan,
+} from "./steve-gmail-friday-supervised.js";
 import { planFridayMailboxWake } from "./weekly.js";
 
 export interface FridayMailboxWakeDependencies {
@@ -162,13 +165,28 @@ export async function runFridayMailboxWake(
   }
   if (mailboxStatus !== "captured" && mailboxStatus !== "missing")
     throw Error("FRIDAY_GMAIL_WORKER_REPORT_UNVERIFIED");
+  const mailboxEvidence =
+    mailboxStatus === "missing"
+      ? verifyFridayGmailMissingScan(
+          report.mailboxEvidence,
+          {
+            scanStartsAtEpochMs: wake.scanStartsAtEpochMs,
+            reviewAtEpochMs: wake.newSourceReviewAtEpochMs,
+          },
+          clock()
+        )
+      : undefined;
   const loaded = await load({
     root,
     operatorDirectory,
     accountId: config.expectedAccountId,
     expectedEditionId: editionId,
   });
-  const result = { ...summarizeRetainedSteveEmailLoad(loaded), mailboxStatus };
+  const result = {
+    ...summarizeRetainedSteveEmailLoad(loaded),
+    mailboxStatus,
+    ...(mailboxEvidence ? { mailboxEvidence } : {}),
+  };
   releaseWake();
   return result;
 }
