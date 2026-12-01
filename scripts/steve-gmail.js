@@ -2,7 +2,11 @@
 import { isAbsolute } from "node:path";
 import { captureSteveGmailWindowWithWindowsCredentials } from "../dist/lib/ingestion/steve-gmail-credential-poll.js";
 import { pollFridayGmailWithWindowsCredentials } from "../dist/lib/ingestion/steve-gmail-friday-poll.js";
-import { parseCutoffEpochMs } from "../dist/lib/ingestion/weekly.js";
+import {
+  fridayDeliveryTimes,
+  parseCutoffEpochMs,
+  planFridayMailboxWake,
+} from "../dist/lib/ingestion/weekly.js";
 import { provisionWindowsGmailCredentials } from "../dist/lib/ingestion/windows-gmail-credentials.js";
 
 const credentialLimit = 32 * 1024;
@@ -61,6 +65,53 @@ function utcInstant(value) {
   return instant;
 }
 
+async function loadRetained(root) {
+  const invalid = () => {
+    throw Error("INVALID_FRIDAY_GMAIL_LOAD_INPUT");
+  };
+  if (!isAbsolute(root) || process.stdin.isTTY) return invalid();
+  const { readFridayGmailWorkerInput } =
+    await import("../dist/lib/ingestion/steve-gmail-friday-supervised.js");
+  const bytes = await readFridayGmailWorkerInput(process.stdin);
+  let input;
+  try {
+    input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    if (
+      !input ||
+      typeof input !== "object" ||
+      Array.isArray(input) ||
+      Object.keys(input).length !== 3
+    )
+      return invalid();
+    const { operatorDirectory, expectedAccountId, expectedEditionId } = input;
+    if (
+      typeof operatorDirectory !== "string" ||
+      operatorDirectory.length > 4096 ||
+      !isAbsolute(operatorDirectory) ||
+      typeof expectedAccountId !== "string" ||
+      expectedAccountId.length > 320 ||
+      !/^[^\s@\p{Cc}]+@[^\s@\p{Cc}]+$/u.test(expectedAccountId) ||
+      typeof expectedEditionId !== "string" ||
+      expectedEditionId.length !== 10
+    )
+      return invalid();
+    fridayDeliveryTimes(expectedEditionId);
+  } catch {
+    return invalid();
+  } finally {
+    bytes.fill(0);
+  }
+  const { loadRetainedSteveEmailSources, summarizeRetainedSteveEmailLoad } =
+    await import("../dist/lib/ingestion/steve-email-load.js");
+  const loaded = await loadRetainedSteveEmailSources({
+    root,
+    operatorDirectory: input.operatorDirectory,
+    accountId: input.expectedAccountId,
+    expectedEditionId: input.expectedEditionId,
+  });
+  return summarizeRetainedSteveEmailLoad(loaded);
+}
+
 try {
   const [command, ...args] = process.argv.slice(2);
   if (command === "provision") {
@@ -69,6 +120,54 @@ try {
     if (!isAbsolute(directory)) throw Error("GMAIL_CREDENTIAL_STORAGE_UNSAFE");
     await provision(directory);
     console.log(JSON.stringify({ status: "credential-provisioned" }));
+  } else if (command === "plan-friday-wake") {
+    const raw = options(args, ["--early-scan-days"])("--early-scan-days");
+    if (raw.length !== 1 || !/^[0-4]$/.test(raw))
+      throw Error("INVALID_FRIDAY_GMAIL_WAKE_LEAD");
+    console.log(JSON.stringify(planFridayMailboxWake(Date.now(), Number(raw))));
+  } else if (command === "poll-friday-supervised") {
+    const raw = options(args, ["--worker-budget-ms"])("--worker-budget-ms");
+    const deadlineMs = Number(raw);
+    if (!/^[1-9][0-9]{0,5}$/.test(raw) || deadlineMs > 600_000)
+      throw Error("INVALID_FRIDAY_GMAIL_WORKER_BUDGET");
+    if (process.stdin.isTTY) throw Error("INVALID_FRIDAY_GMAIL_WORKER_INPUT");
+    const { readFridayGmailWorkerInput, pollFridayGmailInWindowsJob } =
+      await import("../dist/lib/ingestion/steve-gmail-friday-supervised.js");
+    const frame = await readFridayGmailWorkerInput(process.stdin);
+    try {
+      console.log(
+        JSON.stringify(await pollFridayGmailInWindowsJob(frame, deadlineMs))
+      );
+    } finally {
+      frame.fill(0);
+    }
+  } else if (command === "run-friday-wake") {
+    const get = options(args, ["--root", "--worker-budget-ms"]);
+    const raw = get("--worker-budget-ms");
+    if (!/^[1-9][0-9]{0,5}$/.test(raw) || Number(raw) > 600000)
+      throw Error("INVALID_FRIDAY_GMAIL_WORKER_BUDGET");
+    if (process.stdin.isTTY) throw Error("INVALID_FRIDAY_MAILBOX_WAKE_INPUT");
+    const { runFridayMailboxWake } =
+      await import("../dist/lib/ingestion/steve-gmail-friday-wake.js");
+    const { readFridayGmailWorkerInput } =
+      await import("../dist/lib/ingestion/steve-gmail-friday-supervised.js");
+    const frame = await readFridayGmailWorkerInput(process.stdin);
+    try {
+      const report = await runFridayMailboxWake(
+        get("--root"),
+        frame,
+        Number(raw)
+      );
+      if (report.status === "attention-required") process.exitCode = 1;
+      console.log(JSON.stringify(report));
+    } finally {
+      frame.fill(0);
+    }
+  } else if (command === "load-retained") {
+    const root = options(args, ["--root"])("--root");
+    const report = await loadRetained(root);
+    if (report.status === "attention-required") process.exitCode = 1;
+    console.log(JSON.stringify(report));
   } else if (command === "poll" || command === "poll-friday") {
     const get = options(args, [
       "--credential-dir",
