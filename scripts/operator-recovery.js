@@ -65,6 +65,7 @@ const thirdSelectedLoadStartCommands = [
   "resume-third-selected-load-backup-continuation",
   "inspect-third-selected-load-backup-continuation-acquired",
   "prepare-third-selected-load-backup-next-fence",
+  "resume-third-selected-load-backup-next-fence",
   "prepare-third-selected-load-retry-successor",
   "resume-third-selected-load-retry-successor",
   "prepare-third-selected-load-resume",
@@ -422,6 +423,7 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             "resume-third-selected-load-backup-continuation",
             "inspect-third-selected-load-backup-continuation-acquired",
             "prepare-third-selected-load-backup-next-fence",
+            "resume-third-selected-load-backup-next-fence",
           ].includes(command)
         ) {
           const {
@@ -457,7 +459,8 @@ async function runThirdSelectedLoadCommand(command, family, options) {
               command === "resume-third-selected-load-backup-continuation" ||
               command ===
                 "inspect-third-selected-load-backup-continuation-acquired" ||
-              command === "prepare-third-selected-load-backup-next-fence"
+              command === "prepare-third-selected-load-backup-next-fence" ||
+              command === "resume-third-selected-load-backup-next-fence"
             ) {
               const { maxThirdSelectedLoadBackupContinuationBytes } =
                 await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js");
@@ -489,16 +492,35 @@ async function runThirdSelectedLoadCommand(command, family, options) {
                   );
                 const {
                   runOperatorRecoveryGmailThirdSelectedLoadBackupContinuation,
+                  runOperatorRecoveryGmailThirdSelectedLoadBackupNextFence,
                 } =
                   await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
-                return await runOperatorRecoveryGmailThirdSelectedLoadBackupContinuation(
-                  {
-                    input,
-                    executionBaseline,
-                    ...(resumeIntent ? { resumeIntent } : {}),
-                    ...(successor ? { successor } : {}),
-                    continuation,
+                const request = {
+                  input,
+                  executionBaseline,
+                  ...(resumeIntent ? { resumeIntent } : {}),
+                  ...(successor ? { successor } : {}),
+                  continuation,
+                };
+                if (
+                  command === "resume-third-selected-load-backup-next-fence"
+                ) {
+                  const { maxThirdSelectedLoadBackupNextFenceBytes } =
+                    await import("../dist/lib/ingestion/recovery-gmail-selected-load-frame-limits.js");
+                  const nextFence = privateInput(
+                    options["third-backup-next-fence-file"],
+                    maxThirdSelectedLoadBackupNextFenceBytes
+                  );
+                  try {
+                    return await runOperatorRecoveryGmailThirdSelectedLoadBackupNextFence(
+                      { ...request, nextFence }
+                    );
+                  } finally {
+                    nextFence.fill(0);
                   }
+                }
+                return await runOperatorRecoveryGmailThirdSelectedLoadBackupContinuation(
+                  request
                 );
               } finally {
                 continuation.fill(0);
@@ -966,6 +988,7 @@ try {
                                 "resume-third-selected-load-backup-continuation",
                                 "inspect-third-selected-load-backup-continuation-acquired",
                                 "prepare-third-selected-load-backup-next-fence",
+                                "resume-third-selected-load-backup-next-fence",
                               ].includes(command)
                                 ? options["third-retry-successor-file"]
                                   ? [
@@ -981,11 +1004,14 @@ try {
                                 "resume-third-selected-load-backup-continuation",
                                 "inspect-third-selected-load-backup-continuation-acquired",
                                 "prepare-third-selected-load-backup-next-fence",
+                                "resume-third-selected-load-backup-next-fence",
                               ].includes(command)
                                 ? ["third-backup-continuation-file"]
                                 : []),
                               ...(command ===
-                              "prepare-third-selected-load-backup-next-fence"
+                                "prepare-third-selected-load-backup-next-fence" ||
+                              command ===
+                                "resume-third-selected-load-backup-next-fence"
                                 ? ["third-backup-next-fence-file"]
                                 : []),
                               ...(command ===

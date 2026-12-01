@@ -13,6 +13,7 @@ import { assertRecordedCompletionInventory } from "./recovery-gmail-selected-loa
 import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-reader.js";
 import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-selected-load-third-framing.js";
 import { proveThirdSelectedLoadBackupContinuationCompletion } from "./recovery-gmail-selected-load-third-backup-completion.js";
+import { readInstalledThirdSelectedLoadBackupNextFence } from "./recovery-gmail-selected-load-third-backup-next-fence-tail.js";
 import { readInstalledThirdSelectedLoadBackupContinuation } from "./recovery-gmail-selected-load-third-backup-tail.js";
 import { proveThirdSelectedLoadResumeCompletion } from "./recovery-gmail-selected-load-third-resume-completion.js";
 import { readInstalledThirdSelectedLoadResumeIntent } from "./recovery-gmail-selected-load-third-resume-intent.js";
@@ -43,7 +44,8 @@ export function inspectThirdSelectedLoadCompletion(
   executionBaseline: Buffer,
   expectedResumeIntent?: Buffer,
   expectedSuccessor?: Buffer,
-  expectedContinuation?: Buffer
+  expectedContinuation?: Buffer,
+  expectedNextFence?: Buffer
 ) {
   try {
     const start = readThirdSelectedLoadPlanFromHistory(
@@ -169,9 +171,20 @@ export function inspectThirdSelectedLoadCompletion(
       !continuation?.bytes.equals(expectedContinuation)
     )
       return invalid();
+    const nextFence = readInstalledThirdSelectedLoadBackupNextFence(
+      root,
+      loadPath,
+      entries,
+      read,
+      continuation?.bytes,
+      key
+    );
+    if (expectedNextFence && !nextFence?.bytes.equals(expectedNextFence))
+      return invalid();
     const resumed = continuation
       ? proveThirdSelectedLoadBackupContinuationCompletion({
           continuation,
+          nextFence,
           saved,
           successor,
           start,
