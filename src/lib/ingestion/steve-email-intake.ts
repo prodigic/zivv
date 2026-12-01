@@ -18,6 +18,7 @@ import {
   readWeeklyJournalRecoverySnapshotReadOnly,
   validateWeeklyJournalRecoverySnapshot,
   WeeklyRunJournal,
+  type WeeklyJournalRecoverySnapshot,
   type WeeklyRunLease,
 } from "./weekly-run-journal.js";
 import { assertOperatorInstallationWritable } from "./operator-installation.js";
@@ -521,12 +522,22 @@ function bodyReceipt(
   };
 }
 
-/** Read and validate retained Steve email source bodies without opening a journal writer. */
-export function listRetainedSteveEmailSources(input: {
+interface RetainedSteveEmailQuery {
   operatorDirectory: string;
   accountId: string;
   expectedEditionId: string;
-}): Array<{ receipt: SteveEmailReceipt; source: Buffer }> {
+}
+
+/** Read and validate retained Steve email source bodies without opening a journal writer. */
+export function listRetainedSteveEmailSources(input: RetainedSteveEmailQuery) {
+  return readRetainedSteveEmailState(input).sources;
+}
+
+/** Return validated sources and the exact journal snapshot used to read them. */
+export function readRetainedSteveEmailState(input: RetainedSteveEmailQuery): {
+  sources: Array<{ receipt: SteveEmailReceipt; source: Buffer }>;
+  snapshot: WeeklyJournalRecoverySnapshot | null;
+} {
   try {
     const operatorDirectory = resolve(input.operatorDirectory);
     if (
@@ -560,7 +571,7 @@ export function listRetainedSteveEmailSources(input: {
         (existsSync(intakeRoot) && readdirSync(intakeRoot).length > 0)
       )
         fail("PENDING_STEVE_EMAIL_INTAKE");
-      return [];
+      return { sources: [], snapshot: null };
     }
     const snapshot = validateWeeklyJournalRecoverySnapshot(
       readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
@@ -707,12 +718,13 @@ export function listRetainedSteveEmailSources(input: {
           fail("PENDING_STEVE_EMAIL_INTAKE");
       }
     }
-    return result.sort(
+    result.sort(
       (left, right) =>
         left.receipt.firstObservedAtEpochMs -
           right.receipt.firstObservedAtEpochMs ||
         left.receipt.receiptId.localeCompare(right.receipt.receiptId)
     );
+    return { sources: result, snapshot };
   } catch (error) {
     if (error instanceof SteveEmailIntakeError) throw error;
     fail("PENDING_STEVE_EMAIL_INTAKE");

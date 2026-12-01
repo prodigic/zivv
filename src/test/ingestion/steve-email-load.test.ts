@@ -215,7 +215,7 @@ describe("local load of retained Steve email receipts", () => {
     const { base, root, operatorDirectory } = fixture();
     vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
     await initializeLedger(operatorDirectory);
-    const retained = await capture(operatorDirectory, "a1");
+
     const preload = join(base, "forbid-network.cjs");
     writeFileSync(
       preload,
@@ -227,14 +227,14 @@ describe("local load of retained Steve email receipts", () => {
       expectedEditionId: editionId,
     };
     vi.stubEnv("ZIVV_STEVE_ARCHIVE_DIR", undefined);
-    const run = () =>
+    const run = (command = "load-retained") =>
       spawnSync(
         process.execPath,
         [
           "--require",
           preload,
           resolve("scripts/steve-gmail.js"),
-          "load-retained",
+          command,
           "--root",
           root,
         ],
@@ -247,6 +247,20 @@ describe("local load of retained Steve email receipts", () => {
           timeout: 60_000,
         }
       );
+    const missing = run("inspect-loaded-friday");
+    expect(missing.status).toBe(1);
+    expect(JSON.parse(missing.stdout)).toEqual({
+      editionId,
+      status: "no-retained-source",
+    });
+    const retained = await capture(operatorDirectory, "a1");
+    const pending = run("inspect-loaded-friday");
+    expect(pending.status).toBe(1);
+    expect(JSON.parse(pending.stdout)).toEqual({
+      editionId,
+      status: "load-incomplete",
+    });
+
     const first = run();
     expect(first.error).toBeUndefined();
     expect(first.status).toBe(1);
@@ -272,6 +286,19 @@ describe("local load of retained Steve email receipts", () => {
     const journal = readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
     expect(ledger.ledger.runs).toHaveLength(1);
     expect(ledger.ledger.events).toHaveLength(1);
+    const journalBytes = readFileSync(journalPath);
+    const ledgerBytes = readFileSync(ledgerPath);
+    const [entry] = validateWeeklyJournalRecoverySnapshot(journal).runState;
+    const inspected = run("inspect-loaded-friday");
+    expect(inspected.status).toBe(0);
+    expect(JSON.parse(inspected.stdout)).toEqual({
+      editionId,
+      status: "continuation-found",
+      runId: entry.id,
+    });
+    expect(run("inspect-loaded-friday").stdout).toBe(inspected.stdout);
+    expect(readFileSync(journalPath)).toEqual(journalBytes);
+    expect(readFileSync(ledgerPath)).toEqual(ledgerBytes);
     const archiveDirectory = join(base, "text-archive");
     mkdirSync(archiveDirectory);
     const target = join(archiveDirectory, "2026-10-16.txt");
@@ -314,7 +341,14 @@ describe("local load of retained Steve email receipts", () => {
     expect(existsSync(join(operatorDirectory, "weekly-publication"))).toBe(
       false
     );
-    for (const result of [first, conflicted, second]) {
+    for (const result of [
+      missing,
+      pending,
+      first,
+      inspected,
+      conflicted,
+      second,
+    ]) {
       expect(result.stderr).toBe("");
       for (const secret of [
         accountId,
@@ -325,6 +359,23 @@ describe("local load of retained Steve email receipts", () => {
       ])
         expect(result.stdout + result.stderr).not.toContain(secret);
     }
+
+    const db = new DatabaseSync(journalPath);
+    try {
+      expect(
+        db
+          .prepare("DELETE FROM stage_artifact WHERE run_id=? AND stage='load'")
+          .run(entry.id).changes
+      ).toBe(1);
+    } finally {
+      db.close();
+    }
+    const incompleteEvidence = run("inspect-loaded-friday");
+    expect(incompleteEvidence.status).toBe(1);
+    expect(incompleteEvidence.stdout).toBe("");
+    expect(JSON.parse(incompleteEvidence.stderr)).toEqual({
+      error: "FRIDAY_CONTINUATION_ARTIFACT_MISSING",
+    });
   }, 180_000);
 
   it("refuses a mismatched store and extra frame fields before ledger or journal effects", async () => {

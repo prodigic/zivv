@@ -2,6 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   listRetainedSteveEmailSources,
+  readRetainedSteveEmailState,
   type SteveEmailReceipt,
 } from "./steve-email-intake.js";
 import { sha256 } from "./steve-preflight.js";
@@ -14,7 +15,10 @@ import {
   runWeeklyImport,
   type WeeklyImportProgress,
 } from "./weekly-import-runner.js";
-import type { WeeklyRunState } from "./weekly-run-state.js";
+import {
+  parseWeeklyRunState,
+  type WeeklyRunState,
+} from "./weekly-run-state.js";
 
 export type SteveEmailLoadDisposition =
   | "loaded"
@@ -161,6 +165,62 @@ export function summarizeRetainedSteveEmailLoad({
       : {}),
   };
 }
+/** Locate a journaled run for private continuation through the normal runner. */
+export function inspectRetainedSteveEmailContinuation(
+  input: Omit<
+    LoadRetainedSteveEmailSourcesInput,
+    "archiveDirectory" | "onProgress"
+  >
+) {
+  const editionId = input.expectedEditionId;
+  const operatorDirectory = requireConfiguredSteveEmailLoadOperator(
+    input.root,
+    input.operatorDirectory
+  );
+  const { sources, snapshot } = readRetainedSteveEmailState({
+    ...input,
+    operatorDirectory,
+  });
+  if (!snapshot || !sources.length)
+    return { editionId, status: "no-retained-source" as const };
+  if (sources.some(({ receipt }) => receipt.disposition !== "ready"))
+    fail("FRIDAY_CONTINUATION_SOURCE_REVIEW_REQUIRED");
+
+  const parents = new Set(sources.map(({ receipt }) => receipt.correctionOf));
+  const tips = sources.filter(({ receipt }) => !parents.has(receipt.receiptId));
+  if (tips.length !== 1) fail("FRIDAY_CONTINUATION_AMBIGUOUS_SOURCE");
+  const runs = snapshot.runState
+    .filter(({ scope }) => scope === "prodigic/zivv/production")
+    .map(({ payload }) => parseWeeklyRunState(JSON.parse(payload) as unknown))
+    .filter((state) => state.source.editionId === editionId);
+  const artifacts = new Set(
+    snapshot.stageArtifacts.map(({ runId, stage, attempt }) =>
+      [runId, stage, attempt].join("/")
+    )
+  );
+  let runId: string | undefined;
+  for (const { receipt, source } of sources) {
+    const candidates = runs.filter(
+      (state) => state.source.deliveryId === receipt.deliveryId
+    );
+    if (candidates.length > 1) fail("FRIDAY_CONTINUATION_AMBIGUOUS_RUN");
+    const [state] = candidates;
+    if (!state) return { editionId, status: "load-incomplete" as const };
+    assertSameSource(state, receipt, source);
+    const stage = loadStage(state);
+    if (stage?.status !== "succeeded")
+      return { editionId, status: "load-incomplete" as const };
+    if (
+      !artifacts.has([state.runId, "acquire", 0].join("/")) ||
+      !artifacts.has([state.runId, "load", stage.attempt].join("/"))
+    )
+      fail("FRIDAY_CONTINUATION_ARTIFACT_MISSING");
+    if (receipt.receiptId === tips[0].receipt.receiptId) runId = state.runId;
+  }
+  if (!runId) fail("FRIDAY_CONTINUATION_RUN_MISSING");
+  return { editionId, status: "continuation-found" as const, runId };
+}
+
 /** Load retained ready receipts in receipt order through the normal weekly worker. */
 export async function loadRetainedSteveEmailSources(
   input: LoadRetainedSteveEmailSourcesInput
