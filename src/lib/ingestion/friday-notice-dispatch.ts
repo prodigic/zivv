@@ -1,11 +1,11 @@
-import type { FridayMonitorNotice } from "./friday-monitor-evidence.js";
 import type {
+  FridayNotice,
   FridayNoticeOutbox,
   FridayNoticeOutboxRecord,
 } from "./friday-notice-outbox.js";
 
 interface DeliveryClaim {
-  notice: Readonly<FridayMonitorNotice>;
+  notice: Readonly<FridayNotice>;
   attemptId: string;
 }
 
@@ -17,7 +17,7 @@ interface DeliveryReceipt {
 
 /** Prepare performs no send. Find verifies a provider receipt without sending. */
 export interface FridayNoticeProvider<Prepared> {
-  prepare(notice: Readonly<FridayMonitorNotice>): Promise<Prepared>;
+  prepare(notice: Readonly<FridayNotice>): Promise<Prepared>;
   send(
     prepared: Prepared,
     claim: DeliveryClaim

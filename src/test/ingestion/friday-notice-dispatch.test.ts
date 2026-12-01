@@ -5,14 +5,14 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it, vi } from "vitest";
 import { FridayNoticeOutbox } from "../../lib/ingestion/friday-notice-outbox.js";
 import { dispatchFridayNotice } from "../../lib/ingestion/friday-notice-dispatch.js";
-import type { FridayMonitorNotice } from "../../lib/ingestion/friday-monitor-evidence.js";
+import type { FridayNotice } from "../../lib/ingestion/friday-notice-outbox.js";
 
 const prefix = "zivv-friday-notice-dispatch-";
 const roots: string[] = [];
 const databases: DatabaseSync[] = [];
 const due = Date.parse("2026-10-31T01:00:00Z");
 const digest = "a".repeat(64);
-type Claim = { notice: Readonly<FridayMonitorNotice>; attemptId: string };
+type Claim = { notice: Readonly<FridayNotice>; attemptId: string };
 type Receipt = { key: string; attemptId: string; receiptSha256: string };
 function open(path: string) {
   const db = new DatabaseSync(path);
@@ -43,9 +43,7 @@ function fixture() {
 }
 function provider() {
   return {
-    prepare: vi.fn(
-      async (_notice: Readonly<FridayMonitorNotice>) => "prepared"
-    ),
+    prepare: vi.fn(async (_notice: Readonly<FridayNotice>) => "prepared"),
     send: vi.fn(
       async (_prepared: string, claim: Claim): Promise<Receipt | null> => ({
         key: claim.notice.key,

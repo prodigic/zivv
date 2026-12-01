@@ -1,5 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
+import { FridayNoticeOutbox } from "../../lib/ingestion/friday-notice-outbox.js";
 import { basename, dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -314,6 +316,88 @@ describe("Friday run attention", () => {
       expect(() =>
         plan(failed.bytes, failed.state.runId, observed, now, age)
       ).toThrow("INVALID_FRIDAY_RUN_ATTENTION_WINDOW");
+    }
+  });
+});
+
+describe("Friday run attention outbox", () => {
+  it("persists redacted closed attention, deduplicates claims, and distinguishes revisions", () => {
+    const root = mkdtempSync(join(tmpdir(), prefix));
+    roots.push(root);
+    const path = join(root, "attention.sqlite");
+    let db = new DatabaseSync(path);
+    try {
+      let outbox = FridayNoticeOutbox.initialize(db);
+      const makeInput = (
+        f: ReturnType<typeof fixture>,
+        observedAtEpochMs = 3000,
+        nowEpochMs = 3000
+      ) => ({
+        journal: f.bytes,
+        editionId: source.editionId,
+        runId: f.state.runId,
+        observedAtEpochMs,
+        nowEpochMs,
+        maxEvidenceAgeMs: 0,
+      });
+      const fixtures = [
+        fixture("blocked"),
+        fixture("failed"),
+        fixture("running"),
+      ];
+      const records = fixtures.map(
+        (f) => outbox.recordRunAttention(makeInput(f))!
+      );
+      for (const [index, f] of fixtures.entries()) {
+        const expected = planFridayRunAttention(makeInput(f));
+        expect(records[index]).toMatchObject({
+          notice: expected,
+          status: "pending",
+          attemptId: null,
+          receiptSha256: null,
+        });
+        expect(JSON.stringify(records[index])).not.toContain(source.deliveryId);
+        expect(JSON.stringify(records[index])).not.toContain(
+          "SYNTHETIC_PRIVATE_FAILURE"
+        );
+        expect(outbox.recordRunAttention(makeInput(f))).toEqual(records[index]);
+      }
+      expect(records.map((record) => record.notice)).toEqual(
+        fixtures.map((f) => planFridayRunAttention(makeInput(f)))
+      );
+      expect(records[1]!.notice.key).not.toBe(records[2]!.notice.key);
+      const claim = outbox.claim(records[1]!.notice.key)!;
+      expect(claim).toMatchObject({
+        status: "delivery-unknown",
+        attemptId: expect.any(String),
+      });
+      expect(outbox.claim(records[1]!.notice.key)).toBeNull();
+      db.close();
+      db = new DatabaseSync(path);
+      outbox = new FridayNoticeOutbox(db);
+      expect(outbox.recordRunAttention(makeInput(fixtures[1]!))).toEqual(claim);
+      expect(outbox.claim(records[1]!.notice.key)).toBeNull();
+      const active = fixture("running"),
+        missing = fixture("empty");
+      expect(
+        outbox.recordRunAttention(makeInput(active, 2999, 2999))
+      ).toBeNull();
+      expect(
+        outbox.recordRunAttention(makeInput(active, 3000, 3001))
+      ).toBeNull();
+      expect(outbox.recordRunAttention(makeInput(missing))).toBeNull();
+      expect(
+        db.prepare("SELECT count(*) AS count FROM friday_notice").get()?.count
+      ).toBe(3);
+      db.prepare("UPDATE friday_notice SET notice_json=? WHERE key=?").run(
+        '{"kind":"run-attention","private":"tampered"}',
+        records[0]!.notice.key
+      );
+      expect(() => outbox.inspect(records[0]!.notice.key)).toThrow(
+        "INVALID_FRIDAY_NOTICE_OUTBOX"
+      );
+    } finally {
+      db.close();
     }
   });
 });

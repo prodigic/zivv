@@ -23,7 +23,10 @@ or interrupted stage once its production lease becomes inactive. A blocked
 stage calls for review. A failed stage calls for checking its retained
 failure before resuming. A running stage with an inactive lease calls for
 reconciliation before retrying. The plan uses a stable edition, run and
-revision key with a closed reason and action. An active lease, stale
+revision key with a closed reason and action. The same durable notice outbox
+can record that plan, claim it once, and reconcile delivery after an unknown
+outcome. Gmail stage notices contain the edition, stage, safe reason and
+operator action. Private run IDs and raw error details stay in local records. An active lease, stale
 observation, missing run, pending stage or completed run produces no
 stage alert. The observation identifies local journal state and lease status.
 The independent missed-start source remains separate.

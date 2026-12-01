@@ -1,4 +1,9 @@
-import { inspectFridayRunObservation } from "./friday-run-observation.js";
+import {
+  inspectFridayRunObservation,
+  safeFridayRunStageError,
+} from "./friday-run-observation.js";
+import { fridayDeliveryTimes } from "./weekly.js";
+import { WEEKLY_RUN_STAGES, type WeeklyRunStage } from "./weekly-run-state.js";
 import { canonicalJson } from "./sqlite-store.js";
 import { sha256 } from "./steve-preflight.js";
 
@@ -22,6 +27,93 @@ const stageAttention = {
     reason: "WEEKLY_STAGE_LEASE_INACTIVE",
   },
 } as const;
+
+type AttentionStatus = keyof typeof stageAttention;
+interface RunAttentionFields {
+  runId: string;
+  revision: number;
+  stage: WeeklyRunStage;
+  stageStatus: AttentionStatus;
+  reasonCode: string;
+}
+
+export interface FridayRunAttentionNotice extends RunAttentionFields {
+  schemaVersion: 1;
+  key: string;
+  kind: "run-attention";
+  editionId: string;
+  action: (typeof stageAttention)[AttentionStatus]["action"];
+}
+
+function runAttentionNotice(
+  editionId: string,
+  { runId, revision, stage, stageStatus, reasonCode }: RunAttentionFields
+): FridayRunAttentionNotice {
+  const identity = { editionId, runId, revision, stage, stageStatus };
+  return {
+    schemaVersion: 1,
+    key: `friday/${editionId}/stage/${sha256(canonicalJson(identity))}`,
+    kind: "run-attention",
+    ...identity,
+    reasonCode,
+    action: stageAttention[stageStatus].action,
+  };
+}
+
+/** Restore the fields that cannot be derived from the stored key and status. */
+export function readFridayRunAttentionNotice(
+  key: string,
+  json: string
+): FridayRunAttentionNotice {
+  const data: unknown = JSON.parse(json);
+  if (!data || typeof data !== "object" || Array.isArray(data))
+    throw Error("INVALID_FRIDAY_RUN_ATTENTION_NOTICE");
+  const { runId, revision, stage, stageStatus, reasonCode } =
+    data as Partial<RunAttentionFields>;
+  const [, editionId] = key.split("/");
+  if (
+    !editionId ||
+    typeof runId !== "string" ||
+    !/^[a-f0-9]{64}$/.test(runId) ||
+    typeof revision !== "number" ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0 ||
+    !stage ||
+    !WEEKLY_RUN_STAGES.includes(stage) ||
+    (stageStatus !== "running" &&
+      stageStatus !== "failed" &&
+      stageStatus !== "blocked") ||
+    typeof reasonCode !== "string" ||
+    reasonCode !==
+      (safeFridayRunStageError(stageStatus, reasonCode) ??
+        stageAttention[stageStatus].reason)
+  )
+    throw Error("INVALID_FRIDAY_RUN_ATTENTION_NOTICE");
+  fridayDeliveryTimes(editionId);
+  const fields = { runId, revision, stage, stageStatus, reasonCode };
+  const notice = runAttentionNotice(editionId, fields);
+  if (notice.key !== key || JSON.stringify(fields) !== json)
+    throw Error("INVALID_FRIDAY_RUN_ATTENTION_NOTICE");
+  return notice;
+}
+
+/** Preserve the existing outbox row size and derive duplicate fields on read. */
+export function writeFridayRunAttentionNotice(
+  notice: FridayRunAttentionNotice
+): string {
+  const { runId, revision, stage, stageStatus, reasonCode } = notice;
+  const json = JSON.stringify({
+    runId,
+    revision,
+    stage,
+    stageStatus,
+    reasonCode,
+  });
+  const verified = readFridayRunAttentionNotice(notice.key, json);
+  if (canonicalJson(verified) !== canonicalJson(notice))
+    throw Error("INVALID_FRIDAY_RUN_ATTENTION_NOTICE");
+  return json;
+}
 
 function validTime(value: number): boolean {
   return (
@@ -60,14 +152,11 @@ export function planFridayRunAttention({
     return null;
 
   const { editionId, runId, revision, stage, stageStatus } = observation;
-  const attention = stageAttention[stageStatus];
-  const identity = { editionId, runId, revision, stage, stageStatus };
-  return {
-    schemaVersion: 1 as const,
-    key: `friday/${editionId}/stage/${sha256(canonicalJson(identity))}`,
-    kind: "run-attention" as const,
-    ...identity,
-    reasonCode: observation.errorCode ?? attention.reason,
-    action: attention.action,
-  };
+  return runAttentionNotice(editionId, {
+    runId,
+    revision,
+    stage,
+    stageStatus,
+    reasonCode: observation.errorCode ?? stageAttention[stageStatus].reason,
+  });
 }
