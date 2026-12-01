@@ -10,7 +10,7 @@ import { maxThirdSelectedLoadResumeIntentBytes } from "./recovery-gmail-selected
 export { maxThirdSelectedLoadResumeIntentBytes } from "./recovery-gmail-selected-load-frame-limits.js";
 
 const kind = "zivv-selected-third-load-resume-intent";
-const domain = kind + "/v1\0";
+const rollbackKind = "zivv-selected-third-load-rollback-intent";
 const digests = [
   "runId",
   "admissionSha256",
@@ -41,6 +41,18 @@ export interface ThirdSelectedLoadResumeIntent extends ThirdSelectedLoadResumeGa
   deadlineEpochMs: number;
 }
 
+export interface ThirdSelectedLoadRollbackGap extends Omit<
+  ThirdSelectedLoadResumeGap,
+  "generation"
+> {
+  generation: 3;
+}
+export interface ThirdSelectedLoadRollbackIntent extends ThirdSelectedLoadRollbackGap {
+  owner: string;
+  fence: number;
+  startedAtEpochMs: number;
+  deadlineEpochMs: number;
+}
 function invalid(): never {
   throw Error("INVALID_THIRD_SELECTED_LOAD_RESUME_INTENT");
 }
@@ -57,17 +69,25 @@ function exactObject(value: unknown, fields: readonly string[]) {
   return value as Record<string, unknown>;
 }
 
-function authenticate(body: unknown, key: Buffer) {
+function authenticate(body: unknown, key: Buffer, recordKind: string) {
   if (!Buffer.isBuffer(key) || key.length !== 32) return invalid();
   return createHmac("sha256", key)
-    .update(domain)
+    .update(recordKind + "/v1\0")
     .update(canonicalJson(body))
     .digest();
 }
 
-function validate(
-  value: unknown
-): asserts value is ThirdSelectedLoadResumeIntent {
+type ThirdSelectedLoadIntent =
+  | ThirdSelectedLoadResumeIntent
+  | ThirdSelectedLoadRollbackIntent;
+
+function validate<Generation extends 3 | 4>(
+  value: unknown,
+  generation: Generation
+): asserts value is Extract<
+  ThirdSelectedLoadIntent,
+  { generation: Generation }
+> {
   const raw = exactObject(value, [
     ...digests,
     "generation",
@@ -82,7 +102,7 @@ function validate(
     const field = raw[name];
     if (typeof field !== "string" || !digest.test(field)) return invalid();
   }
-  const intent = raw as unknown as ThirdSelectedLoadResumeIntent;
+  const intent = raw as unknown as ThirdSelectedLoadIntent;
   exactObject(intent.previousOwner, [
     "scope",
     "owner",
@@ -99,7 +119,7 @@ function validate(
     hash.slice(20, 32),
   ].join("-");
   if (
-    intent.generation !== 4 ||
+    intent.generation !== generation ||
     !Number.isSafeInteger(intent.backupSize) ||
     intent.backupSize < 1 ||
     intent.backupSize > 512 * 1024 * 1024 ||
@@ -120,10 +140,12 @@ function validate(
     return invalid();
 }
 
-export function signThirdSelectedLoadResumeIntent(
-  gap: ThirdSelectedLoadResumeGap,
+function signIntent(
+  gap: ThirdSelectedLoadResumeGap | ThirdSelectedLoadRollbackGap,
   startedAtEpochMs: number,
-  key: Buffer
+  key: Buffer,
+  recordKind: string,
+  generation: 3 | 4
 ) {
   const intent = {
     ...gap,
@@ -132,14 +154,53 @@ export function signThirdSelectedLoadResumeIntent(
     startedAtEpochMs,
     deadlineEpochMs: startedAtEpochMs + 180_000,
   };
-  validate(intent);
-  const body = { kind, version: 1, intent };
+  validate(intent, generation);
+  const body = { kind: recordKind, version: 1, intent };
   return Buffer.from(
     canonicalJson({
       ...body,
-      signature: authenticate(body, key).toString("hex"),
+      signature: authenticate(body, key, recordKind).toString("hex"),
     }) + "\n"
   );
+}
+
+function verifyIntent<Generation extends 3 | 4>(
+  bytes: Buffer,
+  key: Buffer,
+  recordKind: string,
+  generation: Generation
+) {
+  if (
+    !Buffer.isBuffer(bytes) ||
+    bytes.length > maxThirdSelectedLoadResumeIntentBytes
+  )
+    return invalid();
+  const { signature, ...body } = exactObject(
+    JSON.parse(bytes.toString("utf8")),
+    ["kind", "version", "intent", "signature"]
+  );
+  if (
+    body.kind !== recordKind ||
+    body.version !== 1 ||
+    typeof signature !== "string" ||
+    !digest.test(signature) ||
+    !bytes.equals(Buffer.from(canonicalJson({ ...body, signature }) + "\n")) ||
+    !timingSafeEqual(
+      Buffer.from(signature, "hex"),
+      authenticate(body, key, recordKind)
+    )
+  )
+    return invalid();
+  validate(body.intent, generation);
+  return body.intent;
+}
+
+export function signThirdSelectedLoadResumeIntent(
+  gap: ThirdSelectedLoadResumeGap,
+  startedAtEpochMs: number,
+  key: Buffer
+) {
+  return signIntent(gap, startedAtEpochMs, key, kind, 4);
 }
 
 export function verifyThirdSelectedLoadResumeIntent(
@@ -147,33 +208,48 @@ export function verifyThirdSelectedLoadResumeIntent(
   key: Buffer
 ) {
   try {
-    if (
-      !Buffer.isBuffer(bytes) ||
-      bytes.length > maxThirdSelectedLoadResumeIntentBytes
-    )
-      return invalid();
-    const { signature, ...body } = exactObject(
-      JSON.parse(bytes.toString("utf8")),
-      ["kind", "version", "intent", "signature"]
-    );
-    if (
-      body.kind !== kind ||
-      body.version !== 1 ||
-      typeof signature !== "string" ||
-      !digest.test(signature) ||
-      !bytes.equals(
-        Buffer.from(canonicalJson({ ...body, signature }) + "\n")
-      ) ||
-      !timingSafeEqual(Buffer.from(signature, "hex"), authenticate(body, key))
-    )
-      return invalid();
-    validate(body.intent);
-    return body.intent;
+    return verifyIntent(bytes, key, kind, 4);
   } catch {
     return invalid();
   }
 }
 
+/** Sign a generation-three rollback gap under a distinct domain. */
+export function signThirdSelectedLoadRollbackIntent(
+  gap: ThirdSelectedLoadRollbackGap,
+  startedAtEpochMs: number,
+  key: Buffer
+) {
+  try {
+    return signIntent(gap, startedAtEpochMs, key, rollbackKind, 3);
+  } catch {
+    throw Error("INVALID_THIRD_SELECTED_LOAD_ROLLBACK_INTENT");
+  }
+}
+
+export function verifyThirdSelectedLoadRollbackIntent(
+  bytes: Buffer,
+  key: Buffer
+) {
+  try {
+    return verifyIntent(bytes, key, rollbackKind, 3);
+  } catch {
+    throw Error("INVALID_THIRD_SELECTED_LOAD_ROLLBACK_INTENT");
+  }
+}
+
+export function thirdSelectedLoadRollbackGap(
+  intent: ThirdSelectedLoadRollbackIntent
+): ThirdSelectedLoadRollbackGap {
+  const {
+    owner: _owner,
+    fence: _fence,
+    startedAtEpochMs: _started,
+    deadlineEpochMs: _deadline,
+    ...gap
+  } = intent;
+  return gap;
+}
 /** Match only the exact signed intent and its fixed stage to the pre-fence inventory. */
 export function observeThirdSelectedLoadResumeIntentTail(
   root: string,
