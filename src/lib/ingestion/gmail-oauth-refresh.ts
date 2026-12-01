@@ -1,5 +1,6 @@
 const tokenEndpoint = "https://oauth2.googleapis.com/token";
 const readonlyScope = "https://www.googleapis.com/auth/gmail.readonly";
+const sendScope = "https://www.googleapis.com/auth/gmail.send";
 const maxResponseBytes = 64 * 1024;
 
 type GmailOAuthErrorCode =
@@ -8,6 +9,7 @@ type GmailOAuthErrorCode =
   | "GMAIL_AUTH_RETRYABLE_FAILURE"
   | "GMAIL_AUTH_TRANSPORT_FAILED"
   | "GMAIL_READONLY_SCOPE_REQUIRED"
+  | "GMAIL_NOTICE_SCOPE_REQUIRED"
   | "GMAIL_TOKEN_RESPONSE_INVALID"
   | "GMAIL_TOKEN_EXPIRED_DURING_REFRESH"
   | "GMAIL_CREDENTIAL_STORAGE_FAILED"
@@ -93,17 +95,45 @@ async function tokenResponse(
   }
 }
 
-/**
- * Supply the existing Gmail reader with a bounded, cached refresh-token exchange.
- * Credential provisioning/storage and mailbox identity checking remain separate.
- */
-export function createGmailAccessTokenProvider(input: {
+interface GmailRefreshInput {
   clientId: string;
   clientSecret?: string;
   refreshToken: string;
   persistRefreshToken: (refreshToken: string) => Promise<void>;
   fetcher?: typeof fetch;
-}): () => Promise<string> {
+}
+
+/** Supply the existing Gmail reader with a bounded, cached refresh-token exchange. */
+export function createGmailAccessTokenProvider(input: GmailRefreshInput) {
+  return createAccessTokenProvider(input, (scope) => {
+    if (
+      scope !== undefined &&
+      (typeof scope !== "string" || !scope.split(" ").includes(readonlyScope))
+    )
+      fail("GMAIL_READONLY_SCOPE_REQUIRED");
+  });
+}
+
+/** Supply the Friday notice worker with the separate, explicitly scoped grant. */
+export function createFridayNoticeAccessTokenProvider(
+  input: GmailRefreshInput
+) {
+  return createAccessTokenProvider(input, (scope) => {
+    if (typeof scope !== "string") fail("GMAIL_NOTICE_SCOPE_REQUIRED");
+    const scopes = scope.split(" ");
+    if (
+      scopes.length !== 2 ||
+      !scopes.includes(readonlyScope) ||
+      !scopes.includes(sendScope)
+    )
+      fail("GMAIL_NOTICE_SCOPE_REQUIRED");
+  });
+}
+
+function createAccessTokenProvider(
+  input: GmailRefreshInput,
+  checkScope: (scope: unknown) => void
+): () => Promise<string> {
   const clientId = secret(input.clientId, 512);
   const clientSecret =
     input.clientSecret === undefined
@@ -166,12 +196,7 @@ export function createGmailAccessTokenProvider(input: {
       value.expires_in > 86400
     )
       fail("GMAIL_TOKEN_RESPONSE_INVALID");
-    if (
-      value.scope !== undefined &&
-      (typeof value.scope !== "string" ||
-        !value.scope.split(" ").includes(readonlyScope))
-    )
-      fail("GMAIL_READONLY_SCOPE_REQUIRED");
+    checkScope(value.scope);
     if (value.refresh_token !== undefined) {
       if (
         typeof value.refresh_token !== "string" ||

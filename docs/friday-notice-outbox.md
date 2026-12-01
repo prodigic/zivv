@@ -40,7 +40,13 @@ Sent by the exact Message-ID and verifies one matching result. Missing,
 ambiguous, or inconsistent evidence leaves the claim held.
 [Gmail message search](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list)
 
-The acquisition credential stays read-only. A reviewed notification credential
-needs separate send and Sent-read access. The tests use only synthetic HTTP and
-disposable databases. Production credential setup, address review and delivery
-rehearsal remain prerequisites.
+Provision a separate notification grant with exactly the Gmail send and
+Gmail read-only scopes. The worker needs mailbox identity and an exact Sent
+search to resolve uncertain delivery. Gmail's metadata scope cannot run that
+search. The notice OAuth factory checks the scopes returned with each fresh
+access token before accepting it or persisting a rotation.
+[Gmail send](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send)
+and [Gmail message search](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list)
+
+The tests use synthetic HTTP and disposable databases. Production credential
+setup, address review and delivery rehearsal remain prerequisites.
