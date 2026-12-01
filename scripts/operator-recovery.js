@@ -67,6 +67,7 @@ const thirdSelectedLoadStartCommands = [
   "inspect-third-selected-load-rollback-acquired",
   "inspect-third-selected-load-rollback-committed",
   "prepare-third-selected-load-committed-rollback-continuation",
+  "resume-third-selected-load-committed-rollback-continuation",
   "prepare-third-selected-load-rollback-next-fence",
   "resume-third-selected-load-rollback-next-fence",
   "inspect-third-selected-load-acquired-retry",
@@ -892,6 +893,8 @@ async function runThirdSelectedLoadCommand(command, family, options) {
           command === "inspect-third-selected-load-rollback-committed" ||
           command ===
             "prepare-third-selected-load-committed-rollback-continuation" ||
+          command ===
+            "resume-third-selected-load-committed-rollback-continuation" ||
           command === "prepare-third-selected-load-rollback-next-fence" ||
           command === "resume-third-selected-load-rollback-next-fence"
         ) {
@@ -905,7 +908,9 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             if (
               command === "inspect-third-selected-load-rollback-committed" ||
               command ===
-                "prepare-third-selected-load-committed-rollback-continuation"
+                "prepare-third-selected-load-committed-rollback-continuation" ||
+              command ===
+                "resume-third-selected-load-committed-rollback-continuation"
             ) {
               let nextFence;
               try {
@@ -928,6 +933,36 @@ async function runThirdSelectedLoadCommand(command, family, options) {
                     nextFence,
                     options["third-committed-rollback-continuation-file"]
                   );
+                if (
+                  command ===
+                  "resume-third-selected-load-committed-rollback-continuation"
+                ) {
+                  const {
+                    maxThirdSelectedLoadCommittedRollbackContinuationBytes,
+                  } =
+                    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-committed-rollback-continuation.js");
+                  const {
+                    runOperatorRecoveryGmailThirdSelectedLoadCommittedRollbackContinuation,
+                  } =
+                    await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
+                  const continuation = privateInput(
+                    options["third-committed-rollback-continuation-file"],
+                    maxThirdSelectedLoadCommittedRollbackContinuationBytes
+                  );
+                  try {
+                    return await runOperatorRecoveryGmailThirdSelectedLoadCommittedRollbackContinuation(
+                      {
+                        input,
+                        executionBaseline,
+                        resumeIntent,
+                        ...(nextFence ? { successor: nextFence } : {}),
+                        continuation,
+                      }
+                    );
+                  } finally {
+                    continuation.fill(0);
+                  }
+                }
                 const { inspectThirdSelectedLoadCommittedRollback } =
                   await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-rollback-committed.js");
                 return inspectThirdSelectedLoadCommittedRollback(
@@ -1385,7 +1420,9 @@ try {
                                 ? ["third-rollback-intent-file"]
                                 : []),
                               ...(command ===
-                              "prepare-third-selected-load-committed-rollback-continuation"
+                                "prepare-third-selected-load-committed-rollback-continuation" ||
+                              command ===
+                                "resume-third-selected-load-committed-rollback-continuation"
                                 ? [
                                     "third-rollback-intent-file",
                                     "third-committed-rollback-continuation-file",

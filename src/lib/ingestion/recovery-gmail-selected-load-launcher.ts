@@ -40,6 +40,7 @@ import {
   maxThirdSelectedLoadBackupNextFenceFrameBytes,
   type RecoveryGmailThirdSelectedLoadBackupNextFenceFrameInput,
 } from "./recovery-gmail-selected-load-third-backup-next-fence-framing.js";
+import { readThirdSelectedLoadCommittedRollbackEvidence } from "./recovery-gmail-selected-load-third-rollback-committed.js";
 import { assertThirdSelectedLoadBackupContinuationCurrent } from "./recovery-gmail-selected-load-third-backup-continuation.js";
 import { withRecoveryWindowsJobRunner } from "./recovery-windows-job-runner.js";
 import { spawn } from "node:child_process";
@@ -882,6 +883,10 @@ async function runOperatorThirdSelectedLoadRetry(
         input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput;
       }
     | {
+        kind: "committed-rollback-continuation";
+        input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput;
+      }
+    | {
         kind: "backup-next-fence";
         input: RecoveryGmailThirdSelectedLoadBackupNextFenceFrameInput;
       }
@@ -904,7 +909,10 @@ async function runOperatorThirdSelectedLoadRetry(
       successorBytes = decoded.successor;
       continuationBytes = decoded.continuation;
       nextFenceBytes = decoded.nextFence;
-    } else if (request.kind === "backup-continuation") {
+    } else if (
+      request.kind === "backup-continuation" ||
+      request.kind === "committed-rollback-continuation"
+    ) {
       wire = encodeThirdSelectedLoadBackupContinuationFrame(request.input);
       const decoded = decodeThirdSelectedLoadBackupContinuationFrame(wire);
       input = decoded;
@@ -925,9 +933,16 @@ async function runOperatorThirdSelectedLoadRetry(
     const owned = input;
     const { prior } = owned.input.family;
     const executorPath = "recovery-gmail-selected-load-executor.js";
+    const committedRollback =
+      request.kind === "committed-rollback-continuation";
     const rollbackNext = request.kind === "rollback-next-fence";
-    const rollback = request.kind === "rollback" || rollbackNext;
-    if ((rollback && !owned.resumeIntent) || (rollbackNext && !successorBytes))
+    const rollback =
+      committedRollback || request.kind === "rollback" || rollbackNext;
+    if (
+      (rollback && !owned.resumeIntent) ||
+      (rollbackNext && !successorBytes) ||
+      (committedRollback && !continuationBytes)
+    )
       throw Error(errorCode);
     const operation = rollbackNext
       ? {
@@ -940,7 +955,7 @@ async function runOperatorThirdSelectedLoadRetry(
           execute: "resumeRecoveredGmailThirdSelectedLoadRollbackNextFence",
           maxBytes: maxThirdSelectedLoadSuccessorFrameBytes,
         }
-      : rollback
+      : rollback && !committedRollback
         ? {
             framingPath: "recovery-gmail-selected-load-third-resume-framing.js",
             framingVersion: "recoveryGmailThirdResumeFramingVersion",
@@ -960,17 +975,19 @@ async function runOperatorThirdSelectedLoadRetry(
               execute: "resumeRecoveredGmailThirdSelectedLoadBackupNextFence",
               maxBytes: maxThirdSelectedLoadBackupNextFenceFrameBytes,
             }
-          : request.kind === "backup-continuation"
+          : request.kind === "backup-continuation" || committedRollback
             ? {
                 framingPath:
                   "recovery-gmail-selected-load-third-backup-continuation-framing.js",
                 framingVersion:
                   "recoveryGmailThirdBackupContinuationFramingVersion",
-                executorVersion:
-                  "recoveryGmailThirdSelectedLoadBackupContinuationVersion",
+                executorVersion: committedRollback
+                  ? "recoveryGmailThirdSelectedLoadCommittedRollbackContinuationVersion"
+                  : "recoveryGmailThirdSelectedLoadBackupContinuationVersion",
                 decode: "decodeThirdSelectedLoadBackupContinuationFrame",
-                execute:
-                  "resumeRecoveredGmailThirdSelectedLoadBackupContinuation",
+                execute: committedRollback
+                  ? "resumeRecoveredGmailThirdSelectedLoadCommittedRollbackContinuation"
+                  : "resumeRecoveredGmailThirdSelectedLoadBackupContinuation",
                 maxBytes: maxThirdSelectedLoadBackupContinuationFrameBytes,
               }
             : request.kind === "successor"
@@ -1018,16 +1035,25 @@ async function runOperatorThirdSelectedLoadRetry(
         owned.input,
         owned.executionBaseline,
         rollback ? undefined : owned.resumeIntent,
-        rollbackNext ? undefined : successorBytes,
-        continuationBytes,
+        rollback ? undefined : successorBytes,
+        committedRollback ? undefined : continuationBytes,
         nextFenceBytes,
         rollback ? owned.resumeIntent : undefined,
-        rollbackNext ? successorBytes : undefined
+        rollbackNext || committedRollback ? successorBytes : undefined,
+        committedRollback ? continuationBytes : undefined
       );
     try {
       return verifyCompletion();
     } catch {
-      if (rollbackNext && owned.resumeIntent && successorBytes) {
+      if (committedRollback && owned.resumeIntent && continuationBytes) {
+        readThirdSelectedLoadCommittedRollbackEvidence(
+          owned.input,
+          owned.executionBaseline,
+          owned.resumeIntent,
+          successorBytes,
+          continuationBytes
+        );
+      } else if (rollbackNext && owned.resumeIntent && successorBytes) {
         readThirdSelectedLoadRollbackNextFenceExecutionEvidence(
           owned.input,
           owned.executionBaseline,
@@ -1190,6 +1216,16 @@ export function runOperatorRecoveryGmailThirdSelectedLoadBackupContinuation(
 ) {
   return runOperatorThirdSelectedLoadRetry({
     kind: "backup-continuation",
+    input,
+  });
+}
+
+/** Complete a previously committed rollback or verify its released result. */
+export function runOperatorRecoveryGmailThirdSelectedLoadCommittedRollbackContinuation(
+  input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput
+) {
+  return runOperatorThirdSelectedLoadRetry({
+    kind: "committed-rollback-continuation",
     input,
   });
 }

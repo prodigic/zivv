@@ -1,3 +1,4 @@
+import type { ThirdSelectedLoadCommittedRollbackContinuation } from "./recovery-gmail-selected-load-third-committed-rollback-continuation.js";
 import { reconstructSelectedLoadAcquiredIntentJournal } from "./recovery-gmail-selected-acquired-intent-journal.js";
 import type { ThirdSelectedLoadRollbackNextFence } from "./recovery-gmail-selected-load-third-rollback-next-fence.js";
 import { proveSelectedLoadRunDelta } from "./recovery-gmail-selected-journal-delta.js";
@@ -33,6 +34,13 @@ export function proveThirdSelectedLoadRollbackCompletion(input: {
     bytes: Buffer;
     record: ThirdSelectedLoadRollbackNextFence;
   };
+  committedContinuation?: {
+    path: string;
+    stage: string;
+    bytes: Buffer;
+    record: ThirdSelectedLoadCommittedRollbackContinuation;
+  };
+  ledgerRevision: string;
   start: ReturnType<typeof readThirdSelectedLoadPlanFromHistory>;
   executionBaseline: Buffer;
   completion: Pick<SelectedLoadCompletionIntent, "owner">;
@@ -41,11 +49,13 @@ export function proveThirdSelectedLoadRollbackCompletion(input: {
   reportPath: string;
   report: Buffer;
 }) {
-  const { rollback, nextFence, start, completion } = input;
+  const { rollback, nextFence, committedContinuation, start, completion } =
+    input;
   const { baseline, effective } = start;
   const { plan, proof, raw } = effective;
   const { intent } = rollback;
   const latest = nextFence?.record ?? intent;
+  const final = committedContinuation?.record ?? latest;
   const backup = baseline.entries.find(
     ({ path }) => path === selectedLoadBackupPath
   );
@@ -67,30 +77,76 @@ export function proveThirdSelectedLoadRollbackCompletion(input: {
     (nextFence &&
       (nextFence.record.rollbackSha256 !== sha256(rollback.bytes) ||
         nextFence.record.runId !== intent.runId)) ||
+    final.startedAtEpochMs > Date.now() ||
+    (committedContinuation &&
+      (committedContinuation.record.runId !== intent.runId ||
+        committedContinuation.record.rollbackSha256 !==
+          sha256(rollback.bytes) ||
+        committedContinuation.record.nextFenceSha256 !==
+          (nextFence ? sha256(nextFence.bytes) : null) ||
+        committedContinuation.record.evidence.ledgerRevision !==
+          input.ledgerRevision ||
+        committedContinuation.record.evidence.committedAtEpochMs !==
+          input.commitTime ||
+        committedContinuation.record.evidence.previousOwner.owner !==
+          latest.owner ||
+        committedContinuation.record.evidence.previousOwner.fence !==
+          latest.fence ||
+        committedContinuation.record.evidence.previousOwner.scope !==
+          intent.previousOwner.scope ||
+        input.commitTime >=
+          committedContinuation.record.evidence.previousOwner
+            .expiresAtEpochMs ||
+        committedContinuation.record.evidence.previousOwner.expiresAtEpochMs >
+          latest.deadlineEpochMs)) ||
     input.commitTime < latest.startedAtEpochMs ||
-    input.commitTime >= completion.owner.expiresAtEpochMs ||
+    (!committedContinuation &&
+      input.commitTime >= completion.owner.expiresAtEpochMs) ||
     completion.owner.scope !== intent.previousOwner.scope ||
-    completion.owner.owner !== latest.owner ||
-    completion.owner.fence !== latest.fence ||
-    completion.owner.expiresAtEpochMs <= latest.startedAtEpochMs ||
-    completion.owner.expiresAtEpochMs > latest.deadlineEpochMs ||
+    completion.owner.owner !== final.owner ||
+    completion.owner.fence !== final.fence ||
+    completion.owner.expiresAtEpochMs <= final.startedAtEpochMs ||
+    completion.owner.expiresAtEpochMs > final.deadlineEpochMs ||
     backup?.kind !== "file" ||
     backup.sha256 !== intent.backupSha256 ||
     backup.size !== intent.backupSize
   )
     return invalid();
 
-  const rewoundJournal = reconstructSelectedLoadResumeJournal({
-    completedJournal: input.releasedJournal,
-    intent: nextFence
-      ? {
-          ...nextFence.record,
-          previousOwner: nextFence.record.evidence.previousOwner,
-          journalSha256: nextFence.record.evidence.observedJournalSha256,
-        }
-      : intent,
-    runId: baseline.runId,
-  });
+  const completedPredecessor = committedContinuation
+    ? reconstructSelectedLoadResumeJournal({
+        completedJournal: input.releasedJournal,
+        intent: {
+          ...committedContinuation.record,
+          previousOwner: committedContinuation.record.evidence.previousOwner,
+          journalSha256:
+            committedContinuation.record.evidence.observedJournalSha256,
+        },
+        runId: baseline.runId,
+      })
+    : input.releasedJournal;
+  const rewoundJournal = committedContinuation
+    ? reconstructSelectedLoadAcquiredIntentJournal({
+        observedJournal: completedPredecessor,
+        intent: nextFence
+          ? {
+              ...nextFence.record,
+              previousOwner: nextFence.record.evidence.previousOwner,
+              journalSha256: nextFence.record.evidence.observedJournalSha256,
+            }
+          : intent,
+      }).previousJournal
+    : reconstructSelectedLoadResumeJournal({
+        completedJournal: completedPredecessor,
+        intent: nextFence
+          ? {
+              ...nextFence.record,
+              previousOwner: nextFence.record.evidence.previousOwner,
+              journalSha256: nextFence.record.evidence.observedJournalSha256,
+            }
+          : intent,
+        runId: baseline.runId,
+      });
   const previousJournal = nextFence
     ? reconstructSelectedLoadAcquiredIntentJournal({
         observedJournal: rewoundJournal,
@@ -152,6 +208,31 @@ export function proveThirdSelectedLoadRollbackCompletion(input: {
     ) !== nextFence.record.evidence.observedInventorySha256
   )
     return invalid();
+  const nextEntries = nextFence
+    ? [
+        {
+          path: nextFence.path,
+          kind: "file" as const,
+          size: nextFence.bytes.length,
+          sha256: sha256(nextFence.bytes),
+        },
+        { path: nextFence.stage, kind: "directory" as const },
+      ]
+    : [];
+  if (
+    committedContinuation &&
+    sha256(
+      canonicalJson(
+        [
+          ...previousInventory,
+          rollbackEntry,
+          rollbackStage,
+          ...nextEntries,
+        ].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+      )
+    ) !== committedContinuation.record.evidence.observedInventorySha256
+  )
+    return invalid();
   const gap = {
     runId: baseline.runId,
     admissionSha256: baseline.admissionSha256,
@@ -173,22 +254,25 @@ export function proveThirdSelectedLoadRollbackCompletion(input: {
   return {
     successor: {
       previousOwner: intent.previousOwner,
-      count: nextFence ? 2 : 1,
-      deadlineEpochMs: latest.deadlineEpochMs,
+      count: 1 + (nextFence ? 1 : 0) + (committedContinuation ? 1 : 0),
+      deadlineEpochMs: final.deadlineEpochMs,
     },
-    successorSha256: sha256(nextFence?.bytes ?? rollback.bytes),
+    successorSha256: sha256(
+      committedContinuation?.bytes ?? nextFence?.bytes ?? rollback.bytes
+    ),
     addedEntries: [
       rollbackEntry,
       rollbackStage,
-      ...(nextFence
+      ...nextEntries,
+      ...(committedContinuation
         ? [
             {
-              path: nextFence.path,
+              path: committedContinuation.path,
               kind: "file" as const,
-              size: nextFence.bytes.length,
-              sha256: sha256(nextFence.bytes),
+              size: committedContinuation.bytes.length,
+              sha256: sha256(committedContinuation.bytes),
             },
-            { path: nextFence.stage, kind: "directory" as const },
+            { path: committedContinuation.stage, kind: "directory" as const },
           ]
         : []),
     ],

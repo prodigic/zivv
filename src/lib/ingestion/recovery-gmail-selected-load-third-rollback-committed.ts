@@ -9,6 +9,8 @@ import { selectedLoadBackupPath } from "./recovery-gmail-selected-load-historica
 import { nextSelectedLoadGapInventory } from "./recovery-gmail-selected-load-next-gap.js";
 import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-reader.js";
 import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-selected-load-third-framing.js";
+import { observeThirdSelectedLoadCommittedRollbackContinuationTail } from "./recovery-gmail-selected-load-third-committed-rollback-continuation-tail.js";
+import { assertThirdSelectedLoadCommittedRollbackContinuationCurrent } from "./recovery-gmail-selected-load-third-committed-rollback-continuation.js";
 import { thirdSelectedLoadRollbackGap } from "./recovery-gmail-selected-load-third-resume-intent.js";
 import { readInstalledThirdSelectedLoadRollbackNextFence } from "./recovery-gmail-selected-load-third-rollback-next-fence-tail.js";
 import { readInstalledThirdSelectedLoadRollbackIntent } from "./recovery-gmail-selected-load-third-rollback-tail.js";
@@ -68,7 +70,8 @@ export function readThirdSelectedLoadCommittedRollbackEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
   expectedRollback: Buffer,
-  expectedNextFence?: Buffer
+  expectedNextFence?: Buffer,
+  expectedContinuation?: Buffer
 ) {
   try {
     const { baseline, effective } = readThirdSelectedLoadPlanFromHistory(
@@ -123,6 +126,20 @@ export function readThirdSelectedLoadCommittedRollbackEvidence(
     if (expectedNextFence ? !next?.bytes.equals(expectedNextFence) : next)
       return invalid();
 
+    const continuationTail = expectedContinuation
+      ? observeThirdSelectedLoadCommittedRollbackContinuationTail(
+          root,
+          loadPath,
+          entries,
+          expectedContinuation,
+          rollback.bytes,
+          next?.bytes,
+          key
+        )
+      : undefined;
+    const observedBeforeContinuation = continuationTail
+      ? entries.filter(({ path }) => !continuationTail.paths.has(path))
+      : entries;
     const intent = rollback.intent;
     const latest = next?.record ?? intent;
     const catalogPath = join(root, "operator/ledger.sqlite");
@@ -273,7 +290,7 @@ export function readThirdSelectedLoadCommittedRollbackEvidence(
           next.record.evidence.observedInventorySha256) ||
       canonicalJson(
         next ? sorted([...afterRollback, ...tailEntries(next)]) : afterRollback
-      ) !== canonicalJson(entries) ||
+      ) !== canonicalJson(observedBeforeContinuation) ||
       canonicalJson(entries) !==
         canonicalJson(opened.inventoryGmailSelectedLoadExecution()) ||
       canonicalJson(catalog) !==
@@ -283,8 +300,40 @@ export function readThirdSelectedLoadCommittedRollbackEvidence(
     )
       return invalid();
     const observedJournalSha256 = sha256(journal);
-    const observedInventorySha256 = sha256(canonicalJson(entries));
+    const observedInventorySha256 = sha256(
+      canonicalJson(observedBeforeContinuation)
+    );
+    const continuationEvidence = {
+      ledgerRevision: ledgerDigest(catalog.ledger),
+      committedAtEpochMs: commitTime,
+      observedJournalSha256,
+      observedInventorySha256,
+      previousOwner: owner,
+    };
+    if (continuationTail) {
+      if (lease.status !== "expired") return invalid();
+      assertThirdSelectedLoadCommittedRollbackContinuationCurrent(
+        continuationTail.record,
+        continuationEvidence,
+        Date.now()
+      );
+    }
     return {
+      root,
+      opened,
+      catalog,
+      journal,
+      entries,
+      effective,
+      baseline,
+      backup: snapshot,
+      importReport: report,
+      reportPath,
+      sqlPaths: sqlitePaths,
+      sqlIdentities: identities,
+      gap,
+      lease,
+      continuationTail,
       report: {
         status: "third-load-rollback-committed-interrupted" as const,
         runId,
@@ -300,13 +349,7 @@ export function readThirdSelectedLoadCommittedRollbackEvidence(
         loadAllowed: false as const,
         freezeAllowed: false as const,
       },
-      continuationEvidence: {
-        ledgerRevision: ledgerDigest(catalog.ledger),
-        committedAtEpochMs: commitTime,
-        observedJournalSha256,
-        observedInventorySha256,
-        previousOwner: owner,
-      },
+      continuationEvidence,
       predecessorDeadlineEpochMs: latest.deadlineEpochMs,
     };
   } catch {
