@@ -5,6 +5,10 @@ import {
   type SteveEmailReceipt,
 } from "./steve-email-intake.js";
 import { sha256 } from "./steve-preflight.js";
+import {
+  archiveRetainedSteveEmails,
+  type SteveArchiveResult,
+} from "./steve-text-archive.js";
 import { projectLedgerLocation } from "./store-location.js";
 import {
   runWeeklyImport,
@@ -28,6 +32,7 @@ export interface SteveEmailLoadEntry {
 
 export interface SteveEmailLoadResult {
   editionId: string;
+  archive?: SteveArchiveResult;
   counts: {
     ready: number;
     reviewRequired: number;
@@ -44,6 +49,7 @@ export interface LoadRetainedSteveEmailSourcesInput {
   operatorDirectory: string;
   accountId: string;
   expectedEditionId: string;
+  archiveDirectory?: string;
   onProgress?: (event: WeeklyImportProgress) => void | Promise<void>;
 }
 
@@ -130,6 +136,7 @@ export function requireConfiguredSteveEmailLoadOperator(
 export function summarizeRetainedSteveEmailLoad({
   editionId,
   counts,
+  archive,
 }: SteveEmailLoadResult) {
   const needsAttention =
     counts.reviewRequired ||
@@ -144,6 +151,14 @@ export function summarizeRetainedSteveEmailLoad({
         ? ("loaded" as const)
         : ("no-retained-source" as const),
     counts,
+    ...(archive
+      ? {
+          archive: {
+            status: archive.status,
+            ...(archive.reason ? { reason: archive.reason } : {}),
+          },
+        }
+      : {}),
   };
 }
 /** Load retained ready receipts in receipt order through the normal weekly worker. */
@@ -231,5 +246,29 @@ export async function loadRetainedSteveEmailSources(
       (entry) => entry.disposition === "not-processed"
     ).length,
   };
-  return { editionId: input.expectedEditionId, counts, entries };
+  const archive = retained.length
+    ? await archiveRetainedSteveEmails({
+        operatorDirectory: suppliedOperator,
+        accountId: input.accountId,
+        expectedEditionId: input.expectedEditionId,
+        archiveDirectory:
+          input.archiveDirectory ?? process.env.ZIVV_STEVE_ARCHIVE_DIR,
+        loadSelection: {
+          receiptIds: retained.map(({ receipt }) => receipt.receiptId),
+          attemptedReceiptIds: entries
+            .filter(
+              ({ disposition }) =>
+                disposition !== "not-processed" &&
+                disposition !== "review-required"
+            )
+            .map(({ receiptId }) => receiptId),
+        },
+      })
+    : undefined;
+  return {
+    editionId: input.expectedEditionId,
+    counts,
+    entries,
+    ...(archive ? { archive } : {}),
+  };
 }

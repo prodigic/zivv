@@ -37,7 +37,7 @@ const accountId = "synthetic-account@fixture.invalid";
 const editionId = "2026-10-16";
 const observedAt = Date.parse("2026-10-16T17:05:00Z");
 const editionText =
-  "THE LIST\nfunk-punk-thrash-ska Upcoming shows of Interest October 16, 2026\noct 23 fri Fixture Band at Test Room, Oakland a/a $20 8pm\nPlease feel free to forward The List on to your friends.\n";
+  "THE LIST\nfunk-punk-thrash-ska Upcoming shows of Interest October 16, 2026\noct 23 fri Fixture Band at Test Room, Oakland a/a $20 8pm\n---\nPlease feel free to forward The List on to your friends.\n";
 const authentication =
   "mx.google.com; dkim=pass header.i=@sp.eocampaign1.com; spf=pass smtp.mailfrom=bounce@sp.eocampaign1.com";
 const directories: string[] = [];
@@ -250,6 +250,10 @@ describe("local load of retained Steve email receipts", () => {
     expect(JSON.parse(first.stdout)).toEqual({
       editionId,
       status: "loaded",
+      archive: {
+        status: "needs-attention",
+        reason: "ARCHIVE_DIRECTORY_NOT_CONFIGURED",
+      },
       counts: {
         ready: 1,
         reviewRequired: 0,
@@ -688,10 +692,64 @@ describe("local load of retained Steve email receipts", () => {
       mailboxEvidence: valid,
     });
     expect(load).toHaveBeenCalledTimes(1);
+    expect(result).not.toHaveProperty("archive");
   });
+  it("archives the loaded receipt independently and preserves an older date", async () => {
+    const { root, base, operatorDirectory } = fixture();
+    vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
+    const archiveDirectory = join(base, "text-archive");
+    mkdirSync(archiveDirectory);
+    writeFileSync(join(archiveDirectory, "2025-01-01.txt"), "old\n");
+    await initializeLedger(operatorDirectory);
+    const captured = await capture(operatorDirectory, "a4");
+    const result = await loadRetainedSteveEmailSources({
+      root,
+      operatorDirectory,
+      accountId,
+      expectedEditionId: editionId,
+      archiveDirectory,
+    });
+    expect(result.counts.loaded).toBe(1);
+    expect(result.archive).toMatchObject({
+      status: "created",
+      receiptId: captured.receipt.receiptId,
+      path: join(archiveDirectory, "2026-10-16.txt"),
+    });
+    expect(readFileSync(join(archiveDirectory, "2026-10-16.txt"), "utf8")).toBe(
+      editionText.split("\n---\n")[0] + "\n"
+    );
+    expect(readFileSync(join(archiveDirectory, "2025-01-01.txt"), "utf8")).toBe(
+      "old\n"
+    );
+  }, 60_000);
+
+  it("reports a text archive conflict independently of a successful load", async () => {
+    const { root, base, operatorDirectory } = fixture();
+    vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
+    const archiveDirectory = join(base, "text-archive");
+    mkdirSync(archiveDirectory);
+    const target = join(archiveDirectory, "2026-10-16.txt");
+    writeFileSync(target, "unrelated existing text\n");
+    await initializeLedger(operatorDirectory);
+    await capture(operatorDirectory, "a5");
+    const result = await loadRetainedSteveEmailSources({
+      root,
+      operatorDirectory,
+      accountId,
+      expectedEditionId: editionId,
+      archiveDirectory,
+    });
+    expect(result.counts.loaded).toBe(1);
+    expect(result.archive).toMatchObject({
+      status: "needs-attention",
+      reason: "ARCHIVE_CONTENT_CONFLICT",
+    });
+    expect(readFileSync(target, "utf8")).toBe("unrelated existing text\n");
+  }, 60_000);
   it("passes one exact worker frame and loads the captured receipt without duplicate SQL effects", async () => {
     const { root, base, operatorDirectory } = fixture();
     vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
+    vi.stubEnv("ZIVV_STEVE_ARCHIVE_DIR", undefined);
     await initializeLedger(operatorDirectory);
     const captured = await capture(operatorDirectory, "a1");
     const credentialDirectory = join(base, "absent-credentials");
@@ -723,6 +781,10 @@ describe("local load of retained Steve email receipts", () => {
       editionId,
       status: "loaded",
       mailboxStatus: "captured",
+      archive: {
+        status: "needs-attention",
+        reason: "ARCHIVE_DIRECTORY_NOT_CONFIGURED",
+      },
       counts: {
         ready: 1,
         reviewRequired: 0,
@@ -752,6 +814,14 @@ describe("local load of retained Steve email receipts", () => {
     expect(await runFridayMailboxWake(root, config, 5000, deps)).toEqual(
       result
     );
+    const archiveDirectory = join(base, "wake-archive");
+    mkdirSync(archiveDirectory);
+    vi.stubEnv("ZIVV_STEVE_ARCHIVE_DIR", archiveDirectory);
+    const archived = await runFridayMailboxWake(root, config, 5000, deps);
+    expect(archived).toEqual({ ...result, archive: { status: "created" } });
+    expect(readFileSync(join(archiveDirectory, "2026-10-16.txt"), "utf8")).toBe(
+      editionText.split("\n---\n")[0] + "\n"
+    );
     expect(readCanonicalSqliteLedgerReadOnly(path)).toEqual(ledger);
     expect(existsSync(credentialDirectory)).toBe(false);
     expect(existsSync(join(root, "data/ingestion/weekly-editions.json"))).toBe(
@@ -767,7 +837,7 @@ describe("local load of retained Steve email receipts", () => {
       captured.receipt.receiptId,
       captured.source.toString("utf8"),
     ])
-      expect(JSON.stringify(result)).not.toContain(value);
+      expect(JSON.stringify(archived)).not.toContain(value);
   }, 60_000);
 
   it("refuses a wrong operator before polling and a mismatched report before loading", async () => {
