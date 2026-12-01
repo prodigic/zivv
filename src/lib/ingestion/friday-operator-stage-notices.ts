@@ -1,6 +1,7 @@
 import { closeSync, lstatSync, openSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { readVerifiedFridayWatchdogEvidence } from "./friday-independent-watchdog.js";
 import { FridayNoticeOutbox } from "./friday-notice-outbox.js";
 import { resolvePrivateCandidateDirectory } from "./private-artifacts.js";
 import { projectLedgerLocation } from "./store-location.js";
@@ -31,6 +32,24 @@ function regularFile(path: string, optional = false) {
 
 function assertSafeSidecars(path: string): void {
   for (const suffix of sidecars) regularFile(path + suffix, true);
+}
+
+function withExistingOutbox<Result>(
+  path: string,
+  before: NonNullable<ReturnType<typeof regularFile>>,
+  operation: (outbox: FridayNoticeOutbox) => Result
+): Result {
+  assertSafeSidecars(path);
+  const database = new DatabaseSync(path);
+  try {
+    const current = regularFile(path);
+    if (current?.dev !== before.dev || current.ino !== before.ino)
+      return invalid();
+    assertSafeSidecars(path);
+    return operation(new FridayNoticeOutbox(database));
+  } finally {
+    database.close();
+  }
 }
 
 /** Initialize only the explicitly configured private outbox. */
@@ -85,18 +104,13 @@ export function recordOperatorFridayRunAttention(
     const before = regularFile(path)!;
     assertSafeSidecars(path);
     const observedAtEpochMs = clock();
-    journal = readWeeklyJournalRecoverySnapshotReadOnly(
+    const snapshot = readWeeklyJournalRecoverySnapshotReadOnly(
       join(operator, "weekly-runs.sqlite")
     );
-    const database = new DatabaseSync(path);
-    try {
-      const current = regularFile(path);
-      if (current?.dev !== before.dev || current.ino !== before.ino)
-        return invalid();
-      assertSafeSidecars(path);
-      const outbox = new FridayNoticeOutbox(database);
+    journal = snapshot;
+    return withExistingOutbox(path, before, (outbox) => {
       const recorded = outbox.recordRunAttention({
-        journal,
+        journal: snapshot,
         editionId,
         runId,
         observedAtEpochMs,
@@ -112,12 +126,45 @@ export function recordOperatorFridayRunAttention(
         stage: recorded.notice.stage,
         stageStatus: recorded.notice.stageStatus,
       };
-    } finally {
-      database.close();
-    }
+    });
   } catch {
     return invalid();
   } finally {
     journal?.fill(0);
+  }
+}
+
+/** Verify and queue an exact independent observation without opening the run journal. */
+export function recordOperatorFridayWatchdog(
+  input: Omit<
+    Parameters<typeof readVerifiedFridayWatchdogEvidence>[0],
+    "nowEpochMs"
+  > & {
+    outboxDirectory: string;
+  },
+  clock: () => number = Date.now
+) {
+  try {
+    const { outboxDirectory, ...observation } = input;
+    const { editionId } = observation;
+    fridayDeliveryTimes(editionId);
+    const verified = readVerifiedFridayWatchdogEvidence({
+      ...observation,
+      nowEpochMs: clock(),
+    });
+    const path = join(privateDirectory(outboxDirectory), outboxFilename);
+    return withExistingOutbox(path, regularFile(path)!, (outbox) => {
+      const recorded = outbox.record(verified);
+      if (!recorded)
+        return { status: "no-watchdog-notice" as const, editionId };
+      if (recorded.notice.kind !== "missed-start") return invalid();
+      return {
+        status:
+          recorded.status === "pending" ? ("queued" as const) : recorded.status,
+        editionId,
+      };
+    });
+  } catch {
+    return invalid();
   }
 }

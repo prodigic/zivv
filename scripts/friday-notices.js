@@ -1,21 +1,78 @@
 #!/usr/bin/env node
+import { createPublicKey } from "node:crypto";
 import {
   initializeOperatorFridayNoticeOutbox,
   recordOperatorFridayRunAttention,
+  recordOperatorFridayWatchdog,
 } from "../dist/lib/ingestion/friday-operator-stage-notices.js";
 
 const badInput = "INVALID_FRIDAY_NOTICE_INPUT";
+const fields = new Map([
+  ["initialize-outbox", { outboxDirectory: "string" }],
+  [
+    "record-run-attention",
+    {
+      checkoutRoot: "string",
+      outboxDirectory: "string",
+      editionId: "string",
+      runId: "string",
+    },
+  ],
+  [
+    "record-watchdog",
+    {
+      outboxDirectory: "string",
+      editionId: "string",
+      expectedStartEpochMs: "number",
+      maxEvidenceAgeMs: "number",
+      publicKeySpkiBase64: "string",
+      observationBase64: "string",
+    },
+  ],
+]);
+
+function decodeBase64(text, limit) {
+  const decoded = Buffer.from(text, "base64");
+  if (
+    decoded.length === 0 ||
+    decoded.length > limit ||
+    decoded.toString("base64") !== text
+  )
+    throw Error(badInput);
+  return decoded;
+}
+
+function runNoticeCommand(command, config) {
+  switch (command) {
+    case "initialize-outbox":
+      return initializeOperatorFridayNoticeOutbox(config.outboxDirectory);
+    case "record-run-attention":
+      return recordOperatorFridayRunAttention(config);
+    case "record-watchdog": {
+      const { publicKeySpkiBase64, observationBase64, ...target } = config;
+      const bytes = decodeBase64(observationBase64, 4096);
+      try {
+        const publicKey = createPublicKey({
+          key: decodeBase64(publicKeySpkiBase64, 128),
+          type: "spki",
+          format: "der",
+        });
+        return recordOperatorFridayWatchdog({ ...target, publicKey, bytes });
+      } finally {
+        bytes.fill(0);
+      }
+    }
+    default:
+      throw Error(badInput);
+  }
+}
+
 const chunks = [];
 let bytes;
 try {
   const [command, ...args] = process.argv.slice(2);
-  const initialize = command === "initialize-outbox";
-  if (
-    args.length ||
-    process.stdin.isTTY ||
-    (!initialize && command !== "record-run-attention")
-  )
-    throw Error(badInput);
+  const shape = fields.get(command);
+  if (args.length || process.stdin.isTTY || !shape) throw Error(badInput);
   let size = 0;
   for await (const chunk of process.stdin) {
     chunks.push(chunk);
@@ -31,23 +88,19 @@ try {
   } catch {
     throw Error(badInput);
   }
-  const fields = initialize
-    ? ["outboxDirectory"]
-    : ["checkoutRoot", "outboxDirectory", "editionId", "runId"];
+  const expected = Object.entries(shape);
   if (
     !config ||
     typeof config !== "object" ||
     Array.isArray(config) ||
-    Object.keys(config).length !== fields.length ||
-    fields.some(
-      (field) =>
-        !Object.hasOwn(config, field) || typeof config[field] !== "string"
+    Object.keys(config).length !== expected.length ||
+    expected.some(
+      ([field, type]) =>
+        !Object.hasOwn(config, field) || typeof config[field] !== type
     )
   )
     throw Error(badInput);
-  const report = initialize
-    ? initializeOperatorFridayNoticeOutbox(config.outboxDirectory)
-    : recordOperatorFridayRunAttention(config);
+  const report = runNoticeCommand(command, config);
   process.stdout.write(JSON.stringify(report) + "\n");
 } catch (error) {
   const code =
