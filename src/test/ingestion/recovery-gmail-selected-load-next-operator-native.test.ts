@@ -90,6 +90,12 @@ it(
   { timeout: 1_380_000 },
   () => rehearseThirdSelectedLoad("completion-prefix")
 );
+for (const [scenario, title] of [
+  ["completion-before-intent", "recovers a third completion before its intent"],
+  ["completion-intent-partial", "recovers a partial third completion intent"],
+] as const) {
+  it(title, { timeout: 1_380_000 }, () => rehearseThirdSelectedLoad(scenario));
+}
 async function stopThirdSelectedLoadTestChild(
   root: string,
   script: string,
@@ -165,6 +171,8 @@ async function rehearseThirdSelectedLoad(
     | "backup-installed"
     | "backup-continuation-acquired"
     | "completion-prefix"
+    | "completion-before-intent"
+    | "completion-intent-partial"
 ) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
@@ -1191,7 +1199,11 @@ async function rehearseThirdSelectedLoad(
     expect(() =>
       inspectThirdSelectedLoadCompletion(installInput, freshStart)
     ).toThrow("INVALID_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_COMPLETION");
-    if (scenario === "completion-prefix") {
+    if (
+      scenario === "completion-prefix" ||
+      scenario === "completion-before-intent" ||
+      scenario === "completion-intent-partial"
+    ) {
       const module = pathToFileURL(
         join(
           root,
@@ -1204,11 +1216,17 @@ async function rehearseThirdSelectedLoad(
           "checkout/dist/lib/ingestion/recovery-gmail-selected-load-third-start-framing.js"
         )
       ).href;
-      const script = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(framing)});const chunks=[];for await(const c of process.stdin)chunks.push(c);const input=f.decodeThirdSelectedLoadStartFrame(Buffer.concat(chunks));await e.executeRecoveredGmailThirdSelectedLoadForTest(input.input,input.executionBaseline,"history-first-chunk");}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
+      const point =
+        scenario === "completion-prefix" ? "history-first-chunk" : scenario;
+      const script = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(framing)});const chunks=[];for await(const c of process.stdin)chunks.push(c);const input=f.decodeThirdSelectedLoadStartFrame(Buffer.concat(chunks));await e.executeRecoveredGmailThirdSelectedLoadForTest(input.input,input.executionBaseline,${JSON.stringify(point)});}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
       await stopThirdSelectedLoadTestChild(
         root,
         script,
-        "SELECTED_LOAD_TEST_HISTORY_FIRST_CHUNK",
+        scenario === "completion-prefix"
+          ? "SELECTED_LOAD_TEST_HISTORY_FIRST_CHUNK"
+          : scenario === "completion-before-intent"
+            ? "SELECTED_LOAD_TEST_COMPLETION_BEFORE_INTENT"
+            : "SELECTED_LOAD_TEST_COMPLETION_INTENT_PARTIAL",
         encodeThirdSelectedLoadStartFrame(execution)
       );
       const catalogBefore = readCanonicalSqliteLedgerReadOnly(catalogPath);
@@ -1238,10 +1256,38 @@ async function rehearseThirdSelectedLoad(
         ).inventoryGmailSelectedLoadExecution();
       const prefix = inventory();
       const intentPath = join(thirdDirectory, "completion-intent.json");
-      const intentBytes = readFileSync(intentPath);
+      const intentBytes = existsSync(intentPath)
+        ? readFileSync(intentPath)
+        : undefined;
+      const intentStage = intentPath + "-stage";
+      const candidateNames = existsSync(intentStage)
+        ? readdirSync(intentStage)
+        : [];
+      const candidatePath =
+        candidateNames.length === 1
+          ? join(intentStage, candidateNames[0]!)
+          : undefined;
+      const candidateBytes = candidatePath
+        ? readFileSync(candidatePath)
+        : undefined;
+      const candidateIdentity = candidatePath
+        ? lstatSync(candidatePath)
+        : undefined;
+      if (scenario === "completion-before-intent") {
+        expect(intentBytes).toBeUndefined();
+        expect(existsSync(intentStage)).toBe(false);
+      } else if (scenario === "completion-intent-partial") {
+        expect(intentBytes).toBeUndefined();
+        expect(candidateNames).toHaveLength(1);
+        expect(candidateBytes!.length).toBe(32);
+      } else expect(intentBytes).toBeDefined();
       const chunkPath = join(thirdDirectory, "history-catalog-000.bin");
-      const chunkBytes = readFileSync(chunkPath);
-      const chunkIdentity = lstatSync(chunkPath);
+      const chunkBytes = existsSync(chunkPath)
+        ? readFileSync(chunkPath)
+        : undefined;
+      const chunkIdentity = chunkBytes ? lstatSync(chunkPath) : undefined;
+      if (scenario === "completion-prefix") expect(chunkBytes).toBeDefined();
+      else expect(chunkBytes).toBeUndefined();
       const snapshotBytes = readFileSync(installerBackupPath);
       const snapshotIdentity = lstatSync(installerBackupPath);
       const reportPath = join(
@@ -1314,6 +1360,28 @@ async function rehearseThirdSelectedLoad(
         unlinkSync(unexpected);
       }
       expect(inventory()).toEqual(prefix);
+      if (candidatePath && candidateBytes) {
+        const tampered = Buffer.from(candidateBytes);
+        tampered[0] = tampered[0]! ^ 1;
+        writeFileSync(candidatePath, tampered);
+        try {
+          const changed = inventory();
+          const refused = run(recoverCommand, startArgs);
+          expect(refused.status).toBe(1);
+          expect(refused.stdout).toBe("");
+          expect(inventory()).toEqual(changed);
+          expect(readFileSync(candidatePath)).toEqual(tampered);
+          expect(
+            readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
+          ).toEqual(journalBefore);
+          expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+            catalogBefore
+          );
+        } finally {
+          writeFileSync(candidatePath, candidateBytes);
+        }
+        expect(inventory()).toEqual(prefix);
+      }
       const completed = success(recoverCommand, startArgs);
       expect(completed).toMatchObject({
         status: "selected-load-complete",
@@ -1324,9 +1392,19 @@ async function rehearseThirdSelectedLoad(
         activationAllowed: false,
       });
       expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(true);
-      expect(readFileSync(intentPath)).toEqual(intentBytes);
-      expect(readFileSync(chunkPath)).toEqual(chunkBytes);
-      expect(lstatSync(chunkPath).ino).toBe(chunkIdentity.ino);
+      const settledIntent = readFileSync(intentPath);
+      if (intentBytes) expect(settledIntent).toEqual(intentBytes);
+      if (candidateBytes) {
+        expect(settledIntent.subarray(0, candidateBytes.length)).toEqual(
+          candidateBytes
+        );
+        expect(lstatSync(intentPath).ino).toBe(candidateIdentity!.ino);
+        expect(readdirSync(intentStage)).toEqual([]);
+      }
+      if (chunkBytes) {
+        expect(readFileSync(chunkPath)).toEqual(chunkBytes);
+        expect(lstatSync(chunkPath).ino).toBe(chunkIdentity!.ino);
+      }
       expect(readFileSync(installerBackupPath)).toEqual(snapshotBytes);
       expect(lstatSync(installerBackupPath).ino).toBe(snapshotIdentity.ino);
       expect(readFileSync(reportPath)).toEqual(reportBytes);

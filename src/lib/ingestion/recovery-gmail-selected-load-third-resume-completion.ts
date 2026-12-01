@@ -30,7 +30,7 @@ export function proveThirdSelectedLoadResumeCompletion(input: {
   >;
   start: ReturnType<typeof readThirdSelectedLoadPlanFromHistory>;
   executionBaseline: Buffer;
-  completion: SelectedLoadCompletionIntent;
+  completion: Pick<SelectedLoadCompletionIntent, "owner">;
   releasedJournal: Buffer;
   catalog: ReturnType<typeof readCanonicalSqliteLedgerReadOnly>;
   commitTime: number;

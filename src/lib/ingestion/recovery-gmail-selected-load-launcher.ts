@@ -762,6 +762,7 @@ async function runOperatorThirdSelectedLoad(
       [executorPath, version + " = 1"],
       [framingPath, "recoveryGmailThirdStartFramingVersion = 1"],
     ]);
+    let workerVersion: string = version;
     try {
       return inspectThirdSelectedLoadCompletion(
         input.input,
@@ -769,14 +770,23 @@ async function runOperatorThirdSelectedLoad(
       );
     } catch {
       if (recovery) {
-        const { report } = readThirdSelectedLoadCompletionEvidence(
-          input.input,
-          input.executionBaseline
-        );
+        const { report, completionPending } =
+          readThirdSelectedLoadCompletionEvidence(
+            input.input,
+            input.executionBaseline
+          );
         if (report.lease.status === "active")
           throw Error("RECOVERY_GMAIL_SELECTED_LOAD_LEASE_ACTIVE");
-        if (report.status !== "completion-pending")
+        if (report.status !== "completion-pending" || !completionPending)
           throw Error("INVALID_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_COMPLETION");
+        if (completionPending.intent.state !== "settled") {
+          const required =
+            "recoveryGmailThirdSelectedLoadCompletionIntentRepairVersion";
+          verifyRetainedSelectedLoadCapabilities(prior, [
+            [executorPath, required + " = 1"],
+          ]);
+          workerVersion = required;
+        }
       } else {
         const start = inspectInstalledThirdSelectedLoadExecutionBaseline(
           input.input,
@@ -799,7 +809,7 @@ async function runOperatorThirdSelectedLoad(
       try {
         const executor = await import(${JSON.stringify(entry)});
         const framing = await import(${JSON.stringify(framing)});
-        if (executor[${JSON.stringify(version)}] !== 1 || framing.recoveryGmailThirdStartFramingVersion !== 1) throw Error('RECOVERY_GMAIL_SELECTED_LOAD_UNSUPPORTED_RUNTIME');
+        if (executor[${JSON.stringify(workerVersion)}] !== 1 || framing.recoveryGmailThirdStartFramingVersion !== 1) throw Error('RECOVERY_GMAIL_SELECTED_LOAD_UNSUPPORTED_RUNTIME');
         let size = 0;
         for await (const chunk of process.stdin) { if ((size += chunk.length) > ${maxThirdSelectedLoadStartFrameBytes}) throw Error('INVALID_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_START_FRAME'); chunks.push(chunk); }
         frame = Buffer.concat(chunks, size);
