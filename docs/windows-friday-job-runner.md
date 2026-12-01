@@ -166,7 +166,13 @@ The wake archives the same retained receipt selection used by load and
 reports a separate archive status. Exact path and source identifiers are
 recorded in the private audit beside the operator store. The wake's normal
 report contains only the archive status and any safe reason. An empty
-retained selection leaves the archive and audit untouched.
+retained selection leaves the archive and audit untouched. Both the scheduled
+wake and offline `load-retained` command exit with code 1 when the archive
+needs attention. The JSON still reports the load outcome and counts. For
+example, `status: "loaded"` paired with `archive.status: "needs-attention"`
+means the load is committed and the archive requires review. Resolve the
+reported archive condition and replay the same retained receipt to finish
+the archive. The load reuses its existing journal and ledger effects.
 
 The budget limits the mailbox worker and its descendants. Normal load uses
 the existing private writer controls. Use the offline load command when the
