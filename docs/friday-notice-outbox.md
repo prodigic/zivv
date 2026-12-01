@@ -95,3 +95,21 @@ A different credential in an already provisioned store requires review.
 
 Verify the approved grant and mailbox identity during a controlled delivery
 rehearsal before enabling the task.
+
+## Find unresolved notices for an edition
+
+Supply the private `outboxDirectory`, exact Friday `editionId`, and an empty
+`afterKey` to review the first page.
+
+```powershell
+Get-Content -Raw -LiteralPath "$privateNoticeReviewInput" |
+  node scripts/friday-notices.js list-unresolved
+```
+
+Each page lists up to 100 pending or delivery-unknown notices in key order.
+Use a non-null `nextAfterKey` as the next `afterKey`. Start a new review from
+an empty cursor to see notices that may have arrived during paging. The
+review output contains the exact notice key, kind, status and stage when
+applicable. Keep the output private. This command opens an existing outbox
+read-only and acquires no claim. Use the exact key of a reviewed notice for
+the existing delivery or reconciliation command.

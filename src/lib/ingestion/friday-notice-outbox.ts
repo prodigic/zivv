@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import {
   planFridayMonitorNotice,
   type FridayMonitorEvaluation,
@@ -24,6 +24,7 @@ export interface FridayNoticeOutboxRecord {
 }
 
 const applicationId = 0x5a564e4f;
+const noticeReviewPageSize = 100;
 const schema = `CREATE TABLE friday_notice (
   key TEXT PRIMARY KEY NOT NULL CHECK(length(key) <= 96),
   notice_json TEXT NOT NULL CHECK(length(notice_json) <= 256),
@@ -124,6 +125,73 @@ function settings(database: DatabaseSync) {
   };
 }
 
+function assertNoticeSchema(database: DatabaseSync): void {
+  const current = settings(database);
+  const objects = schemaObjects(database);
+  if (
+    current.id !== applicationId ||
+    current.version !== 1 ||
+    objects.length !== 1 ||
+    objects[0].type !== "table" ||
+    objects[0].name !== "friday_notice" ||
+    objects[0].sql !== schema
+  )
+    return invalid();
+}
+
+function readNoticeRecord(
+  key: string,
+  row: Record<string, SQLOutputValue>
+): FridayNoticeOutboxRecord {
+  const notice = noticeFromJson(key, row.notice_json);
+  const { status, attempt_id: attemptId, receipt_sha256: receiptSha256 } = row;
+  if (status === "pending" && attemptId === null && receiptSha256 === null)
+    return { notice, status, attemptId, receiptSha256 };
+  if (!validAttempt(attemptId)) return invalid();
+  if (status === "delivery-unknown" && receiptSha256 === null)
+    return { notice, status, attemptId, receiptSha256 };
+  if (status === "sent" && validReceipt(receiptSha256))
+    return { notice, status, attemptId, receiptSha256 };
+  return invalid();
+}
+
+/** List a bounded page of exact-edition rows for private operator review. */
+export function listUnresolvedFridayNotices(
+  database: DatabaseSync,
+  editionId: string,
+  afterKey: string
+) {
+  fridayDeliveryTimes(editionId);
+  const prefix = "friday/" + editionId + "/";
+  if (afterKey !== "" && (!validKey(afterKey) || !afterKey.startsWith(prefix)))
+    return invalid();
+  assertNoticeSchema(database);
+  // The character after slash is the upper bound for this edition prefix.
+  const exclusiveEnd = prefix.slice(0, -1) + "0";
+  const rows = database
+    .prepare(
+      "SELECT key, notice_json, status, attempt_id, receipt_sha256 FROM friday_notice WHERE key > ? AND key < ? AND status <> 'sent' ORDER BY key LIMIT ?"
+    )
+    .all(afterKey || prefix, exclusiveEnd, noticeReviewPageSize + 1);
+  const notices = rows.slice(0, noticeReviewPageSize).map((row) => {
+    const key = row.key;
+    if (!validKey(key) || !key.startsWith(prefix)) return invalid();
+    const { notice, status } = readNoticeRecord(key, row);
+    return {
+      noticeKey: key,
+      kind: notice.kind,
+      status,
+      ...(notice.kind === "run-attention" ? { stage: notice.stage } : {}),
+    };
+  });
+  return {
+    editionId,
+    notices,
+    nextAfterKey:
+      rows.length > noticeReviewPageSize ? notices.at(-1)!.noticeKey : null,
+  };
+}
+
 function write<T>(database: DatabaseSync, operation: () => T): T {
   configureDurableWrites(database);
   database.exec("BEGIN IMMEDIATE");
@@ -164,17 +232,7 @@ export class FridayNoticeOutbox {
   constructor(database: DatabaseSync) {
     this.#database = database;
     configureDurableWrites(database);
-    const current = settings(database);
-    const objects = schemaObjects(database);
-    if (
-      current.id !== applicationId ||
-      current.version !== 1 ||
-      objects.length !== 1 ||
-      objects[0].type !== "table" ||
-      objects[0].name !== "friday_notice" ||
-      objects[0].sql !== schema
-    )
-      return invalid();
+    assertNoticeSchema(database);
   }
 
   /** Record only the signed evidence supplied by the configured independent observer. */
@@ -218,20 +276,7 @@ export class FridayNoticeOutbox {
       )
       .get(key);
     if (!row) return null;
-    const notice = noticeFromJson(key, row.notice_json);
-    const {
-      status,
-      attempt_id: attemptId,
-      receipt_sha256: receiptSha256,
-    } = row;
-    if (status === "pending" && attemptId === null && receiptSha256 === null)
-      return { notice, status, attemptId, receiptSha256 };
-    if (!validAttempt(attemptId)) return invalid();
-    if (status === "delivery-unknown" && receiptSha256 === null)
-      return { notice, status, attemptId, receiptSha256 };
-    if (status === "sent" && validReceipt(receiptSha256))
-      return { notice, status, attemptId, receiptSha256 };
-    return invalid();
+    return readNoticeRecord(key, row);
   }
 
   claim(key: string): FridayNoticeOutboxRecord | null {
