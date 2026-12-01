@@ -15,6 +15,7 @@ import { verifySelectedLoadResult } from "../../lib/ingestion/recovery-gmail-sel
 import { inspectSelectedLoadInterruption } from "../../lib/ingestion/recovery-gmail-selected-load-interruption-inspection.js";
 import { openPreparedRuntimeForAdmission } from "../../lib/ingestion/recovery-runtime.js";
 import { proveSelectedLoadPhysicalDelta } from "../../lib/ingestion/recovery-gmail-selected-physical-delta.js";
+import { selectedLoadCompletionIntentFilename } from "../../lib/ingestion/recovery-gmail-selected-load-paths.js";
 import { sha256 } from "../../lib/ingestion/steve-preflight.js";
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -492,12 +493,16 @@ it("replays a durable result after a retry worker dies before lease release", as
       },
       key: fixture.input.recoveryKey,
     });
+    const loadPath = "recovery-gmail-load/" + installed.runId;
+    const completionPath =
+      loadPath + "/" + selectedLoadCompletionIntentFilename;
     const reconstructedEntries = reconstructSelectedLoadResumeInventory({
       observedEntries: completedEntries.filter(
         (entry) =>
-          !entry.path.startsWith(
-            "recovery-gmail-load/" + installed.runId + "/history-"
-          )
+          !entry.path.startsWith(loadPath + "/history-") &&
+          entry.path !== completionPath &&
+          entry.path !== completionPath + "-stage" &&
+          !entry.path.startsWith(completionPath + "-stage/")
       ),
       originalEntries: executionEvidence.entries,
       preResumeSnapshot: changedFiles.snapshot,

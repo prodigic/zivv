@@ -13,6 +13,7 @@ import {
 import {
   observeSelectedLoadAdmissionTail,
   selectedLoadAdmissionTailPaths,
+  type SelectedLoadAdmissionTail,
 } from "./recovery-gmail-selected-load-admission-tail.js";
 import {
   readNextSelectedLoadAdmissionForInstallation,
@@ -70,6 +71,7 @@ import {
 import {
   openPreparedRuntimeForAdmission,
   type RecoveryRuntimeEntry,
+  type RecoveryRuntimeInput,
 } from "./recovery-runtime.js";
 import {
   readRecoveryGmailHostForLoadInstallation,
@@ -85,6 +87,28 @@ import {
   encodeRecoveryGmailSelectedLoadFrame,
   decodeRecoveryGmailSelectedLoadFrame,
 } from "./recovery-gmail-selected-load-framing.js";
+import {
+  assertThirdSelectedLoadCommittedRollbackContinuationCurrent,
+  maxThirdSelectedLoadCommittedRollbackContinuationBytes,
+} from "./recovery-gmail-selected-load-third-committed-rollback-continuation.js";
+import { readThirdSelectedLoadCommittedRollbackEvidence } from "./recovery-gmail-selected-load-third-rollback-committed.js";
+import { readThirdSelectedLoadAdmissionForInstallation } from "./recovery-gmail-selected-load-third-admission.js";
+import {
+  inspectThirdSelectedLoadCompletion,
+  readThirdSelectedLoadCompletionEvidence,
+} from "./recovery-gmail-selected-load-third-completion.js";
+import { readThirdSelectedLoadStartForInstallation } from "./recovery-gmail-selected-load-third-start.js";
+import {
+  decodeThirdSelectedLoadStartFrame,
+  encodeThirdSelectedLoadStartFrame,
+  type RecoveryGmailThirdSelectedLoadStartFrameInput,
+} from "./recovery-gmail-selected-load-third-start-framing.js";
+import { observeThirdSelectedLoadStartTail } from "./recovery-gmail-selected-load-third-start-tail.js";
+import {
+  decodeRecoveryGmailThirdSelectedLoadFrame,
+  encodeRecoveryGmailThirdSelectedLoadFrame,
+  type RecoveryGmailThirdSelectedLoadFrameInput,
+} from "./recovery-gmail-selected-load-third-framing.js";
 import { proveRecoveryGmailSelectedLoadBaseline } from "./recovery-gmail-selected-load-proof.js";
 import {
   createSelectedGmailLoadEffectPlan,
@@ -97,7 +121,9 @@ import {
   installRecoveryIntent,
   secureOperatorDirectory,
   inspectRecoveryInstalledFile,
+  readRecoveryInstalledFile,
   installRecoveredBackupKey,
+  loadBackupKey,
   validateRecoveredBackupKeyBytes,
   decryptLedgerSnapshot,
 } from "./encrypted-backup.js";
@@ -116,8 +142,71 @@ import {
   type WeeklyJournalRecoverySnapshot,
 } from "./weekly-run-journal.js";
 import { sha256 } from "./steve-preflight.js";
+import {
+  decodeThirdSelectedLoadBackupContinuationFrame,
+  encodeThirdSelectedLoadBackupContinuationFrame,
+  type RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput,
+} from "./recovery-gmail-selected-load-third-backup-continuation-framing.js";
+import {
+  decodeThirdSelectedLoadBackupNextFenceFrame,
+  encodeThirdSelectedLoadBackupNextFenceFrame,
+  type RecoveryGmailThirdSelectedLoadBackupNextFenceFrameInput,
+} from "./recovery-gmail-selected-load-third-backup-next-fence-framing.js";
+import {
+  assertThirdSelectedLoadBackupNextFenceCurrent,
+  maxThirdSelectedLoadBackupNextFenceBytes,
+} from "./recovery-gmail-selected-load-third-backup-next-fence.js";
+import {
+  assertThirdSelectedLoadBackupContinuationCurrent,
+  maxThirdSelectedLoadBackupContinuationBytes,
+} from "./recovery-gmail-selected-load-third-backup-continuation.js";
+import {
+  readThirdSelectedLoadAcquiredRetryEvidence,
+  readThirdSelectedLoadBackupInterruptionEvidence,
+  readThirdSelectedLoadBackupNextFenceExecutionEvidence,
+  readThirdSelectedLoadInterruptionEvidence,
+  readThirdSelectedLoadRollbackEvidence,
+  readThirdSelectedLoadRollbackNextFenceExecutionEvidence,
+} from "./recovery-gmail-selected-load-third-gap.js";
+import {
+  assertThirdSelectedLoadRollbackNextFenceCurrent,
+  maxThirdSelectedLoadRollbackNextFenceBytes,
+} from "./recovery-gmail-selected-load-third-rollback-next-fence.js";
+import { assertThirdSelectedLoadRollbackCurrent } from "./recovery-gmail-selected-load-third-rollback-tail.js";
+import {
+  decodeThirdSelectedLoadResumeFrame,
+  encodeThirdSelectedLoadResumeFrame,
+  type RecoveryGmailThirdSelectedLoadResumeFrameInput,
+} from "./recovery-gmail-selected-load-third-resume-framing.js";
+import {
+  maxThirdSelectedLoadResumeIntentBytes,
+  thirdSelectedLoadResumeGap,
+  verifyThirdSelectedLoadResumeIntent,
+} from "./recovery-gmail-selected-load-third-resume-intent.js";
+import {
+  decodeThirdSelectedLoadSuccessorFrame,
+  encodeThirdSelectedLoadSuccessorFrame,
+  type RecoveryGmailThirdSelectedLoadSuccessorFrameInput,
+} from "./recovery-gmail-selected-load-third-successor-framing.js";
+import {
+  assertThirdSelectedLoadRetrySuccessorCurrent,
+  maxThirdSelectedLoadRetrySuccessorBytes,
+  verifyThirdSelectedLoadRetrySuccessor,
+} from "./recovery-gmail-selected-load-third-retry-successor.js";
 
 export const recoveryGmailSelectedLoadExecutorVersion = 1;
+export const recoveryGmailThirdSelectedLoadInstallerVersion = 1;
+export const recoveryGmailThirdSelectedLoadExecutorVersion = 1;
+export const recoveryGmailThirdSelectedLoadCompletionRepairVersion = 1;
+export const recoveryGmailThirdSelectedLoadCompletionIntentRepairVersion = 1;
+export const recoveryGmailThirdSelectedLoadResumeVersion = 1;
+export const recoveryGmailThirdSelectedLoadRollbackVersion = 1;
+export const recoveryGmailThirdSelectedLoadRollbackNextFenceVersion = 1;
+export const recoveryGmailThirdSelectedLoadCommittedRollbackContinuationVersion = 1;
+export const recoveryGmailThirdSelectedLoadSuccessorVersion = 1;
+export const recoveryGmailThirdSelectedLoadBackupContinuationVersion = 1;
+export const recoveryGmailThirdSelectedLoadBackupNextFenceVersion = 1;
+export const recoveryGmailThirdStartInstallerVersion = 1;
 const production = "prodigic/zivv/production";
 const sqlFiles = /^operator\/(?:ledger|weekly-runs)\.sqlite(?:-wal|-shm)?$/;
 const keyName =
@@ -132,6 +221,7 @@ interface Scope {
   chunkPauseTest?:
     | "linked"
     | "partial"
+    | "intent-flushed"
     | "intent-linked"
     | "lease-acquired"
     | "successor-linked"
@@ -140,12 +230,17 @@ interface Scope {
     | "catalog-committed"
     | "rollback-catalog-committed"
     | "backup-flushed"
+    | "third-backup-flushed"
+    | "third-backup-installed"
+    | "third-backup-installed-release"
+    | "third-backup-adopted"
     | "backup-settled-before-intent"
     | "history-first-chunk"
     | "completion-before-intent"
     | "completion-intent-partial";
   evidenceGuard?: boolean;
-  nextAdmission?: { target: string; stage: string; bytes: Buffer };
+  readOnlyCatalog?: true;
+  fixedEvidence?: { target: string; stage: string; bytes: Buffer };
   successor?: { path: string };
   incompleteSnapshot?: {
     path: string;
@@ -162,6 +257,7 @@ interface Scope {
   finish?: (state: WeeklyRunState, snapshot: Buffer) => Promise<void>;
   assertCompletionFiles?: () => void;
   active: boolean;
+  notBefore?: number;
   deadline: number;
   startedAt: number;
   root: string;
@@ -199,7 +295,11 @@ function fail(): never {
 }
 function current(): Scope | undefined {
   const scope = scopes.getStore();
-  if (scope && (!scope.active || Date.now() >= scope.deadline)) fail();
+  if (scope) {
+    const now = Date.now();
+    if (!scope.active || now < (scope.notBefore ?? 0) || now >= scope.deadline)
+      fail();
+  }
   return scope;
 }
 export function hasSelectedGmailLoadExecution(): boolean {
@@ -371,6 +471,21 @@ export function selectedGmailLoadCatalogBeforeCommit(path: string): void {
     throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
   }
 }
+/** Fixed native test stop after a completed effect but before its journal artifact. */
+export function selectedGmailLoadTestAfterEffect(stage: string): void {
+  const scope = scopes.getStore();
+  if (
+    scope?.chunkPauseTest !== "third-backup-installed-release" ||
+    stage !== "load"
+  )
+    return;
+  if (!current() || scope.phase !== "run" || scope.generation !== 4)
+    return fail();
+  scope.assertCurrent();
+  process.stdout.write("SELECTED_LOAD_TEST_THIRD_BACKUP_INSTALLED\n");
+  throw Error("SELECTED_LOAD_TEST_RELEASE_AFTER_EFFECT");
+}
+
 /** Called only at the normal runner's fenced completion barrier. No writer handle escapes. */
 export async function completeSelectedGmailLoad(
   state: WeeklyRunState
@@ -410,6 +525,7 @@ export function selectedGmailLoadCatalogWrite(
   const scope = current();
   if (!scope) return;
   if (
+    scope.readOnlyCatalog ||
     initialize ||
     !canonical ||
     resolve(path) !== join(scope.operator, "ledger.sqlite") ||
@@ -701,18 +817,19 @@ export function selectedGmailLoadFile(
   if (!scope) return false;
   scope.assertCurrent();
   const absolute = resolve(path);
-  if (scope.nextAdmission) {
+  if (scope.fixedEvidence) {
     if (scope.phase !== "evidence" || !scope.evidenceGuard) return fail();
-    const { target, stage, bytes: expected } = scope.nextAdmission;
+    const { target, stage, bytes: expected } = scope.fixedEvidence;
     if (effect === "directory") {
       if (!scope.directories.has(absolute)) return fail();
       return true;
     }
+    const name = basename(absolute);
+    const targetName = basename(target);
     const candidate =
       dirname(absolute) === stage &&
-      /^admission\.json(?:\.\d+\.[a-f0-9]{16}\.tmp){1,2}$/.test(
-        basename(absolute)
-      );
+      name.startsWith(targetName + ".") &&
+      /^(?:\.\d+\.[a-f0-9]{16}\.tmp){1,2}$/.test(name.slice(targetName.length));
     if (
       (!candidate && absolute !== target) ||
       !bytes?.equals(expected) ||
@@ -931,11 +1048,40 @@ export function observeSelectedGmailLoadFile(
     throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
   }
   if (
+    scope.phase === "run" &&
+    scope.generation === 4 &&
+    scope.readOnlyCatalog &&
+    resolve(path) ===
+      join(scope.root, "data/ingestion/backups/ledger.snapshot.enc") &&
+    ((scope.chunkPauseTest === "third-backup-flushed" && point === "flushed") ||
+      (scope.chunkPauseTest === "third-backup-installed" &&
+        point === "published"))
+  ) {
+    const marker =
+      point === "flushed"
+        ? "SELECTED_LOAD_TEST_THIRD_BACKUP_FLUSHED"
+        : "SELECTED_LOAD_TEST_THIRD_BACKUP_INSTALLED";
+    process.stdout.write(marker + "\n");
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
+    throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
+  }
+  if (
     scope.chunkPauseTest === "linked" &&
     point === "linked" &&
     resolve(path) === join(scope.directory, "resume-snapshot-000.bin")
   ) {
     process.stdout.write("SELECTED_LOAD_TEST_CHUNK_LINKED\n");
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
+    throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
+  }
+  if (
+    scope.chunkPauseTest === "intent-flushed" &&
+    point === "flushed" &&
+    dirname(resolve(path)) ===
+      join(scope.directory, "resume-intent.json-stage") &&
+    basename(path).startsWith("resume-intent.json.")
+  ) {
+    process.stdout.write("SELECTED_LOAD_TEST_INTENT_FLUSHED\n");
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);
     throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
   }
@@ -1398,6 +1544,140 @@ function prepareSelectedLoadNext(
   };
 }
 
+interface ThirdSelectedLoadStart {
+  input: RecoveryGmailThirdSelectedLoadFrameInput;
+  executionBaseline: Buffer;
+}
+
+function prepareSelectedLoadThird(
+  prior: RecoveryGmailSelectedLoadInstallationInput,
+  request: ThirdSelectedLoadStart
+) {
+  const { input, executionBaseline } = request;
+  const { baseline, record, tail, effective, presence } =
+    readThirdSelectedLoadStartForInstallation(input, executionBaseline);
+  if (
+    presence !== "installed" ||
+    effective.catalog.generation !== 3 ||
+    baseline.generation !== 3 ||
+    baseline.completedPrefixSha256 !== record.completedPrefixSha256 ||
+    baseline.runId !== record.runId
+  )
+    return fail();
+  const opened = openPreparedRuntimeForAdmission(prior);
+  if (opened.receiptSha256 !== baseline.preparedReceiptSha256) return fail();
+  const root = resolve(prior.destination);
+  const entries = opened.inventoryGmailSelectedLoadExecution();
+  const start = observeThirdSelectedLoadStartTail(
+    root,
+    entries,
+    tail,
+    executionBaseline,
+    prior.recoveryKey
+  );
+  if (start.presence !== "installed") return fail();
+  same(start.beforeStart, effective.entries);
+  const { directory, stage, target, base } = selectedLoadAdmissionTailPaths(
+    root,
+    record.runId
+  );
+  const executionPath = join(directory, "execution-baseline.json");
+  const predecessorPrefixes = baseline.entries
+    .filter(
+      ({ path, kind }) =>
+        kind === "directory" &&
+        /^recovery-gmail-load\/[a-f0-9]{64}$/.test(path) &&
+        path !== base
+    )
+    .map(({ path }) => path);
+  const reportPath =
+    "checkout/data/ingestion/reports/" +
+    sha256(effective.plan.receipt.importRunId) +
+    ".json";
+  if (
+    predecessorPrefixes.length !== 2 ||
+    baseline.entries.some(({ path }) => path === reportPath)
+  )
+    return fail();
+  return {
+    kind: "third" as const,
+    ...effective,
+    entries,
+    opened,
+    directory,
+    executionBaseline,
+    startedAtEpochMs: baseline.startedAtEpochMs,
+    predecessorPrefixes,
+    admissionSha256: baseline.admissionSha256,
+    priorLoadFamilySha256: baseline.completedPrefixSha256,
+    readonlyFiles: new Map([
+      [target, Buffer.from(input.admission)],
+      [executionPath, Buffer.from(executionBaseline)],
+    ]),
+    readonlyDirectories: new Set([
+      dirname(directory),
+      directory,
+      dirname(stage),
+      stage,
+      executionPath + "-stage",
+    ]),
+  };
+}
+
+/** Called within the journal and catalog guards with a freshly read inventory. */
+function adoptSelectedLoadBackupStage(input: {
+  destination: string;
+  entries: RecoveryRuntimeEntry[];
+  catalog: IngestionLedger;
+  key: Buffer;
+  inheritedBackup: Buffer;
+  staged: NonNullable<ReturnType<typeof observeNextSelectedLoadBackupStage>>;
+}) {
+  const { destination, entries, catalog, key, inheritedBackup, staged } = input;
+  const observed = observeNextSelectedLoadBackupStage({
+    root: destination,
+    entries,
+    catalog,
+    key,
+    inheritedBackup: true,
+  });
+  const source = join(destination, staged.entry.path);
+  const destinationPath = join(destination, staged.target.path);
+  if (
+    !observed ||
+    !observed.bytes.equals(staged.bytes) ||
+    !readFileSync(destinationPath).equals(inheritedBackup)
+  )
+    return fail();
+  same(observed.entry, staged.entry);
+  same(observed.target, staged.target);
+  same(observed.candidateIdentity, staged.candidateIdentity);
+  same(observed.targetIdentity, staged.targetIdentity);
+  const scope = current();
+  if (scope?.phase !== "evidence" || !scope.evidenceGuard) return fail();
+  renameSync(source, destinationPath);
+  if (process.platform !== "win32") {
+    const handle = openSync(dirname(destinationPath), "r");
+    try {
+      fsyncSync(handle);
+    } finally {
+      closeSync(handle);
+    }
+  }
+  const stat = lstatSync(destinationPath);
+  if (
+    !stat.isFile() ||
+    stat.isSymbolicLink() ||
+    stat.nlink !== 1 ||
+    stat.dev !== staged.candidateIdentity.dev ||
+    stat.ino !== staged.candidateIdentity.ino ||
+    !readFileSync(destinationPath).equals(staged.bytes) ||
+    lstatSync(source, { throwIfNoEntry: false })
+  )
+    return fail();
+  return { ...staged.entry, path: staged.target.path };
+}
+
 async function finishSelectedLoadWithWeeklyRunner(
   scope: Scope,
   opened: ReturnType<typeof openPreparedRuntimeForAdmission>,
@@ -1469,7 +1749,8 @@ async function executeSelectedLoad(
     | "history-first-chunk"
     | "completion-before-intent"
     | "completion-intent-partial",
-  next?: NextSelectedLoadStart
+  next?: NextSelectedLoadStart,
+  third?: ThirdSelectedLoadStart
 ) {
   assertNoSelectedGmailLoadExecution();
   assertNoSelectedLoadInstallation();
@@ -1480,9 +1761,12 @@ async function executeSelectedLoad(
   let scope: Scope | undefined;
   try {
     assertRetainedSelectedLoadExecutor(runtime.destination);
-    const start = next
-      ? prepareSelectedLoadNext(input, next)
-      : prepareSelectedLoadFirst(input);
+    if (next && third) return fail();
+    const start = third
+      ? prepareSelectedLoadThird(input, third)
+      : next
+        ? prepareSelectedLoadNext(input, next)
+        : prepareSelectedLoadFirst(input);
     const {
       directory,
       opened,
@@ -1506,13 +1790,19 @@ async function executeSelectedLoad(
     const previousOwner = journal.ownership.find(
       (row) => row.scope === production
     );
-    if (start.kind === "next" && previousOwner?.expiresAtEpochMs !== 0)
+    if (start.kind !== "first" && previousOwner?.expiresAtEpochMs !== 0)
       return fail();
-    const predecessorPrefix =
-      start.kind === "next"
-        ? "recovery-gmail-load/" + start.priorRunId
-        : undefined;
-    const startedAt = Date.now();
+    const predecessorPrefixes =
+      start.kind === "third"
+        ? start.predecessorPrefixes
+        : start.kind === "next"
+          ? ["recovery-gmail-load/" + start.priorRunId]
+          : [];
+    const enteredAt = Date.now();
+    const startedAt =
+      start.kind === "third" ? start.startedAtEpochMs : enteredAt;
+    const deadline = startedAt + 180_000;
+    if (enteredAt >= deadline) return fail();
     const sqlIdentities = ["ledger.sqlite", "weekly-runs.sqlite"].map(
       (name) => {
         const path = join(operator, name),
@@ -1531,31 +1821,33 @@ async function executeSelectedLoad(
       ].join("-");
     const files = new Map<string, Buffer>();
     const execution =
-      start.kind === "first"
-        ? signSelectedLoadExecutionBaseline(
-            {
-              admissionSha256,
-              evidenceSha256: start.evidenceSha256,
-              physicalSnapshotSha256: start.physicalSnapshotSha256,
-              generation: 1,
-              startedAtEpochMs: startedAt,
-              entries,
-            },
-            input.recoveryKey
-          )
-        : signSelectedNextLoadExecutionBaseline(
-            {
-              admissionSha256,
-              catalogSha256: start.catalogSha256,
-              journalSha256: start.journalSha256,
-              priorLoadFamilySha256: start.priorLoadFamilySha256,
-              physicalSnapshotSha256: sha256(canonicalJson(entries)),
-              generation: 2,
-              startedAtEpochMs: startedAt,
-              entries,
-            },
-            input.recoveryKey
-          );
+      start.kind === "third"
+        ? start.executionBaseline
+        : start.kind === "first"
+          ? signSelectedLoadExecutionBaseline(
+              {
+                admissionSha256,
+                evidenceSha256: start.evidenceSha256,
+                physicalSnapshotSha256: start.physicalSnapshotSha256,
+                generation: 1,
+                startedAtEpochMs: startedAt,
+                entries,
+              },
+              input.recoveryKey
+            )
+          : signSelectedNextLoadExecutionBaseline(
+              {
+                admissionSha256,
+                catalogSha256: start.catalogSha256,
+                journalSha256: start.journalSha256,
+                priorLoadFamilySha256: start.priorLoadFamilySha256,
+                physicalSnapshotSha256: sha256(canonicalJson(entries)),
+                generation: 2,
+                startedAtEpochMs: startedAt,
+                entries,
+              },
+              input.recoveryKey
+            );
     files.set(join(directory, "execution-baseline.json"), execution);
     files.set(
       join(
@@ -1581,7 +1873,7 @@ async function executeSelectedLoad(
     scope = {
       active: true,
       chunkPauseTest: testPause,
-      deadline: startedAt + 180_000,
+      deadline,
       startedAt,
       root,
       operator,
@@ -1597,7 +1889,7 @@ async function executeSelectedLoad(
       ledger: structuredClone(start.catalog.ledger),
       generation: start.catalog.generation,
       priorLoadFamilySha256:
-        start.kind === "next" ? start.priorLoadFamilySha256 : undefined,
+        start.kind !== "first" ? start.priorLoadFamilySha256 : undefined,
       owner,
       fence: (previousOwner?.fence ?? 0) + 1,
       journal,
@@ -1626,9 +1918,10 @@ async function executeSelectedLoad(
             before = originalEntries.get(entry.path),
             expected = scope!.files.get(absolute);
           if (
-            predecessorPrefix &&
-            (entry.path === predecessorPrefix ||
-              entry.path.startsWith(predecessorPrefix + "/"))
+            predecessorPrefixes.some(
+              (prefix) =>
+                entry.path === prefix || entry.path.startsWith(prefix + "/")
+            )
           ) {
             if (!before || canonicalJson(before) !== canonicalJson(entry))
               fail();
@@ -1704,7 +1997,7 @@ async function executeSelectedLoad(
           execution,
           join(directory, "execution-baseline.json-stage")
         );
-      if (start.kind === "next") {
+      if (start.kind !== "first") {
         const journalPath = join(operator, "weekly-runs.sqlite");
         const guard = new DatabaseSync(journalPath, { timeout: 10000 });
         scope!.evidenceGuard = true;
@@ -1722,7 +2015,7 @@ async function executeSelectedLoad(
             async () => {
               same(opened.inventoryGmailSelectedLoadExecution(), entries);
               scope!.assertCurrent();
-              install();
+              if (start.kind === "next") install();
             }
           );
           if (
@@ -1741,9 +2034,18 @@ async function executeSelectedLoad(
         }
       } else install();
       scope!.phase = "key";
-      installRecoveredBackupKey(operator, input.recoveryKey, {
-        stagingDirectory: scope!.keyStage,
-      });
+      if (start.kind === "third") {
+        const existingKey = loadBackupKey(operator);
+        try {
+          if (!existingKey.equals(input.recoveryKey)) return fail();
+        } finally {
+          existingKey.fill(0);
+        }
+      } else {
+        installRecoveredBackupKey(operator, input.recoveryKey, {
+          stagingDirectory: scope!.keyStage,
+        });
+      }
       scope!.assertCurrent();
       return finishSelectedLoadWithWeeklyRunner(scope!, opened, {
         admissionSha256,
@@ -1766,6 +2068,832 @@ export function executeRecoveredGmailSelectedLoad(
 ) {
   return executeSelectedLoad(input);
 }
+async function executeThirdSelectedLoad(
+  supplied: RecoveryGmailThirdSelectedLoadFrameInput,
+  signedStart: Buffer,
+  testPause?:
+    | "catalog-before-commit"
+    | "catalog-committed"
+    | "history-first-chunk"
+    | "completion-before-intent"
+    | "completion-intent-partial"
+) {
+  if (
+    !Buffer.isBuffer(signedStart) ||
+    !signedStart.length ||
+    signedStart.length > 16 * 1024 * 1024
+  )
+    return fail();
+  const executionBaseline = Buffer.from(signedStart);
+  let wire: Buffer | undefined;
+  let input: RecoveryGmailThirdSelectedLoadFrameInput | undefined;
+  try {
+    wire = encodeRecoveryGmailThirdSelectedLoadFrame(supplied);
+    input = decodeRecoveryGmailThirdSelectedLoadFrame(wire);
+    return await executeSelectedLoad(input.family.prior, testPause, undefined, {
+      input,
+      executionBaseline,
+    });
+  } finally {
+    executionBaseline.fill(0);
+    input?.family.prior.recoveryKey.fill(0);
+    input?.family.admission.fill(0);
+    input?.admission.fill(0);
+    wire?.fill(0);
+  }
+}
+
+/** Execute one settled, still-unmutated third start through the fixed runner. */
+export function executeRecoveredGmailThirdSelectedLoad(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  signedStart: Buffer
+) {
+  return executeThirdSelectedLoad(input, signedStart);
+}
+
+/** Test fixture pause after the durable catalog commit or first history chunk. */
+export function executeRecoveredGmailThirdSelectedLoadForTest(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  signedStart: Buffer,
+  point:
+    | "catalog-before-commit"
+    | "catalog-committed"
+    | "history-first-chunk"
+    | "completion-before-intent"
+    | "completion-intent-partial" = "catalog-committed"
+) {
+  if (
+    point !== "catalog-before-commit" &&
+    point !== "catalog-committed" &&
+    point !== "history-first-chunk" &&
+    point !== "completion-before-intent" &&
+    point !== "completion-intent-partial"
+  )
+    return fail();
+  return executeThirdSelectedLoad(input, signedStart, point);
+}
+
+/** Finish an authenticated third completion and release only its expired owner. */
+export async function recoverThirdSelectedLoadCompletion(
+  supplied: RecoveryGmailThirdSelectedLoadStartFrameInput
+) {
+  assertNoSelectedGmailLoadExecution();
+  assertNoSelectedLoadInstallation();
+  assertNoRecoveredGmailCapture();
+  const wire = encodeThirdSelectedLoadStartFrame(supplied);
+  let decoded: RecoveryGmailThirdSelectedLoadStartFrameInput | undefined;
+  try {
+    decoded = decodeThirdSelectedLoadStartFrame(wire);
+    const { input, executionBaseline } = decoded;
+    const { selector: _selector, ...runtime } = input.family.prior;
+    assertRetainedSelectedLoadExecutor(runtime.destination);
+    const evidence = readThirdSelectedLoadCompletionEvidence(
+      input,
+      executionBaseline
+    );
+    if (evidence.report.lease.status === "active")
+      throw Error("RECOVERY_GMAIL_SELECTED_LOAD_LEASE_ACTIVE");
+    if (evidence.completionPending) {
+      const { proof, plan, catalog } = evidence.effective;
+      await settleSelectedLoadCompletion(
+        runtime,
+        evidence,
+        proof,
+        plan,
+        catalog.ledger,
+        { releaseExactOwner: true }
+      );
+    }
+    return inspectThirdSelectedLoadCompletion(input, executionBaseline);
+  } finally {
+    decoded?.input.family.prior.recoveryKey.fill(0);
+    decoded?.input.family.admission.fill(0);
+    decoded?.input.admission.fill(0);
+    decoded?.executionBaseline.fill(0);
+    wire.fill(0);
+  }
+}
+async function resumeThirdSelectedLoad(
+  wire: Buffer,
+  format:
+    | "resume"
+    | "rollback"
+    | "rollback-next-fence"
+    | "committed-rollback-continuation"
+    | "successor"
+    | "backup-continuation"
+    | "backup-next-fence",
+  testPause?:
+    | "intent-flushed"
+    | "intent-linked"
+    | "lease-acquired"
+    | "successor-flushed"
+    | "successor-linked"
+    | "rollback-catalog-committed"
+    | "third-backup-flushed"
+    | "third-backup-installed"
+    | "third-backup-installed-release"
+    | "third-backup-adopted"
+) {
+  let input:
+    | Omit<
+        RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput,
+        "continuation"
+      >
+    | undefined;
+  let successorBytes: Buffer | undefined;
+  let continuationBytes: Buffer | undefined;
+  let nextFenceBytes: Buffer | undefined;
+  let scope: Scope | undefined;
+  try {
+    assertNoSelectedGmailLoadExecution();
+    assertNoSelectedLoadInstallation();
+    assertNoRecoveredGmailCapture();
+    if (format === "backup-next-fence") {
+      const decoded = decodeThirdSelectedLoadBackupNextFenceFrame(wire);
+      input = decoded;
+      successorBytes = decoded.successor;
+      continuationBytes = decoded.continuation;
+      nextFenceBytes = decoded.nextFence;
+    } else if (
+      format === "backup-continuation" ||
+      format === "committed-rollback-continuation"
+    ) {
+      const decoded = decodeThirdSelectedLoadBackupContinuationFrame(wire);
+      input = decoded;
+      successorBytes = decoded.successor;
+      continuationBytes = decoded.continuation;
+    } else if (format === "successor" || format === "rollback-next-fence") {
+      const decoded = decodeThirdSelectedLoadSuccessorFrame(wire);
+      input = decoded;
+      successorBytes = decoded.successor;
+    } else {
+      input = decodeThirdSelectedLoadResumeFrame(wire);
+    }
+    const { resumeIntent, executionBaseline } = input;
+    const { prior } = input.input.family;
+    const key = prior.recoveryKey;
+    assertRetainedSelectedLoadExecutor(prior.destination);
+    const committedRollback = format === "committed-rollback-continuation";
+    const usesRollback =
+      committedRollback ||
+      format === "rollback" ||
+      format === "rollback-next-fence";
+    if (committedRollback && (!resumeIntent || !continuationBytes))
+      return fail();
+    const committedEvidence =
+      committedRollback && resumeIntent && continuationBytes
+        ? readThirdSelectedLoadCommittedRollbackEvidence(
+            input.input,
+            executionBaseline,
+            resumeIntent,
+            successorBytes,
+            continuationBytes
+          )
+        : undefined;
+    const committedTail = committedEvidence?.continuationTail;
+    const originalIntent =
+      !usesRollback && resumeIntent
+        ? verifyThirdSelectedLoadResumeIntent(resumeIntent, key)
+        : undefined;
+    const rollbackNextEvidence =
+      format === "rollback-next-fence" && resumeIntent && successorBytes
+        ? readThirdSelectedLoadRollbackNextFenceExecutionEvidence(
+            input.input,
+            executionBaseline,
+            resumeIntent,
+            successorBytes
+          )
+        : undefined;
+    const rollbackEvidence =
+      rollbackNextEvidence ??
+      (format === "rollback" && resumeIntent
+        ? readThirdSelectedLoadRollbackEvidence(
+            input.input,
+            executionBaseline,
+            resumeIntent
+          )
+        : undefined);
+    const rollback = rollbackEvidence?.rollbackTail;
+    const rollbackNext = rollbackNextEvidence?.rollbackNextFenceTail;
+    if (
+      (committedRollback ? !committedTail : usesRollback && !rollback) ||
+      (format === "rollback-next-fence" && !rollbackNext)
+    )
+      return fail();
+    const successor =
+      !usesRollback && successorBytes && resumeIntent
+        ? verifyThirdSelectedLoadRetrySuccessor(
+            successorBytes,
+            resumeIntent,
+            key
+          )
+        : undefined;
+    const nextEvidence =
+      nextFenceBytes && continuationBytes
+        ? readThirdSelectedLoadBackupNextFenceExecutionEvidence(
+            input.input,
+            executionBaseline,
+            continuationBytes,
+            nextFenceBytes,
+            resumeIntent,
+            successorBytes
+          )
+        : undefined;
+    const backupEvidence =
+      nextEvidence ??
+      (!committedRollback && continuationBytes
+        ? readThirdSelectedLoadBackupInterruptionEvidence(
+            input.input,
+            executionBaseline,
+            resumeIntent,
+            successorBytes,
+            continuationBytes
+          )
+        : undefined);
+    const nextFence = nextEvidence?.nextFenceTail.record;
+    const continuation = backupEvidence?.continuationTail?.record;
+    if (continuationBytes && !continuation && !committedTail) return fail();
+    const evidence =
+      (committedEvidence && {
+        ...committedEvidence,
+        report: committedEvidence.importReport,
+        resumeTail: undefined,
+        successorTail: undefined,
+        acquiredRetry: undefined,
+      }) ??
+      rollbackEvidence ??
+      backupEvidence ??
+      (successorBytes && resumeIntent
+        ? readThirdSelectedLoadAcquiredRetryEvidence(
+            input.input,
+            executionBaseline,
+            resumeIntent,
+            successorBytes
+          )
+        : readThirdSelectedLoadInterruptionEvidence(
+            input.input,
+            executionBaseline,
+            resumeIntent
+          ));
+    const intent =
+      committedTail?.record ??
+      rollbackNext?.record ??
+      rollback?.intent ??
+      nextFence ??
+      continuation ??
+      successor ??
+      originalIntent;
+    const previousOwner =
+      committedTail?.record.evidence.previousOwner ??
+      rollbackNext?.record.evidence.previousOwner ??
+      rollback?.intent.previousOwner ??
+      nextFence?.evidence.previousOwner ??
+      continuation?.evidence.previousOwner ??
+      successor?.previousOwner ??
+      originalIntent?.previousOwner;
+    const bytes =
+      nextFenceBytes ?? continuationBytes ?? successorBytes ?? resumeIntent;
+    if (!intent || !previousOwner || !bytes) return fail();
+    const limit = committedTail
+      ? maxThirdSelectedLoadCommittedRollbackContinuationBytes
+      : rollbackNext
+        ? maxThirdSelectedLoadRollbackNextFenceBytes
+        : nextFence
+          ? maxThirdSelectedLoadBackupNextFenceBytes
+          : continuation
+            ? maxThirdSelectedLoadBackupContinuationBytes
+            : successor
+              ? maxThirdSelectedLoadRetrySuccessorBytes
+              : maxThirdSelectedLoadResumeIntentBytes;
+    const {
+      gap,
+      lease,
+      root: destination,
+      opened,
+      catalog,
+      journal,
+      entries,
+      effective,
+      baseline,
+      backup,
+      report,
+      reportPath,
+      sqlPaths,
+      sqlIdentities,
+      resumeTail,
+    } = evidence;
+    const tail =
+      committedTail ??
+      rollbackNext ??
+      rollback ??
+      nextEvidence?.nextFenceTail ??
+      backupEvidence?.continuationTail ??
+      (successor ? evidence.successorTail : resumeTail);
+    if (!tail) return fail();
+    const now = Date.now();
+    if (committedEvidence && committedTail) {
+      assertThirdSelectedLoadCommittedRollbackContinuationCurrent(
+        committedTail.record,
+        committedEvidence.continuationEvidence,
+        now
+      );
+    } else if (rollbackNextEvidence) {
+      assertThirdSelectedLoadRollbackNextFenceCurrent(
+        rollbackNextEvidence.rollbackNextFenceTail.record,
+        rollbackNextEvidence.nextFenceEvidence,
+        now
+      );
+    } else if (rollback) {
+      assertThirdSelectedLoadRollbackCurrent(rollback.intent, now);
+    } else if (nextEvidence) {
+      assertThirdSelectedLoadBackupNextFenceCurrent(
+        nextEvidence.nextFenceTail.record,
+        nextEvidence.nextFenceEvidence,
+        now
+      );
+    } else if (backupEvidence?.backupContinuation && continuation) {
+      assertThirdSelectedLoadBackupContinuationCurrent(
+        continuation,
+        backupEvidence.backupContinuation,
+        now
+      );
+    } else if (successor) {
+      const acquired = evidence.acquiredRetry;
+      if (!acquired || acquired.lease.status === "active")
+        throw Error("THIRD_SELECTED_LOAD_RETRY_LEASE_NOT_EXPIRED");
+      assertThirdSelectedLoadRetrySuccessorCurrent(successor, acquired, now);
+    } else {
+      if (lease.status !== "expired")
+        throw Error("THIRD_SELECTED_LOAD_LEASE_NOT_EXPIRED");
+      if (now < intent.startedAtEpochMs || now >= intent.deadlineEpochMs)
+        return fail();
+    }
+    if (originalIntent) same(thirdSelectedLoadResumeGap(originalIntent), gap);
+
+    const root = join(destination, "checkout");
+    const operator = join(destination, "operator");
+    const catalogPath = join(operator, "ledger.sqlite");
+    const journalPath = join(operator, "weekly-runs.sqlite");
+    const location = projectLedgerLocation(root);
+    if (location.backend !== "sqlite" || resolve(location.path) !== catalogPath)
+      return fail();
+    const { directory } = selectedLoadAdmissionTailPaths(
+      destination,
+      gap.runId
+    );
+    const { path: retryPath, stage: retryStage, observed } = tail;
+    const pendingBackup = backupEvidence?.backupRefresh.staged;
+    let pinnedBackup: { dev: number; ino: number } | undefined;
+    const path = join(destination, retryPath);
+    const stage = join(destination, retryStage);
+    const staged = observed.candidate;
+    const stagedPath = staged ? retryStage + "/" + basename(staged.path) : null;
+    let settling = false;
+    let retrySettled = false;
+    const backupFile = join(root, "data/ingestion/backups/ledger.snapshot.enc");
+    const reportFile = join(destination, reportPath);
+    const pinInstalledBackup = () => {
+      const stat = lstatSync(backupFile);
+      if (
+        !stat.isFile() ||
+        stat.isSymbolicLink() ||
+        stat.nlink !== 1 ||
+        !readFileSync(backupFile).equals(backup)
+      )
+        return fail();
+      return { dev: stat.dev, ino: stat.ino };
+    };
+    if (nextEvidence) pinnedBackup = pinInstalledBackup();
+    const files = new Map([
+      [path, bytes],
+      [backupFile, backup],
+      [reportFile, report],
+    ]);
+    const directories = new Set([
+      directory,
+      dirname(directory),
+      stage,
+      join(directory, "load-result.json-stage"),
+      dirname(backupFile),
+      dirname(reportFile),
+    ]);
+    const { proof, plan, raw } = effective;
+    const originalEntries = new Map(
+      entries.map((entry) => [entry.path, entry])
+    );
+    const transients = new Map<string, Buffer>();
+    const attempt: Scope = {
+      active: true,
+      chunkPauseTest: testPause,
+      ...(successor || continuation || rollback || committedTail
+        ? { successor: { path } }
+        : {}),
+      phase: "evidence",
+      evidenceGuard: true,
+      ...(!rollback ? ({ readOnlyCatalog: true } as const) : {}),
+      resume: {
+        observedJournal: validateWeeklyJournalRecoverySnapshot(journal),
+        previousOwner,
+        gateComplete: false,
+        precommitRollback: !!rollback,
+      },
+      priorLoadFamilySha256: gap.completedPrefixSha256,
+      notBefore: intent.startedAtEpochMs,
+      deadline: intent.deadlineEpochMs,
+      startedAt: baseline.startedAtEpochMs,
+      root,
+      operator,
+      directory,
+      key: Buffer.from(key),
+      source: proof.source,
+      run: proof.runState,
+      initialRun: proof.initialState,
+      raw,
+      plan,
+      original: effective.catalog.ledger,
+      ledger: catalog.ledger,
+      generation: catalog.generation,
+      owner: intent.owner,
+      fence: intent.fence,
+      journal: validateWeeklyJournalRecoverySnapshot(effective.journal),
+      files,
+      directories,
+      transients,
+      readonlyFiles: rollback ? new Map() : new Map([[reportFile, report]]),
+      previousFiles: new Map(),
+      keyStage: join(directory, "key-stage"),
+      originalEntries,
+      assertCurrent: () => {
+        const actualIdentities = sqlPaths.map((sqlPath) => {
+          const stat = lstatSync(sqlPath);
+          if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1)
+            return fail();
+          return { dev: stat.dev, ino: stat.ino };
+        });
+        if (canonicalJson(actualIdentities) !== sqlIdentities) fail();
+        if (pinnedBackup) {
+          const stat = lstatSync(backupFile);
+          if (
+            !stat.isFile() ||
+            stat.isSymbolicLink() ||
+            stat.nlink !== 1 ||
+            stat.dev !== pinnedBackup.dev ||
+            stat.ino !== pinnedBackup.ino
+          )
+            fail();
+        }
+        if (staged) {
+          for (const file of [path, staged.path]) {
+            const stat = lstatSync(file, { throwIfNoEntry: false });
+            if (
+              stat &&
+              (!stat.isFile() ||
+                stat.isSymbolicLink() ||
+                stat.dev !== staged.dev ||
+                stat.ino !== staged.ino)
+            )
+              fail();
+          }
+        }
+        const actual = opened.inventoryGmailSelectedLoadExecution();
+        const present = new Set(actual.map(({ path }) => path));
+        for (const entry of originalEntries.values()) {
+          if (present.has(entry.path)) continue;
+          if (!settling || !staged || entry.path !== stagedPath) fail();
+          const installed = inspectRecoveryInstalledFile(path, stage, limit);
+          if (
+            installed.candidate ||
+            !installed.target?.bytes.equals(bytes) ||
+            installed.target.dev !== staged.dev ||
+            installed.target.ino !== staged.ino
+          )
+            fail();
+        }
+        for (const entry of actual) {
+          if (retrySettled && entry.path.startsWith(retryStage + "/")) fail();
+          const before = originalEntries.get(entry.path);
+          if (before && canonicalJson(before) === canonicalJson(entry))
+            continue;
+          const absolute = join(destination, entry.path);
+          if (entry.kind === "directory" && directories.has(absolute)) continue;
+          if (entry.kind !== "file") return fail();
+          const matches = (bytes?: Buffer) =>
+            bytes !== undefined &&
+            entry.size === bytes.length &&
+            entry.sha256 === sha256(bytes);
+          const temporary = transients.get(absolute);
+          if (
+            matches(files.get(absolute)) ||
+            matches(attempt.previousFiles.get(absolute)) ||
+            (temporary && (entry.size === 0 || matches(temporary)))
+          )
+            continue;
+          return fail();
+        }
+      },
+    };
+    scope = attempt;
+
+    return await scopes.run(attempt, async () => {
+      const guard = new DatabaseSync(journalPath, { timeout: 10000 });
+      try {
+        guard.exec("BEGIN IMMEDIATE");
+        if (
+          !readWeeklyJournalRecoverySnapshotInTransaction(guard).equals(
+            journal
+          ) ||
+          previousOwner.expiresAtEpochMs >= Date.now()
+        )
+          return fail();
+        await withCanonicalStoreTransaction(catalogPath, catalog, async () => {
+          same(opened.inventoryGmailSelectedLoadExecution(), entries);
+          attempt.assertCurrent();
+          const guardedNow = Date.now();
+          if (
+            guardedNow < intent.startedAtEpochMs ||
+            guardedNow >= intent.deadlineEpochMs ||
+            guardedNow <= previousOwner.expiresAtEpochMs
+          )
+            fail();
+          same(inspectRecoveryInstalledFile(path, stage, limit), observed);
+          settling = true;
+          if (staged) {
+            readRecoveryInstalledFile(
+              path,
+              stage,
+              (candidate) => {
+                if (!candidate.equals(bytes)) fail();
+              },
+              staged
+            );
+          } else if (!observed.target) {
+            installRecoveryIntent(path, bytes, stage);
+          }
+          const settled = inspectRecoveryInstalledFile(path, stage, limit);
+          if (
+            !settled.target?.bytes.equals(bytes) ||
+            settled.candidate ||
+            (staged &&
+              (settled.target.dev !== staged.dev ||
+                settled.target.ino !== staged.ino))
+          )
+            return fail();
+          if (stagedPath) originalEntries.delete(stagedPath);
+          originalEntries.set(retryPath, {
+            path: retryPath,
+            kind: "file",
+            size: bytes.length,
+            sha256: sha256(bytes),
+          });
+          originalEntries.set(retryStage, {
+            path: retryStage,
+            kind: "directory",
+          });
+          retrySettled = true;
+          attempt.readonlyFiles.set(path, bytes);
+          attempt.assertCurrent();
+          if (committedEvidence && committedTail) {
+            assertThirdSelectedLoadCommittedRollbackContinuationCurrent(
+              committedTail.record,
+              committedEvidence.continuationEvidence,
+              Date.now()
+            );
+          } else if (rollbackNextEvidence) {
+            assertThirdSelectedLoadRollbackNextFenceCurrent(
+              rollbackNextEvidence.rollbackNextFenceTail.record,
+              rollbackNextEvidence.nextFenceEvidence,
+              Date.now()
+            );
+          } else if (rollback) {
+            assertThirdSelectedLoadRollbackCurrent(rollback.intent, Date.now());
+          } else if (nextEvidence) {
+            assertThirdSelectedLoadBackupNextFenceCurrent(
+              nextEvidence.nextFenceTail.record,
+              nextEvidence.nextFenceEvidence,
+              Date.now()
+            );
+            attempt.readonlyFiles.set(backupFile, backup);
+            attempt.assertCurrent();
+          } else if (backupEvidence?.backupContinuation && continuation) {
+            assertThirdSelectedLoadBackupContinuationCurrent(
+              continuation,
+              backupEvidence.backupContinuation,
+              Date.now()
+            );
+            if (pendingBackup) {
+              const installed = adoptSelectedLoadBackupStage({
+                destination,
+                entries: opened.inventoryGmailSelectedLoadExecution(),
+                catalog: catalog.ledger,
+                key: attempt.key,
+                inheritedBackup: backup,
+                staged: pendingBackup,
+              });
+              files.set(backupFile, pendingBackup.bytes);
+              originalEntries.delete(pendingBackup.entry.path);
+              originalEntries.set(installed.path, installed);
+              pinnedBackup = pendingBackup.candidateIdentity;
+              if (testPause === "third-backup-adopted") {
+                attempt.assertCurrent();
+                process.stdout.write(
+                  "SELECTED_LOAD_TEST_THIRD_BACKUP_ADOPTED\n"
+                );
+                Atomics.wait(
+                  new Int32Array(new SharedArrayBuffer(4)),
+                  0,
+                  0,
+                  30000
+                );
+                throw Error("SELECTED_LOAD_TEST_PAUSE_EXPIRED");
+              }
+            } else {
+              pinnedBackup = pinInstalledBackup();
+            }
+            attempt.readonlyFiles.set(backupFile, files.get(backupFile)!);
+            attempt.assertCurrent();
+          }
+        });
+        if (
+          !readWeeklyJournalRecoverySnapshotInTransaction(guard).equals(journal)
+        )
+          return fail();
+        guard.exec("COMMIT");
+      } catch (error) {
+        if (guard.isTransaction) guard.exec("ROLLBACK");
+        throw error;
+      } finally {
+        attempt.evidenceGuard = false;
+        guard.close();
+      }
+      return finishSelectedLoadWithWeeklyRunner(attempt, opened, {
+        admissionSha256: gap.admissionSha256,
+        executionBaselineSha256: gap.executionBaselineSha256,
+        successorSha256: sha256(bytes),
+      });
+    });
+  } finally {
+    if (scope) {
+      scope.active = false;
+      scope.key.fill(0);
+    }
+    input?.input.family.prior.recoveryKey.fill(0);
+    input?.input.family.admission.fill(0);
+    input?.input.admission.fill(0);
+    input?.executionBaseline.fill(0);
+    input?.resumeIntent?.fill(0);
+    successorBytes?.fill(0);
+    continuationBytes?.fill(0);
+    nextFenceBytes?.fill(0);
+    wire.fill(0);
+  }
+}
+
+/** Finish an acquired backup continuation through its one signed successor. */
+export function resumeRecoveredGmailThirdSelectedLoadBackupNextFence(
+  input: RecoveryGmailThirdSelectedLoadBackupNextFenceFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadBackupNextFenceFrame(input),
+    "backup-next-fence"
+  );
+}
+
+/** Finish an import already committed by a rollback owner. */
+export function resumeRecoveredGmailThirdSelectedLoadCommittedRollbackContinuation(
+  input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadBackupContinuationFrame(input),
+    "committed-rollback-continuation"
+  );
+}
+
+/** Apply the detached rollback retry and run the original third load once. */
+export function resumeRecoveredGmailThirdSelectedLoadRollback(
+  input: RecoveryGmailThirdSelectedLoadResumeFrameInput
+) {
+  if (!input.resumeIntent) return fail();
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadResumeFrame(input),
+    "rollback"
+  );
+}
+
+/** Apply one successor of the already acquired generation-three rollback. */
+export function resumeRecoveredGmailThirdSelectedLoadRollbackNextFence(
+  input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadSuccessorFrame(input),
+    "rollback-next-fence"
+  );
+}
+
+/** Stop a disposable rollback successor just after its catalog commit. */
+export function resumeRecoveredGmailThirdSelectedLoadRollbackNextFenceForTest(
+  input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadSuccessorFrame(input),
+    "rollback-next-fence",
+    "rollback-catalog-committed"
+  );
+}
+
+/** Stop only a disposable rollback retry at a fixed durability boundary. */
+export function resumeRecoveredGmailThirdSelectedLoadRollbackForTest(
+  input: RecoveryGmailThirdSelectedLoadResumeFrameInput,
+  point:
+    | "successor-flushed"
+    | "successor-linked"
+    | "lease-acquired"
+    | "rollback-catalog-committed"
+) {
+  if (
+    !input.resumeIntent ||
+    (point !== "successor-flushed" &&
+      point !== "successor-linked" &&
+      point !== "lease-acquired" &&
+      point !== "rollback-catalog-committed")
+  )
+    return fail();
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadResumeFrame(input),
+    "rollback",
+    point
+  );
+}
+
+/** Finish the already committed third load without another catalog import. */
+export function resumeRecoveredGmailThirdSelectedLoad(
+  input: RecoveryGmailThirdSelectedLoadResumeFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadResumeFrame(input),
+    "resume"
+  );
+}
+
+/** Apply the detached successor of an expired, already acquired third retry. */
+export function resumeRecoveredGmailThirdSelectedLoadSuccessor(
+  input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadSuccessorFrame(input),
+    "successor"
+  );
+}
+
+/** Finish a committed third load with its already authenticated encrypted backup. */
+export function resumeRecoveredGmailThirdSelectedLoadBackupContinuation(
+  input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadBackupContinuationFrame(input),
+    "backup-continuation"
+  );
+}
+
+/** Stop a disposable continuation after its guarded rename and before reacquisition. */
+export function resumeRecoveredGmailThirdSelectedLoadBackupContinuationForTest(
+  input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput,
+  point: "third-backup-adopted" | "lease-acquired" = "third-backup-adopted"
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadBackupContinuationFrame(input),
+    "backup-continuation",
+    point
+  );
+}
+
+/** Stop a disposable successor fixture at the specified snapshot boundary. */
+export function resumeRecoveredGmailThirdSelectedLoadSuccessorForTest(
+  input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput,
+  point:
+    | "third-backup-flushed"
+    | "third-backup-installed"
+    | "third-backup-installed-release"
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadSuccessorFrame(input),
+    "successor",
+    point
+  );
+}
+
+/** Stop a disposable fixture at the retry intent or ownership boundary. */
+export function resumeRecoveredGmailThirdSelectedLoadForTest(
+  input: RecoveryGmailThirdSelectedLoadResumeFrameInput,
+  point: "intent-flushed" | "intent-linked" | "lease-acquired"
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadResumeFrame(input),
+    "resume",
+    point
+  );
+}
+
 /** Execute a distinct installed second receipt against the released first load. */
 export function executeRecoveredGmailNextSelectedLoad(
   prior: RecoveryGmailSelectedLoadInstallationInput,
@@ -2101,48 +3229,14 @@ async function resumeNextSelectedLoad(
           scope!.assertCurrent();
           if (intent.deadlineEpochMs <= Date.now()) fail();
           if (pendingBackup) {
-            const current = observeNextSelectedLoadBackupStage({
-              root: destination,
+            const installed = adoptSelectedLoadBackupStage({
+              destination,
               entries,
               catalog: catalog.ledger,
               key: scope!.key,
-              inheritedBackup: true,
+              inheritedBackup: evidence.backup,
+              staged: pendingBackup,
             });
-            if (
-              !current ||
-              !current.bytes.equals(pendingBackup.bytes) ||
-              !readFileSync(backup).equals(evidence.backup)
-            )
-              fail();
-            same(current.entry, pendingBackup.entry);
-            same(current.target, pendingBackup.target);
-            same(current.candidateIdentity, pendingBackup.candidateIdentity);
-            same(current.targetIdentity, pendingBackup.targetIdentity);
-            const source = join(destination, pendingBackup.entry.path);
-            renameSync(source, backup);
-            if (process.platform !== "win32") {
-              const handle = openSync(dirname(backup), "r");
-              try {
-                fsyncSync(handle);
-              } finally {
-                closeSync(handle);
-              }
-            }
-            const installed = {
-              ...pendingBackup.entry,
-              path: pendingBackup.target.path,
-            };
-            const stat = lstatSync(backup);
-            if (
-              !stat.isFile() ||
-              stat.isSymbolicLink() ||
-              stat.nlink !== 1 ||
-              stat.dev !== pendingBackup.candidateIdentity.dev ||
-              stat.ino !== pendingBackup.candidateIdentity.ino ||
-              !readFileSync(backup).equals(pendingBackup.bytes) ||
-              lstatSync(source, { throwIfNoEntry: false })
-            )
-              fail();
             files.set(backup, pendingBackup.bytes);
             originalEntries.delete(pendingBackup.entry.path);
             originalEntries.set(installed.path, installed);
@@ -2300,34 +3394,30 @@ export function executeRecoveredGmailSelectedLoadForTest(
  * private and quarantined; interruption of this retry requires later proof. */
 /** Settle the observed file prefix under both writer locks without changing
  * the original catalog, journal, or ownership fence. */
-/** Install only the next signed admission behind both prepared-host writer
- * guards. The existing run, catalog, journal and recovery key stay untouched. */
-export async function installRecoveredGmailNextSelectedLoadAdmission(
-  supplied: RecoveryGmailSelectedLoadInstallationInput,
-  next: RecoveryGmailSelectedReceiptSelector,
-  signedAdmission: Buffer
-) {
-  assertNoSelectedGmailLoadExecution();
-  assertNoSelectedLoadInstallation();
-  assertNoRecoveredGmailCapture();
-  if (!Buffer.isBuffer(signedAdmission) || signedAdmission.length > 65536)
-    return fail();
+type SelectedLoadAdmissionInstallationEvidence = Pick<
+  ReturnType<typeof readNextSelectedLoadAdmissionForInstallation>["effective"],
+  "proof" | "raw" | "plan" | "catalog" | "journal" | "entries"
+>;
 
-  const bytes = Buffer.from(signedAdmission);
-  const wire = encodeRecoveryGmailSelectedLoadFrame(supplied);
-  const input = decodeRecoveryGmailSelectedLoadFrame(wire);
-  const { selector: _selector, ...runtime } = input;
+/** Mutate only the exact signed admission files while both local stores are guarded. */
+async function installSelectedLoadFixedEvidenceWithGuards(
+  runtime: RecoveryRuntimeInput,
+  tail: SelectedLoadAdmissionTail,
+  effective: SelectedLoadAdmissionInstallationEvidence,
+  preparedReceiptSha256?: string,
+  executionBaseline?: Buffer
+): Promise<void> {
+  const bytes = executionBaseline ?? tail.bytes;
   let scope: Scope | undefined;
   try {
-    assertRetainedSelectedLoadExecutor(runtime.destination);
-    const observe = () =>
-      readNextSelectedLoadAdmissionForInstallation(input, next, bytes);
-    const { record, tail, effective } = observe();
     const destination = resolve(runtime.destination);
-    const { directory, stage, target } = selectedLoadAdmissionTailPaths(
-      destination,
-      tail.runId
-    );
+    const paths = selectedLoadAdmissionTailPaths(destination, tail.runId);
+    const { directory, base } = paths;
+    const target = executionBaseline
+      ? join(directory, "execution-baseline.json")
+      : paths.target;
+    const stage = executionBaseline ? target + "-stage" : paths.stage;
+    const stageRelative = base + "/execution-baseline.json-stage";
     const root = join(destination, "checkout"),
       operator = join(destination, "operator"),
       journalPath = join(operator, "weekly-runs.sqlite"),
@@ -2346,33 +3436,58 @@ export async function installRecoveredGmailNextSelectedLoadAdmission(
       return { path, dev: stat.dev, ino: stat.ino };
     });
     const opened = openPreparedRuntimeForAdmission(runtime);
-    const before = observeSelectedLoadAdmissionTail(
-      destination,
-      effective.entries,
-      tail
+    if (
+      preparedReceiptSha256 !== undefined &&
+      opened.receiptSha256 !== preparedReceiptSha256
+    )
+      return fail();
+    const initialEntries = opened.inventoryGmailSelectedLoadExecution();
+    const observe = (entries: RecoveryRuntimeEntry[]) => {
+      if (!executionBaseline)
+        return observeSelectedLoadAdmissionTail(destination, entries, tail);
+      const start = observeThirdSelectedLoadStartTail(
+        destination,
+        entries,
+        tail,
+        executionBaseline,
+        runtime.recoveryKey
+      );
+      return {
+        predecessorEntries: start.beforeStart,
+        observed: start.observed,
+      };
+    };
+    const before = observe(initialEntries);
+    same(
+      executionBaseline ? before.predecessorEntries : initialEntries,
+      effective.entries
     );
     const initial = new Map(
       before.predecessorEntries.map((entry) => [entry.path, entry])
     );
     if (initial.size !== before.predecessorEntries.length) return fail();
 
-    const directories = new Set([directory, dirname(stage), stage]);
+    const directories = new Set(
+      executionBaseline
+        ? [directory, stage]
+        : [directory, dirname(stage), stage]
+    );
     const transients = new Map<string, Buffer>();
     if (before.observed.candidate)
       transients.set(before.observed.candidate.path, bytes);
-    const admissionSha256 = sha256(bytes);
+    const evidenceSha256 = sha256(bytes);
     const startedAt = Date.now();
     scope = {
       active: true,
       phase: "evidence",
       evidenceGuard: true,
-      nextAdmission: { target, stage, bytes },
+      fixedEvidence: { target, stage, bytes },
       deadline: startedAt + 180000,
       startedAt,
       root,
       operator,
       directory,
-      key: Buffer.from(input.recoveryKey),
+      key: Buffer.from(runtime.recoveryKey),
       source: effective.proof.source,
       run: effective.proof.runState,
       initialRun: effective.proof.initialState,
@@ -2407,15 +3522,19 @@ export async function installRecoveredGmailNextSelectedLoadAdmission(
         const predecessor: RecoveryRuntimeEntry[] = [];
         for (const entry of entries) {
           const path = join(destination, entry.path);
-          if (path !== directory && !entry.path.startsWith(tailPrefix))
-            predecessor.push(entry);
+          const withinEvidence = executionBaseline
+            ? path === target ||
+              path === stage ||
+              entry.path.startsWith(stageRelative + "/")
+            : path === directory || entry.path.startsWith(tailPrefix);
+          if (!withinEvidence) predecessor.push(entry);
           else if (entry.kind === "directory" && directories.has(path))
             continue;
           else if (
             entry.kind !== "file" ||
             (path !== target && !transients.has(path)) ||
             (!(
-              entry.size === bytes.length && entry.sha256 === admissionSha256
+              entry.size === bytes.length && entry.sha256 === evidenceSha256
             ) &&
               !(entry.size === 0 && writing && transients.has(path)))
           )
@@ -2426,7 +3545,7 @@ export async function installRecoveredGmailNextSelectedLoadAdmission(
     };
     const tailPrefix = "recovery-gmail-load/" + tail.runId + "/";
     let writing = false;
-    return await scopes.run(scope, async () => {
+    await scopes.run(scope, async () => {
       const guard = new DatabaseSync(journalPath, { timeout: 10000 });
       try {
         guard.exec("BEGIN IMMEDIATE");
@@ -2443,26 +3562,21 @@ export async function installRecoveredGmailNextSelectedLoadAdmission(
             // Both transactions already prove the exact admitted SQL state.
             // Use a fresh full enumeration instead of opening another catalog transaction.
             const entries = opened.inventoryGmailSelectedLoadExecution();
-            same(entries, effective.entries);
-            const locked = observeSelectedLoadAdmissionTail(
-              destination,
-              entries,
-              tail
-            );
+            same(entries, initialEntries);
+            const locked = observe(entries);
             same(locked.observed, before.observed);
             scope!.assertCurrent();
             writing = true;
             try {
-              if (!existsSync(directory)) secureOperatorDirectory(directory);
+              if (!executionBaseline && !existsSync(directory))
+                secureOperatorDirectory(directory);
               installRecoveryIntent(target, bytes, stage);
             } finally {
               writing = false;
             }
             scope!.assertCurrent();
-            const settled = observeSelectedLoadAdmissionTail(
-              destination,
-              opened.inventoryGmailSelectedLoadExecution(),
-              tail
+            const settled = observe(
+              opened.inventoryGmailSelectedLoadExecution()
             );
             if (!settled.observed.target || settled.observed.candidate) fail();
           }
@@ -2474,15 +3588,6 @@ export async function installRecoveredGmailNextSelectedLoadAdmission(
         )
           fail();
         guard.exec("COMMIT");
-        return {
-          status: "next-load-admission-installed" as const,
-          runId: record.runId,
-          admissionSha256,
-          priorLoadFamilySha256: record.priorLoadFamilySha256,
-          loadAllowed: false as const,
-          captureAllowed: false as const,
-          activationAllowed: false as const,
-        };
       } catch (error) {
         if (guard.isTransaction) guard.exec("ROLLBACK");
         throw error;
@@ -2495,7 +3600,125 @@ export async function installRecoveredGmailNextSelectedLoadAdmission(
       scope.active = false;
       scope.key.fill(0);
     }
+  }
+}
+
+/** Install only the next signed admission behind both prepared-host writer guards. */
+export async function installRecoveredGmailNextSelectedLoadAdmission(
+  supplied: RecoveryGmailSelectedLoadInstallationInput,
+  next: RecoveryGmailSelectedReceiptSelector,
+  signedAdmission: Buffer
+) {
+  assertNoSelectedGmailLoadExecution();
+  assertNoSelectedLoadInstallation();
+  assertNoRecoveredGmailCapture();
+  if (!Buffer.isBuffer(signedAdmission) || signedAdmission.length > 65536)
+    return fail();
+
+  const bytes = Buffer.from(signedAdmission);
+  const wire = encodeRecoveryGmailSelectedLoadFrame(supplied);
+  const input = decodeRecoveryGmailSelectedLoadFrame(wire);
+  const { selector: _selector, ...runtime } = input;
+  try {
+    assertRetainedSelectedLoadExecutor(runtime.destination);
+    const { record, tail, effective } =
+      readNextSelectedLoadAdmissionForInstallation(input, next, bytes);
+    await installSelectedLoadFixedEvidenceWithGuards(runtime, tail, effective);
+    return {
+      status: "next-load-admission-installed" as const,
+      runId: record.runId,
+      admissionSha256: sha256(bytes),
+      priorLoadFamilySha256: record.priorLoadFamilySha256,
+      loadAllowed: false as const,
+      captureAllowed: false as const,
+      activationAllowed: false as const,
+    };
+  } finally {
     input.recoveryKey.fill(0);
+    wire.fill(0);
+  }
+}
+
+/** Install only the exact third admission. This grants no execution scope. */
+export async function installRecoveredGmailThirdSelectedLoadAdmission(
+  supplied: RecoveryGmailThirdSelectedLoadFrameInput
+) {
+  assertNoSelectedGmailLoadExecution();
+  assertNoSelectedLoadInstallation();
+  assertNoRecoveredGmailCapture();
+  const wire = encodeRecoveryGmailThirdSelectedLoadFrame(supplied);
+  let input: RecoveryGmailThirdSelectedLoadFrameInput | undefined;
+  try {
+    input = decodeRecoveryGmailThirdSelectedLoadFrame(wire);
+    const { selector: _selector, ...runtime } = input.family.prior;
+    assertRetainedSelectedLoadExecutor(runtime.destination);
+    const { record, tail, effective } =
+      readThirdSelectedLoadAdmissionForInstallation(
+        input.family,
+        input.third,
+        input.admission
+      );
+    await installSelectedLoadFixedEvidenceWithGuards(
+      runtime,
+      tail,
+      effective,
+      record.preparedReceiptSha256
+    );
+    return {
+      status: "third-load-admission-installed" as const,
+      runId: record.runId,
+      admissionSha256: sha256(tail.bytes),
+      completedPrefixSha256: record.completedPrefixSha256,
+      loadAllowed: false as const,
+      captureAllowed: false as const,
+      activationAllowed: false as const,
+      freezeAllowed: false as const,
+    };
+  } finally {
+    input?.family.prior.recoveryKey.fill(0);
+    input?.family.admission.fill(0);
+    input?.admission.fill(0);
+    wire.fill(0);
+  }
+}
+
+/** Install authenticated start evidence only. Catalog, journal and hold stay pinned. */
+export async function installRecoveredGmailThirdSelectedLoadStart(
+  supplied: RecoveryGmailThirdSelectedLoadStartFrameInput
+) {
+  assertNoSelectedGmailLoadExecution();
+  assertNoSelectedLoadInstallation();
+  assertNoRecoveredGmailCapture();
+  const wire = encodeThirdSelectedLoadStartFrame(supplied);
+  let decoded: RecoveryGmailThirdSelectedLoadStartFrameInput | undefined;
+  try {
+    decoded = decodeThirdSelectedLoadStartFrame(wire);
+    const { input, executionBaseline } = decoded;
+    const { selector: _selector, ...runtime } = input.family.prior;
+    assertRetainedSelectedLoadExecutor(runtime.destination);
+    const { baseline, tail, effective } =
+      readThirdSelectedLoadStartForInstallation(input, executionBaseline);
+    await installSelectedLoadFixedEvidenceWithGuards(
+      runtime,
+      tail,
+      effective,
+      baseline.preparedReceiptSha256,
+      executionBaseline
+    );
+    return {
+      status: "third-load-start-installed" as const,
+      runId: baseline.runId,
+      executionBaselineSha256: sha256(executionBaseline),
+      activationAllowed: false as const,
+      captureAllowed: false as const,
+      loadAllowed: false as const,
+      freezeAllowed: false as const,
+    };
+  } finally {
+    decoded?.input.family.prior.recoveryKey.fill(0);
+    decoded?.input.family.admission.fill(0);
+    decoded?.input.admission.fill(0);
+    decoded?.executionBaseline.fill(0);
     wire.fill(0);
   }
 }
@@ -2521,7 +3744,8 @@ async function settleSelectedLoadCompletion(
   },
   proof: Baseline,
   plan: SelectedGmailLoadEffectPlan,
-  original: IngestionLedger
+  original: IngestionLedger,
+  options?: { releaseExactOwner: true }
 ) {
   const completion = evidence.completionPending;
   if (!completion || evidence.report.lease.status === "active") fail();
@@ -2549,6 +3773,21 @@ async function settleSelectedLoadCompletion(
   );
   const owner = journal.ownership.find((row) => row.scope === production);
   if (!owner || owner.expiresAtEpochMs > Date.now()) fail();
+  const releaseJournal = options?.releaseExactOwner
+    ? completion.plan.releasedJournal
+    : evidence.observedJournal;
+  const needsRelease = !releaseJournal.equals(evidence.observedJournal);
+  if (
+    options?.releaseExactOwner &&
+    (owner.scope !== completion.intent.fields.owner.scope ||
+      owner.owner !== completion.intent.fields.owner.owner ||
+      owner.fence !== completion.intent.fields.owner.fence ||
+      (needsRelease &&
+        (!evidence.observedJournal.equals(completion.plan.guardedJournal) ||
+          owner.expiresAtEpochMs !==
+            completion.intent.fields.owner.expiresAtEpochMs)))
+  )
+    fail();
   const expectedIntent = signSelectedLoadCompletionIntent(
     completion.intent.fields,
     runtime.recoveryKey
@@ -2700,14 +3939,18 @@ async function settleSelectedLoadCompletion(
             };
             retainCandidate(intent.candidate, expectedIntent);
             const next = prefix.next;
-            if (!next) fail();
-            const nextBytes = files.get(join(directory, next.name));
-            if (!nextBytes) fail();
-            retainCandidate(next.candidate, nextBytes);
+            if (!next && !needsRelease) fail();
+            const nextBytes = next
+              ? files.get(join(directory, next.name))
+              : undefined;
+            if (next) {
+              if (!nextBytes) fail();
+              retainCandidate(next.candidate, nextBytes);
+            }
             scope.phase = "result";
             try {
               const finishPartial = (
-                incomplete: typeof next.candidate,
+                incomplete: NonNullable<typeof next>["candidate"],
                 expected: Buffer
               ) => {
                 if (
@@ -2729,11 +3972,13 @@ async function settleSelectedLoadCompletion(
               };
               if (intent.state === "partial")
                 finishPartial(intent.candidate, expectedIntent);
-              if (next.state === "partial")
+              if (next?.state === "partial" && nextBytes)
                 finishPartial(next.candidate, nextBytes);
-              for (const { name, bytes } of batch) {
-                const path = join(directory, name);
-                installRecoveryIntent(path, bytes, path + "-stage");
+              if (next) {
+                for (const { name, bytes } of batch) {
+                  const path = join(directory, name);
+                  installRecoveryIntent(path, bytes, path + "-stage");
+                }
               }
               scope.assertCurrent();
               const after = opened.inventoryGmailSelectedLoadExecution();
@@ -2753,6 +3998,26 @@ async function settleSelectedLoadCompletion(
                 }).next
               )
                 fail();
+              if (needsRelease) {
+                if (
+                  owner.expiresAtEpochMs > Date.now() ||
+                  !readWeeklyJournalRecoverySnapshotInTransaction(
+                    journalGuard
+                  ).equals(evidence.observedJournal)
+                )
+                  fail();
+                const released = journalGuard
+                  .prepare(
+                    "UPDATE ownership SET expires_at=0 WHERE scope=? AND owner=? AND fence=? AND expires_at=?"
+                  )
+                  .run(
+                    owner.scope,
+                    owner.owner,
+                    owner.fence,
+                    owner.expiresAtEpochMs
+                  );
+                if (released.changes !== 1) fail();
+              }
             } finally {
               scope.phase = "evidence";
             }
@@ -2760,7 +4025,7 @@ async function settleSelectedLoadCompletion(
         );
         if (
           !readWeeklyJournalRecoverySnapshotInTransaction(journalGuard).equals(
-            evidence.observedJournal
+            releaseJournal
           )
         )
           fail();
