@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootstrapLedger, loadLedger } from "../../lib/ingestion/ledger.js";
 import { loadBackupKey } from "../../lib/ingestion/encrypted-backup.js";
@@ -340,6 +341,125 @@ describe("local load of retained Steve email receipts", () => {
       expect(existsSync(join(other, "weekly-runs.sqlite"))).toBe(false);
     }
   }, 180_000);
+  it.skipIf(process.platform !== "win32")(
+    "retains a Friday wake claim after the launcher is killed",
+    async () => {
+      const { root, base, operatorDirectory } = fixture();
+      vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
+      await initializeLedger(operatorDirectory);
+      const catalogPath = join(operatorDirectory, "ledger.sqlite");
+      const catalog = readCanonicalSqliteLedgerReadOnly(catalogPath);
+      const markerPath = join(operatorDirectory, "friday-mailbox-wake-active");
+      const config = Buffer.from(
+        JSON.stringify({
+          operatorDirectory,
+          credentialDirectory: join(base, "credentials"),
+          expectedAccountId: accountId,
+          earlyScanDays: 0,
+        })
+      );
+      const moduleUrl = pathToFileURL(
+        resolve("dist/lib/ingestion/steve-gmail-friday-wake.js")
+      ).href;
+
+      const script = `
+      const chunks = [];
+      let frame;
+      try {
+        const { runFridayMailboxWake } = await import(${JSON.stringify(moduleUrl)});
+        for await (const chunk of process.stdin) chunks.push(chunk);
+        frame = Buffer.concat(chunks);
+        await runFridayMailboxWake(process.argv[1], frame, 5000, {
+          clock: () => ${observedAt},
+          poll: async () => {
+            process.stdout.write("FIXTURE_POLL_ENTERED\\n");
+            await new Promise((done) => setTimeout(done, 60000));
+            return { status: "closed-for-review", editionId: ${JSON.stringify(editionId)} };
+          },
+        });
+        process.stdout.write("FIXTURE_DONE\\n");
+      } catch (error) {
+        console.error(error instanceof Error && /^[A-Z0-9_]+$/.test(error.message) ? error.message : "FIXTURE_ERROR");
+        process.exitCode = 1;
+      } finally {
+        frame?.fill(0);
+        for (const chunk of chunks) chunk.fill(0);
+      }
+    `;
+      const env = { ...process.env, ZIVV_LEDGER_HOME: operatorDirectory };
+      const child = spawn(
+        process.execPath,
+        ["--input-type=module", "--eval", script, root],
+        { env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true }
+      );
+      const exit = new Promise<{
+        code: number | null;
+        signal: NodeJS.Signals | null;
+      } | null>((resolveExit) => {
+        child.once("error", () => resolveExit(null));
+        child.once("exit", (code, signal) => resolveExit({ code, signal }));
+      });
+      let stdout = "",
+        stderr = "";
+      child.stdout.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString("utf8").slice(0, 4096);
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString("utf8").slice(0, 4096);
+      });
+      child.stdin.on("error", () => {});
+      child.stdin.end(config);
+      let preserve = true;
+      try {
+        const waitLimit = performance.now() + 30000;
+        while (!stdout.split(/\r?\n/).includes("FIXTURE_POLL_ENTERED")) {
+          if (child.exitCode !== null || performance.now() > waitLimit)
+            throw Error("FIXTURE_POLL_START_TIMEOUT");
+          await new Promise((done) => setTimeout(done, 25));
+        }
+        const other = () =>
+          spawnSync(
+            process.execPath,
+            ["--input-type=module", "--eval", script, root],
+            {
+              env,
+              input: config,
+              encoding: "utf8",
+              windowsHide: true,
+              timeout: 30000,
+            }
+          );
+        const competing = other();
+        expect(competing.error).toBeUndefined();
+        expect(competing.status).toBe(1);
+        expect(competing.stderr).toContain("FRIDAY_MAILBOX_WAKE_OCCUPIED");
+        expect(competing.stdout).not.toContain("FIXTURE_POLL_ENTERED");
+        expect(existsSync(markerPath)).toBe(true);
+        expect(child.pid).toBeDefined();
+        expect(child.kill()).toBe(true);
+        const ended = await exit;
+        expect(ended).not.toBeNull();
+        expect(ended?.code).not.toBe(0);
+        const afterDeath = other();
+        expect(afterDeath.error).toBeUndefined();
+        expect(afterDeath.status).toBe(1);
+        expect(afterDeath.stderr).toContain("FRIDAY_MAILBOX_WAKE_OCCUPIED");
+        expect(afterDeath.stdout).not.toContain("FIXTURE_POLL_ENTERED");
+        expect(existsSync(markerPath)).toBe(true);
+        expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(catalog);
+        expect(stderr).not.toContain(accountId);
+        expect(stdout).not.toContain(operatorDirectory);
+        preserve = false;
+      } finally {
+        if (preserve) directories.splice(directories.indexOf(base), 1);
+        config.fill(0);
+        if (child.pid && child.exitCode === null && child.signalCode === null)
+          child.kill();
+        await exit;
+      }
+    },
+    120_000
+  );
   it("does not poll or create private effects before the configured opening", async () => {
     const { root, base, operatorDirectory } = fixture();
     const frame = Buffer.from(
