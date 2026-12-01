@@ -4,10 +4,15 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { dispatchFridayNotice } from "../../lib/ingestion/friday-notice-dispatch.js";
-import { FridayNoticeOutbox } from "../../lib/ingestion/friday-notice-outbox.js";
+import {
+  FridayNoticeOutbox,
+  type FridayNotice,
+} from "../../lib/ingestion/friday-notice-outbox.js";
 import { describe, expect, it } from "vitest";
 import { createFridayGmailNoticeProvider } from "../../lib/ingestion/friday-gmail-notice-provider.js";
 import type { FridayMonitorNotice } from "../../lib/ingestion/friday-monitor-evidence.js";
+import { readFridayRunAttentionNotice } from "../../lib/ingestion/friday-run-attention.js";
+import { canonicalJson } from "../../lib/ingestion/sqlite-store.js";
 
 const origin = "https://gmail.googleapis.com/gmail/v1/users/me";
 const sender = "synthetic-sender@example.invalid";
@@ -31,7 +36,7 @@ function response(value: unknown) {
     headers: { "content-type": "application/json" },
   });
 }
-function identity(n: FridayMonitorNotice) {
+function identity(n: FridayNotice) {
   return createHash("sha256").update(`${n.key}\0${attemptId}`).digest("hex");
 }
 function fixture(
@@ -147,6 +152,44 @@ describe("Friday Gmail notice provider", () => {
       ).toHaveLength(1);
     }
   );
+
+  it("renders only the closed Friday stage alert fields and verifies Sent metadata", async () => {
+    const editionId = "2026-10-30";
+    const runId = "a".repeat(64);
+    const fields = {
+      runId,
+      revision: 8,
+      stage: "verify",
+      stageStatus: "failed",
+      reasonCode: "STAGE_EVIDENCE_FAILED",
+    };
+    const { reasonCode: _reasonCode, ...identityFields } = fields;
+    const hash = createHash("sha256")
+      .update(canonicalJson({ editionId, ...identityFields }))
+      .digest("hex");
+    const key = `friday/${editionId}/stage/${hash}`;
+    const n = readFridayRunAttentionNotice(key, JSON.stringify(fields));
+    const f = fixture();
+    const prepared = await f.provider.prepare(n);
+    expect(await f.provider.send(prepared, { notice: n, attemptId })).toEqual({
+      key,
+      attemptId,
+      receiptSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
+    expect(headers(f.text()).subject).toBe(
+      "Zivv Friday 2026-10-30: verify needs attention"
+    );
+    expect(f.text()).toContain("STAGE_EVIDENCE_FAILED");
+    expect(f.text()).toContain("Inspect the retained failure before resuming.");
+    expect(f.text()).not.toContain(runId);
+    const altered = { ...n, reasonCode: "unreviewed private diagnostic" };
+    await expect(f.provider.prepare(altered)).rejects.toThrow(
+      "GMAIL_NOTICE_CONFIGURATION_INVALID"
+    );
+    expect(
+      f.calls.filter(({ url }) => url.pathname.endsWith("/messages/send"))
+    ).toHaveLength(1);
+  });
 
   it("reconciles accepted mail after the send response is lost without resending", async () => {
     const n = notice();

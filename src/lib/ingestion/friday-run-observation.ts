@@ -15,6 +15,16 @@ const failureCodes = new Set([
   "CANDIDATE_STAGE_FAILED",
 ]);
 
+export function safeFridayRunStageError(status: string, code: string | null) {
+  if (status === "blocked")
+    return code && reviewCodes.has(code)
+      ? code
+      : "WEEKLY_STAGE_REVIEW_REQUIRED";
+  if (status === "failed")
+    return code && failureCodes.has(code) ? code : "WEEKLY_STAGE_FAILED";
+  return null;
+}
+
 interface FridayRunObservationInput {
   journal: Buffer;
   editionId: string;
@@ -82,17 +92,7 @@ export function inspectFridayRunObservation({
     const stage =
       run.stages.find((entry) => entry.status !== "succeeded") ??
       run.stages.at(-1)!;
-    let errorCode: string | null = null;
-    if (stage.status === "blocked")
-      errorCode =
-        stage.errorCode && reviewCodes.has(stage.errorCode)
-          ? stage.errorCode
-          : "WEEKLY_STAGE_REVIEW_REQUIRED";
-    else if (stage.status === "failed")
-      errorCode =
-        stage.errorCode && failureCodes.has(stage.errorCode)
-          ? stage.errorCode
-          : "WEEKLY_STAGE_FAILED";
+    const errorCode = safeFridayRunStageError(stage.status, stage.errorCode);
     const exported = run.stages.find(
       (entry) => entry.stage === "export"
     )?.evidence;

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import type { FridayMonitorNotice } from "./friday-monitor-evidence.js";
+import type { FridayNotice } from "./friday-notice-outbox.js";
+import { writeFridayRunAttentionNotice } from "./friday-run-attention.js";
 import type { FridayNoticeProvider } from "./friday-notice-dispatch.js";
 import { assertSteveGmailAccount } from "./steve-gmail-projection.js";
 
@@ -86,7 +87,25 @@ async function responseJson(response: Response) {
   }
 }
 
-function noticeMessage(notice: Readonly<FridayMonitorNotice>) {
+const stageActions = {
+  "review-stage": "Review the retained stage decision before continuing.",
+  "inspect-failure-and-resume": "Inspect the retained failure before resuming.",
+  "reconcile-interrupted-stage":
+    "Reconcile the interrupted stage before retrying.",
+} as const;
+
+function noticeMessage(notice: Readonly<FridayNotice>) {
+  if (notice.kind === "run-attention") {
+    try {
+      writeFridayRunAttentionNotice(notice);
+    } catch {
+      return fail("GMAIL_NOTICE_CONFIGURATION_INVALID");
+    }
+    return {
+      subject: `Zivv Friday ${notice.editionId}: ${notice.stage} needs attention`,
+      body: `The ${notice.stage} stage for the ${notice.editionId} edition is ${notice.stageStatus} (${notice.reasonCode}). ${stageActions[notice.action]} Open the private Friday run for this edition.`,
+    };
+  }
   if (
     (notice.kind !== "missing-source" && notice.kind !== "missed-start") ||
     !/^\d{4}-\d{2}-\d{2}$/.test(notice.editionId) ||
@@ -150,7 +169,7 @@ export function createFridayGmailNoticeProvider({
   }
 
   function envelope(claim: {
-    notice: Readonly<FridayMonitorNotice>;
+    notice: Readonly<FridayNotice>;
     attemptId: string;
   }) {
     const { subject, body } = noticeMessage(claim.notice);
@@ -160,7 +179,7 @@ export function createFridayGmailNoticeProvider({
   }
 
   async function verifySent(
-    claim: { notice: Readonly<FridayMonitorNotice>; attemptId: string },
+    claim: { notice: Readonly<FridayNotice>; attemptId: string },
     id: string,
     token: string
   ) {

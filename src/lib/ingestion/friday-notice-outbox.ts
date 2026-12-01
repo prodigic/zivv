@@ -5,11 +5,19 @@ import {
   type FridayMonitorEvaluation,
   type FridayMonitorNotice,
 } from "./friday-monitor-evidence.js";
+import {
+  planFridayRunAttention,
+  readFridayRunAttentionNotice,
+  writeFridayRunAttentionNotice,
+  type FridayRunAttentionNotice,
+} from "./friday-run-attention.js";
 import { fridayDeliveryTimes } from "./weekly.js";
 import { readVerifiedFridayWatchdogEvidence } from "./friday-independent-watchdog.js";
 
+export type FridayNotice = FridayMonitorNotice | FridayRunAttentionNotice;
+
 export interface FridayNoticeOutboxRecord {
-  notice: FridayMonitorNotice;
+  notice: FridayNotice;
   status: "pending" | "delivery-unknown" | "sent";
   attemptId: string | null;
   receiptSha256: string | null;
@@ -36,7 +44,7 @@ function invalid(): never {
 function validKey(value: unknown): value is string {
   return (
     typeof value === "string" &&
-    /^friday\/\d{4}-\d{2}-\d{2}\/(?:missing-source|missed-start)\/[1-9]\d{0,15}$/.test(
+    /^friday\/\d{4}-\d{2}-\d{2}\/(?:(?:missing-source|missed-start)\/[1-9]\d{0,15}|stage\/[a-f0-9]{64})$/.test(
       value
     )
   );
@@ -55,10 +63,11 @@ function validReceipt(value: unknown): value is string {
   return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 }
 
-function noticeFromJson(key: string, json: unknown): FridayMonitorNotice {
+function noticeFromJson(key: string, json: unknown): FridayNotice {
   if (typeof json !== "string" || json.length > 256) return invalid();
   try {
     const [prefix, editionId, kind, epoch] = key.split("/");
+    if (kind === "stage") return readFridayRunAttentionNotice(key, json);
     const dueAtEpochMs = Number(epoch);
     if (
       prefix !== "friday" ||
@@ -176,14 +185,27 @@ export class FridayNoticeOutbox {
   }
 
   record(input: FridayMonitorEvaluation): FridayNoticeOutboxRecord | null {
-    const notice = planFridayMonitorNotice(input);
+    return this.#record(planFridayMonitorNotice(input));
+  }
+
+  recordRunAttention(
+    input: Parameters<typeof planFridayRunAttention>[0]
+  ): FridayNoticeOutboxRecord | null {
+    return this.#record(planFridayRunAttention(input));
+  }
+
+  #record(notice: FridayNotice | null): FridayNoticeOutboxRecord | null {
     if (!notice) return null;
+    const json =
+      notice.kind === "run-attention"
+        ? writeFridayRunAttentionNotice(notice)
+        : JSON.stringify(notice);
     return write(this.#database, () => {
       this.#database
         .prepare(
           "INSERT INTO friday_notice(key, notice_json, status) VALUES (?, ?, 'pending') ON CONFLICT(key) DO NOTHING"
         )
-        .run(notice.key, JSON.stringify(notice));
+        .run(notice.key, json);
       return this.inspect(notice.key);
     });
   }
