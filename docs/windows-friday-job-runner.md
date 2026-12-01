@@ -134,8 +134,12 @@ confirms that the configured checkout uses the same physical operator
 directory before starting the supervised mailbox worker. When the worker
 returns a confirmed capture or mailbox scan for that edition, the command
 uses its retained receipts and stops at load. The result shows the mailbox
-status and aggregate load outcome. Missing, refused or uncertain worker
-results are handled by the existing evidence and retry paths. A receipt that
+status and aggregate load outcome. When a confirmed scan finds no source,
+the wake retains the validated absence evidence and the instant covered by
+that scan. The notice planner can use it to determine whether the missing
+source deadline was reached. A missing or invalid scan report fails
+before load. Refused or uncertain worker results are handled by the
+existing evidence and retry paths. A receipt that
 requires attention stays visible as a nonzero result.
 
 Each wake creates one empty `friday-mailbox-wake-active` directory in the

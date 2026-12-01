@@ -130,6 +130,36 @@ export async function runFridayGmailWorker(bytes: Buffer) {
   };
 }
 
+/** Project the exact completed scan that can support a missing-source notice. */
+export function verifyFridayGmailMissingScan(
+  value: unknown,
+  window: { scanStartsAtEpochMs: number; reviewAtEpochMs: number },
+  nowEpochMs: number
+) {
+  try {
+    const evidence = objectRecord(value);
+    if (
+      !exactFields(evidence, ["kind", "status", "scannedThroughEpochMs"]) ||
+      evidence.kind !== "mailbox-scan" ||
+      evidence.status !== "absent" ||
+      typeof evidence.scannedThroughEpochMs !== "number" ||
+      !Number.isSafeInteger(evidence.scannedThroughEpochMs) ||
+      !Number.isSafeInteger(nowEpochMs) ||
+      evidence.scannedThroughEpochMs < window.scanStartsAtEpochMs ||
+      evidence.scannedThroughEpochMs >= window.reviewAtEpochMs ||
+      evidence.scannedThroughEpochMs > nowEpochMs
+    )
+      throw Error();
+    return {
+      kind: "mailbox-scan" as const,
+      status: "absent" as const,
+      scannedThroughEpochMs: evidence.scannedThroughEpochMs,
+    };
+  } catch {
+    throw Error("FRIDAY_GMAIL_WORKER_REPORT_UNVERIFIED");
+  }
+}
+
 function readReport(stdout: Buffer, input: ReturnType<typeof decodeInput>) {
   const bad = () => {
     throw Error("FRIDAY_GMAIL_WORKER_REPORT_UNVERIFIED");
@@ -161,20 +191,16 @@ function readReport(stdout: Buffer, input: ReturnType<typeof decodeInput>) {
     if (report.attempts !== 1 && report.attempts !== 2 && report.attempts !== 3)
       return bad();
     if (report.status === "missing") {
-      const evidence = objectRecord(report.mailboxEvidence);
-      if (
-        !exactFields(report, [...base, "attempts", "mailboxEvidence"]) ||
-        !exactFields(evidence, ["kind", "status", "scannedThroughEpochMs"]) ||
-        evidence.kind !== "mailbox-scan" ||
-        evidence.status !== "absent" ||
-        typeof evidence.scannedThroughEpochMs !== "number" ||
-        !Number.isSafeInteger(evidence.scannedThroughEpochMs) ||
-        evidence.scannedThroughEpochMs < input.scanStartsAtEpochMs ||
-        evidence.scannedThroughEpochMs >= input.reviewAtEpochMs ||
-        evidence.scannedThroughEpochMs > Date.now()
-      )
+      if (!exactFields(report, [...base, "attempts", "mailboxEvidence"]))
         return bad();
-      return report;
+      return {
+        ...report,
+        mailboxEvidence: verifyFridayGmailMissingScan(
+          report.mailboxEvidence,
+          input,
+          Date.now()
+        ),
+      };
     }
     const counts = [
       "batchCount",
