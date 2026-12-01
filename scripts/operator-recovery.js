@@ -65,6 +65,7 @@ const thirdSelectedLoadStartCommands = [
   "prepare-third-selected-load-rollback",
   "resume-third-selected-load-rollback",
   "inspect-third-selected-load-rollback-acquired",
+  "inspect-third-selected-load-rollback-committed",
   "prepare-third-selected-load-rollback-next-fence",
   "resume-third-selected-load-rollback-next-fence",
   "inspect-third-selected-load-acquired-retry",
@@ -808,6 +809,7 @@ async function runThirdSelectedLoadCommand(command, family, options) {
         if (
           command === "resume-third-selected-load-rollback" ||
           command === "inspect-third-selected-load-rollback-acquired" ||
+          command === "inspect-third-selected-load-rollback-committed" ||
           command === "prepare-third-selected-load-rollback-next-fence" ||
           command === "resume-third-selected-load-rollback-next-fence"
         ) {
@@ -818,6 +820,29 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             maxThirdSelectedLoadResumeIntentBytes
           );
           try {
+            if (command === "inspect-third-selected-load-rollback-committed") {
+              const { inspectThirdSelectedLoadCommittedRollback } =
+                await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-rollback-committed.js");
+              let nextFence;
+              try {
+                if (options["third-rollback-next-fence-file"]) {
+                  const { maxThirdSelectedLoadRollbackNextFenceBytes } =
+                    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-rollback-next-fence.js");
+                  nextFence = privateInput(
+                    options["third-rollback-next-fence-file"],
+                    maxThirdSelectedLoadRollbackNextFenceBytes
+                  );
+                }
+                return inspectThirdSelectedLoadCommittedRollback(
+                  input,
+                  executionBaseline,
+                  resumeIntent,
+                  nextFence
+                );
+              } finally {
+                nextFence?.fill(0);
+              }
+            }
             if (command === "prepare-third-selected-load-rollback-next-fence")
               return await prepareThirdSelectedLoadRollbackNextFence(
                 input,
@@ -1260,6 +1285,17 @@ try {
                               command ===
                                 "inspect-third-selected-load-rollback-acquired"
                                 ? ["third-rollback-intent-file"]
+                                : []),
+                              ...(command ===
+                              "inspect-third-selected-load-rollback-committed"
+                                ? [
+                                    "third-rollback-intent-file",
+                                    ...(options[
+                                      "third-rollback-next-fence-file"
+                                    ]
+                                      ? ["third-rollback-next-fence-file"]
+                                      : []),
+                                  ]
                                 : []),
                               ...(command ===
                                 "prepare-third-selected-load-rollback-next-fence" ||
