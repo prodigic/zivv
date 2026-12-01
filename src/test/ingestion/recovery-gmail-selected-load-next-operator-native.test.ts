@@ -1698,7 +1698,8 @@ async function rehearseThirdSelectedLoad(
               Buffer.from("\n"),
             ]);
             writeFileSync(badPath, badBytes, { flag: "wx" });
-            const catalogBytes = readFileSync(catalogPath);
+            const catalogIdentity = lstatSync(catalogPath);
+            const beforeMainSha256 = digest(readFileSync(catalogPath));
             const refused = run(resume, [
               ...continuationArgs.slice(0, -1),
               badPath,
@@ -1713,7 +1714,7 @@ async function rehearseThirdSelectedLoad(
             expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
               committedCatalog
             );
-            expect(readFileSync(catalogPath)).toEqual(catalogBytes);
+            expect(digest(readFileSync(catalogPath))).toBe(beforeMainSha256);
             expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
             const completed = success(resume, continuationArgs);
             expect(completed).toMatchObject({
@@ -1727,7 +1728,13 @@ async function rehearseThirdSelectedLoad(
             expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
               committedCatalog
             );
-            expect(readFileSync(catalogPath)).toEqual(catalogBytes);
+            // The resume transaction can checkpoint the original commit's WAL to the main file.
+            expect(lstatSync(catalogPath)).toMatchObject({
+              dev: catalogIdentity.dev,
+              ino: catalogIdentity.ino,
+              nlink: 1,
+            });
+            const settledMainSha256 = digest(readFileSync(catalogPath));
             expect(
               committedCatalog.ledger.runs.filter(
                 ({ runId }) => runId === thirdInspection.importRunId
@@ -1785,7 +1792,7 @@ async function rehearseThirdSelectedLoad(
             expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
               committedCatalog
             );
-            expect(readFileSync(catalogPath)).toEqual(catalogBytes);
+            expect(digest(readFileSync(catalogPath))).toBe(settledMainSha256);
             expect(readFileSync(installerBackupPath)).toEqual(snapshot);
             expect(readFileSync(target)).toEqual(bytes);
             expect(readFileSync(retainedContinuation)).toEqual(
