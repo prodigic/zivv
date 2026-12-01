@@ -3,6 +3,10 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createFridayGmailNoticeProvider } from "./friday-gmail-notice-provider.js";
 import { dispatchFridayNotice } from "./friday-notice-dispatch.js";
+import {
+  planFridayMonitorNotice,
+  type FridayMonitorEvaluation,
+} from "./friday-monitor-evidence.js";
 import { readVerifiedFridayWatchdogEvidence } from "./friday-independent-watchdog.js";
 import { FridayNoticeOutbox } from "./friday-notice-outbox.js";
 import { createFridayNoticeAccessTokenProvider } from "./gmail-oauth-refresh.js";
@@ -200,6 +204,44 @@ export function recordOperatorFridayWatchdog(
   }
 }
 
+function directoryContains(parent: string, child: string): boolean {
+  const difference = relative(parent, child);
+  return (
+    difference !== ".." &&
+    !difference.startsWith(".." + sep) &&
+    !isAbsolute(difference)
+  );
+}
+
+/** Queue fresh absence from the trusted supervised mailbox wake. */
+export function recordOperatorFridayMailboxAbsence(
+  directories: { outboxDirectory: string; operatorDirectory: string },
+  evaluation: FridayMonitorEvaluation
+) {
+  try {
+    const planned = planFridayMonitorNotice(evaluation);
+    if (!planned) return "no-missing-source-notice" as const;
+    if (planned.kind !== "missing-source") return invalid();
+    const operator = privateDirectory(directories.operatorDirectory);
+    const outboxRoot = privateDirectory(directories.outboxDirectory);
+    if (
+      directoryContains(operator, outboxRoot) ||
+      directoryContains(outboxRoot, operator)
+    )
+      return invalid();
+    const path = join(outboxRoot, outboxFilename);
+    return withExistingOutbox(path, regularFile(path)!, (outbox) => {
+      const recorded = outbox.record(evaluation);
+      if (recorded?.notice.key !== planned.key) return invalid();
+      return recorded.status === "pending"
+        ? ("queued" as const)
+        : recorded.status;
+    });
+  } catch {
+    return invalid();
+  }
+}
+
 /** Deliver or reconcile one explicitly selected private outbox notice. */
 export async function dispatchOperatorFridayNoticeWithWindowsCredentials(
   input: {
@@ -214,17 +256,9 @@ export async function dispatchOperatorFridayNoticeWithWindowsCredentials(
   try {
     const outboxDirectory = privateDirectory(input.outboxDirectory);
     const credentialDirectory = privateDirectory(input.credentialDirectory);
-    const nested = (parent: string, child: string) => {
-      const difference = relative(parent, child);
-      return (
-        difference !== ".." &&
-        !difference.startsWith(".." + sep) &&
-        !isAbsolute(difference)
-      );
-    };
     if (
-      nested(outboxDirectory, credentialDirectory) ||
-      nested(credentialDirectory, outboxDirectory)
+      directoryContains(outboxDirectory, credentialDirectory) ||
+      directoryContains(credentialDirectory, outboxDirectory)
     )
       return invalid();
     const path = join(outboxDirectory, outboxFilename);

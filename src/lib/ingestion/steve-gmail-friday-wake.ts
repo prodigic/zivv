@@ -1,5 +1,6 @@
 import { lstatSync, mkdirSync, rmdirSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import { recordOperatorFridayMailboxAbsence } from "./friday-operator-stage-notices.js";
 import { assertOperatorNotQuarantined } from "./private-artifacts.js";
 import {
   loadRetainedSteveEmailSources,
@@ -22,6 +23,26 @@ function invalid(): never {
   throw Error("INVALID_FRIDAY_MAILBOX_WAKE_INPUT");
 }
 
+function readMissingSourceNotice(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return invalid();
+  const { outboxDirectory, maxEvidenceAgeMs } = value as Record<
+    string,
+    unknown
+  >;
+  if (
+    Object.keys(value).length !== 2 ||
+    typeof outboxDirectory !== "string" ||
+    outboxDirectory.length > 4096 ||
+    !isAbsolute(outboxDirectory) ||
+    typeof maxEvidenceAgeMs !== "number" ||
+    !Number.isSafeInteger(maxEvidenceAgeMs) ||
+    maxEvidenceAgeMs < 0
+  )
+    return invalid();
+  return { outboxDirectory, maxEvidenceAgeMs };
+}
+
 function readConfig(bytes: Buffer) {
   if (!Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.length > 16384)
     return invalid();
@@ -33,7 +54,8 @@ function readConfig(bytes: Buffer) {
       !value ||
       typeof value !== "object" ||
       Array.isArray(value) ||
-      Object.keys(value).length !== 4
+      Object.keys(value).length !==
+        (Object.hasOwn(value, "missingSourceNotice") ? 5 : 4)
     )
       return invalid();
     const {
@@ -41,6 +63,7 @@ function readConfig(bytes: Buffer) {
       operatorDirectory,
       expectedAccountId,
       earlyScanDays,
+      missingSourceNotice,
     } = value as Record<string, unknown>;
     if (
       typeof credentialDirectory !== "string" ||
@@ -63,6 +86,11 @@ function readConfig(bytes: Buffer) {
       operatorDirectory,
       expectedAccountId,
       earlyScanDays,
+      ...(missingSourceNotice === undefined
+        ? {}
+        : {
+            missingSourceNotice: readMissingSourceNotice(missingSourceNotice),
+          }),
     };
   } catch {
     return invalid();
@@ -182,10 +210,41 @@ export async function runFridayMailboxWake(
     accountId: config.expectedAccountId,
     expectedEditionId: editionId,
   });
+  if (loaded.editionId !== editionId)
+    throw Error("FRIDAY_MAILBOX_WAKE_LOAD_UNVERIFIED");
+  const retained = summarizeRetainedSteveEmailLoad(loaded);
+  const notice = config.missingSourceNotice;
+  let noticeStatus:
+    | ReturnType<typeof recordOperatorFridayMailboxAbsence>
+    | "needs-attention"
+    | undefined;
+  if (notice) {
+    noticeStatus = "no-missing-source-notice";
+    if (
+      mailboxEvidence &&
+      retained.status === "no-retained-source" &&
+      loaded.entries.length === 0
+    ) {
+      try {
+        noticeStatus = recordOperatorFridayMailboxAbsence(
+          { operatorDirectory, outboxDirectory: notice.outboxDirectory },
+          {
+            editionId,
+            evidence: mailboxEvidence,
+            nowEpochMs: clock(),
+            maxEvidenceAgeMs: notice.maxEvidenceAgeMs,
+          }
+        );
+      } catch {
+        noticeStatus = "needs-attention";
+      }
+    }
+  }
   const result = {
-    ...summarizeRetainedSteveEmailLoad(loaded),
+    ...retained,
     mailboxStatus,
     ...(mailboxEvidence ? { mailboxEvidence } : {}),
+    ...(noticeStatus ? { noticeStatus } : {}),
   };
   releaseWake();
   return result;

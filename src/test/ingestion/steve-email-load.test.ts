@@ -1,3 +1,5 @@
+import { DatabaseSync } from "node:sqlite";
+import { initializeOperatorFridayNoticeOutbox } from "../../lib/ingestion/friday-operator-stage-notices.js";
 import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -746,6 +748,128 @@ describe("local load of retained Steve email receipts", () => {
     });
     expect(readFileSync(target, "utf8")).toBe("unrelated existing text\n");
   }, 60_000);
+  it("queues only actionable verified missing-source wake evidence", async () => {
+    const due = Date.parse("2026-10-17T01:00:00Z");
+    for (const mode of [
+      "fresh",
+      "stale",
+      "before-deadline",
+      "retained",
+      "captured",
+      "unconfigured",
+      "unavailable",
+    ] as const) {
+      const { root, base, operatorDirectory } = fixture();
+      vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
+      await initializeLedger(operatorDirectory);
+      if (mode === "retained" || mode === "captured")
+        await capture(operatorDirectory, mode === "retained" ? "c1" : "c2");
+      const outboxDirectory = join(base, "notice-outbox");
+      if (mode !== "unavailable") {
+        mkdirSync(outboxDirectory);
+        initializeOperatorFridayNoticeOutbox(outboxDirectory);
+      }
+      const config = Buffer.from(
+        JSON.stringify({
+          operatorDirectory,
+          credentialDirectory: join(base, "credentials"),
+          expectedAccountId: accountId,
+          earlyScanDays: 0,
+          ...(mode === "unconfigured"
+            ? {}
+            : {
+                missingSourceNotice: {
+                  outboxDirectory,
+                  maxEvidenceAgeMs: 1000,
+                },
+              }),
+        })
+      );
+      const scan =
+        mode === "before-deadline"
+          ? due - 1
+          : mode === "stale"
+            ? due
+            : due + 2000;
+      const now = due + 2000;
+      const poll = vi.fn(async () =>
+        mode === "captured"
+          ? {
+              status: "captured" as const,
+              editionId,
+              attempts: 1,
+              batchCount: 1,
+              messageCount: 1,
+              readyCount: 1,
+              reviewRequiredCount: 0,
+              replayed: false,
+            }
+          : {
+              status: "missing" as const,
+              attempts: 1,
+              editionId,
+              mailboxEvidence: {
+                kind: "mailbox-scan" as const,
+                status: "absent" as const,
+                scannedThroughEpochMs: scan,
+              },
+            }
+      );
+      const deps = { clock: () => now, poll };
+      const result = await runFridayMailboxWake(root, config, 5000, deps);
+      if (mode === "retained" || mode === "captured")
+        expect(result.status).toBe("loaded");
+      if (mode === "fresh") {
+        expect(result).toMatchObject({ noticeStatus: "queued" });
+        expect(
+          await runFridayMailboxWake(root, config, 5000, deps)
+        ).toMatchObject({ noticeStatus: "queued" });
+        const db = new DatabaseSync(
+          join(outboxDirectory, "friday-notices.sqlite"),
+          { readOnly: true }
+        );
+        try {
+          expect(
+            db.prepare("SELECT count(*) AS count FROM friday_notice").get()
+              ?.count
+          ).toBe(1);
+        } finally {
+          db.close();
+        }
+      } else if (mode === "unavailable") {
+        expect(result).toMatchObject({
+          noticeStatus: "needs-attention",
+          mailboxStatus: "missing",
+        });
+        expect(
+          existsSync(join(operatorDirectory, "friday-mailbox-wake-active"))
+        ).toBe(false);
+      } else if (mode === "unconfigured")
+        expect(result).not.toHaveProperty("noticeStatus");
+      else
+        expect(result).toMatchObject({
+          noticeStatus: "no-missing-source-notice",
+        });
+      if (
+        mode !== "unavailable" &&
+        mode !== "unconfigured" &&
+        mode !== "fresh"
+      ) {
+        const db = new DatabaseSync(
+          join(outboxDirectory, "friday-notices.sqlite"),
+          { readOnly: true }
+        );
+        try {
+          expect(
+            db.prepare("SELECT count(*) AS count FROM friday_notice").get()
+              ?.count
+          ).toBe(0);
+        } finally {
+          db.close();
+        }
+      }
+    }
+  }, 120_000);
   it("passes one exact worker frame and loads the captured receipt without duplicate SQL effects", async () => {
     const { root, base, operatorDirectory } = fixture();
     vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);

@@ -158,7 +158,11 @@ try {
         frame,
         Number(raw)
       );
-      if (report.status === "attention-required") process.exitCode = 1;
+      if (
+        report.status === "attention-required" ||
+        report.noticeStatus === "needs-attention"
+      )
+        process.exitCode = 1;
       console.log(JSON.stringify(report));
     } finally {
       frame.fill(0);

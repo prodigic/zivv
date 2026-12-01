@@ -217,3 +217,20 @@ Full #30/#38 acceptance still requires credential setup, the installed superviso
 broader process-kill/journal-before-file/missing-mailbox drills and #106 recovery
 portability. The manual commands remain supported; no test activates a schedule,
 publishes a candidate or sends a notification.
+
+### Queue a missing-source notice from the supervised wake
+
+The private `run-friday-wake` input can include `missingSourceNotice` with
+an absolute `outboxDirectory` and a non-negative `maxEvidenceAgeMs` chosen
+by the operator. Initialize that outbox separately and keep it outside the
+shared operator store.
+
+The wake queues a missing-source notice after the Friday alert deadline
+only when the supervised mailbox scan confirms fresh absence and the loader
+finds no retained source for the exact edition. A captured, retained, stale
+or inconclusive source observation produces no missing-source notice. The
+wake reports `noticeStatus` separately. `needs-attention` indicates that
+queueing could not be verified, even when the load result is available.
+
+The wake queues the notice only. An approved operator can review the
+outcome and separately select the exact notice for delivery.
