@@ -584,37 +584,60 @@ export function inspectThirdSelectedLoadRollback(
 }
 
 /** Verify ownership-only progress after the exact rollback acquired its fence. */
-export function inspectThirdSelectedLoadRollbackAcquired(
+export function readThirdSelectedLoadRollbackAcquiredEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
   rollbackIntent: Buffer
 ) {
-  const { gap, rollbackTail, rollbackAcquisition, journal, entries } =
-    readThirdSelectedLoadGap(input, executionBaseline, 3, {
-      kind: "original",
-      rollbackIntent,
-      acquiredRollback: true,
-    });
+  const evidence = readThirdSelectedLoadGap(input, executionBaseline, 3, {
+    kind: "original",
+    rollbackIntent,
+    acquiredRollback: true,
+  });
+  const { gap, rollbackTail, rollbackAcquisition, journal, entries } = evidence;
   if (!rollbackTail || !rollbackAcquisition) return invalid();
   const lease = observeSelectedLoadLease(
     rollbackAcquisition.observedOwner.expiresAtEpochMs
   );
   if (lease.observedAtEpochMs < rollbackTail.intent.startedAtEpochMs)
     return invalid();
+  const observedJournalSha256 = sha256(journal);
+  const observedInventorySha256 = sha256(canonicalJson(entries));
   return {
-    status: "third-load-rollback-acquired" as const,
-    runId: gap.runId,
-    generation: gap.generation,
-    rollbackSha256: sha256(rollbackIntent),
-    rollbackFence: rollbackTail.intent.fence,
-    observedJournalSha256: sha256(journal),
-    observedInventorySha256: sha256(canonicalJson(entries)),
-    lease,
-    activationAllowed: false as const,
-    captureAllowed: false as const,
-    loadAllowed: false as const,
-    freezeAllowed: false as const,
+    evidence,
+    report: {
+      status: "third-load-rollback-acquired" as const,
+      runId: gap.runId,
+      generation: gap.generation,
+      rollbackSha256: sha256(rollbackIntent),
+      rollbackFence: rollbackTail.intent.fence,
+      observedJournalSha256,
+      observedInventorySha256,
+      lease,
+      activationAllowed: false as const,
+      captureAllowed: false as const,
+      loadAllowed: false as const,
+      freezeAllowed: false as const,
+    },
+    predecessorDeadlineEpochMs: rollbackTail.intent.deadlineEpochMs,
+    nextFenceEvidence: {
+      observedJournalSha256,
+      observedInventorySha256,
+      previousOwner: rollbackAcquisition.observedOwner,
+    },
   };
+}
+
+export function inspectThirdSelectedLoadRollbackAcquired(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  rollbackIntent: Buffer
+) {
+  return readThirdSelectedLoadRollbackAcquiredEvidence(
+    input,
+    executionBaseline,
+    rollbackIntent
+  ).report;
 }
 
 /** Prove an acquired retry with no other durable effects. The actual observed
