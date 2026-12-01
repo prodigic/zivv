@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -162,4 +163,97 @@ it("keeps review read-only across the bounded page boundary", () => {
     listOperatorFridayNotices({ ...input, afterKey: f.other.notice.key })
   ).toThrow("FRIDAY_OPERATOR_NOTICE_UNVERIFIED");
   expect(readFileSync(path)).toEqual(before);
+});
+
+it("carries the exact signed observer report through queueing and private review", () => {
+  const root = resolve(mkdtempSync(join(tmpdir(), prefix)));
+  roots.push(root);
+  initializeOperatorFridayNoticeOutbox(root);
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const time = "Date.now = () => " + due + ";";
+  const withPreload = (javascript: string) =>
+    "data:text/javascript," + encodeURIComponent(time + javascript);
+  const registry = {
+    kind: "zivv-friday-start-registry-observation",
+    version: 1,
+    editionId,
+    expectedStartEpochMs: due,
+    status: "not-started",
+    coveredThroughEpochMs: due,
+  };
+  const run = (
+    script: string,
+    args: string[],
+    input: object,
+    prelude: string
+  ) =>
+    spawnSync(
+      process.execPath,
+      ["--import", withPreload(prelude), script, ...args],
+      {
+        input: JSON.stringify(input),
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 10_000,
+      }
+    );
+  const observer = run(
+    "scripts/observe-friday-start.js",
+    [],
+    {
+      editionId,
+      expectedStartEpochMs: due,
+      endpoint: "https://watchdog.example.invalid/starts",
+      accessToken: "synthetic-adapter-token",
+      signerPkcs8Base64: privateKey
+        .export({ format: "der", type: "pkcs8" })
+        .toString("base64"),
+    },
+    "globalThis.fetch = async () => Response.json(" +
+      JSON.stringify(registry) +
+      ");"
+  );
+  expect(observer.status).toBe(0);
+  expect(observer.stderr).toBe("");
+  const request = {
+    outboxDirectory: root,
+    editionId,
+    expectedStartEpochMs: due,
+    maxEvidenceAgeMs: 0,
+    publicKeySpkiBase64: publicKey
+      .export({ format: "der", type: "spki" })
+      .toString("base64"),
+    observationBase64: Buffer.from(observer.stdout).toString("base64"),
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const queued = run(
+      "scripts/friday-notices.js",
+      ["record-watchdog"],
+      request,
+      ""
+    );
+    expect(queued.status).toBe(0);
+    expect(JSON.parse(queued.stdout)).toMatchObject({
+      editionId,
+      status: "queued",
+    });
+  }
+  const listed = run(
+    "scripts/friday-notices.js",
+    ["list-unresolved"],
+    { outboxDirectory: root, editionId, afterKey: "" },
+    ""
+  );
+  expect(listed.status).toBe(0);
+  expect(JSON.parse(listed.stdout)).toEqual({
+    editionId,
+    notices: [
+      {
+        noticeKey: ["friday", editionId, "missed-start", due].join("/"),
+        kind: "missed-start",
+        status: "pending",
+      },
+    ],
+    nextAfterKey: null,
+  });
 });
