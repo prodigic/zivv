@@ -35,6 +35,8 @@ import {
   type RecoveryGmailSelectedLoadFrameInput,
 } from "./recovery-gmail-selected-load-framing.js";
 import { selectedLoadBackupPath } from "./recovery-gmail-selected-load-historical-predecessor.js";
+import { readThirdSelectedLoadPredecessorHistory } from "./recovery-gmail-selected-load-third-history.js";
+import type { SelectedThirdLoadEvidenceTail } from "./recovery-gmail-selected-load-third-start-tail.js";
 import { readNextSelectedLoadFamily } from "./recovery-gmail-selected-load-next-family.js";
 import { verifySelectedLoadResult } from "./recovery-gmail-selected-result-proof.js";
 import type { RecoveryRuntimeEntry } from "./recovery-runtime.js";
@@ -54,7 +56,7 @@ function fail(): never {
   throw Error("INVALID_RECOVERY_GMAIL_NEXT_SELECTED_LOAD_REPLAY");
 }
 
-function assertRecordedCompletionInventory(input: {
+export function assertRecordedCompletionInventory(input: {
   loadPath: string;
   prior: RecoveryRuntimeEntry[];
   inventory: RecoveryRuntimeEntry[];
@@ -242,12 +244,20 @@ function verifyCompletedNextResume(input: {
   };
 }
 
+interface ThirdStartHistoryRequest {
+  selector: RecoveryGmailSelectedReceiptSelector;
+  admission: Buffer;
+  executionBaseline: Buffer;
+}
+
 /** Authenticate the second load's completed journal and its exact signed file
  * prefix. This detached observation supplies no writer permission. */
-export function readNextSelectedLoadCompletionEvidence(
+function readNextSelectedLoadCompletion(
   supplied: RecoveryGmailSelectedLoadFrameInput,
   next: RecoveryGmailSelectedReceiptSelector,
-  signedAdmission: Buffer
+  signedAdmission: Buffer,
+  thirdTail?: SelectedThirdLoadEvidenceTail,
+  historical?: ThirdStartHistoryRequest
 ) {
   let wire: Buffer | undefined,
     input: RecoveryGmailSelectedLoadFrameInput | undefined;
@@ -258,11 +268,27 @@ export function readNextSelectedLoadCompletionEvidence(
     wire = encodeRecoveryGmailSelectedLoadFrame(supplied);
     input = decodeRecoveryGmailSelectedLoadFrame(wire);
     const key = input.recoveryKey;
-    const family = readNextSelectedLoadFamily(input, next, admission);
+    const witness = historical
+      ? readThirdSelectedLoadPredecessorHistory(
+          {
+            family: { prior: input, next, admission },
+            third: historical.selector,
+            admission: historical.admission,
+          },
+          historical.executionBaseline
+        )
+      : undefined;
+    const family =
+      witness?.family ??
+      readNextSelectedLoadFamily(input, next, admission, thirdTail);
     const {
       opened,
       root,
       entries,
+      allEntries,
+      beforeThirdStartEntries,
+      thirdStartPresence,
+      thirdAdmissionPresence,
       read,
       loadPath,
       runId,
@@ -274,8 +300,11 @@ export function readNextSelectedLoadCompletionEvidence(
     } = family;
     const catalogPath = join(root, "operator/ledger.sqlite");
     const journalPath = join(root, "operator/weekly-runs.sqlite");
-    const catalog = readCanonicalSqliteLedgerReadOnly(catalogPath);
+    const catalog =
+      witness?.history.catalog ??
+      readCanonicalSqliteLedgerReadOnly(catalogPath);
     const observedJournal =
+      witness?.history.journal ??
       readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
     if (catalog.generation !== execution.generation + 1) return fail();
     const { plan, proof, raw } = effective;
@@ -325,7 +354,9 @@ export function readNextSelectedLoadCompletionEvidence(
           ...projectSelectedLoadReleasedJournal(observedJournal),
           guardedJournal: observedJournal,
         };
-    const snapshot = read(selectedLoadBackupPath, 512 * 1024 * 1024);
+    const snapshot =
+      witness?.history.snapshot ??
+      read(selectedLoadBackupPath, 512 * 1024 * 1024);
     if (
       canonicalJson(decryptLedgerSnapshot(snapshot, key)) !==
       canonicalJson(catalog.ledger)
@@ -500,17 +531,29 @@ export function readNextSelectedLoadCompletionEvidence(
     });
     if (
       result.resultSha256 !== completion.fields.resultSha256 ||
-      canonicalJson(entries) !==
+      canonicalJson(allEntries) !==
         canonicalJson(opened.inventoryGmailSelectedLoadExecution()) ||
-      canonicalJson(catalog) !==
-        canonicalJson(readCanonicalSqliteLedgerReadOnly(catalogPath)) ||
-      !observedJournal.equals(
-        readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
-      )
+      (!witness &&
+        (canonicalJson(catalog) !==
+          canonicalJson(readCanonicalSqliteLedgerReadOnly(catalogPath)) ||
+          !observedJournal.equals(
+            readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
+          )))
     )
       return fail();
     const lease = observeSelectedLoadLease(owner.expiresAtEpochMs);
+    if (
+      witness &&
+      (prefix.next ||
+        completion.state !== "settled" ||
+        lease.status !== "released" ||
+        result.resultSha256 !== witness.history.resultSha256 ||
+        completion.fields.historyManifestSha256 !==
+          witness.history.historyManifestSha256)
+    )
+      return fail();
     return {
+      ...(witness ? { historicalOnly: true as const } : {}),
       report: {
         status: prefix.next
           ? ("completion-pending" as const)
@@ -537,7 +580,22 @@ export function readNextSelectedLoadCompletionEvidence(
         : {}),
       effective,
       raw,
+      ...(!prefix.next && lease.status === "released"
+        ? {
+            completionIdentity: {
+              preparedReceiptSha256: opened.receiptSha256,
+              archiveSha256: sha256(input.archive),
+              retirementReceiptSha256: sha256(input.retirementReceipt),
+              priorFamilySha256: identity.priorFamilySha256,
+              executionBaselineSha256: identity.executionBaselineSha256,
+              historyManifestSha256: completion.fields.historyManifestSha256,
+            },
+          }
+        : {}),
       physicalEntries: entries,
+      allPhysicalEntries: beforeThirdStartEntries,
+      ...(thirdStartPresence ? { thirdStartPresence } : {}),
+      ...(thirdAdmissionPresence ? { thirdAdmissionPresence } : {}),
       observedCatalog: catalog,
       observedJournal,
     };
@@ -547,6 +605,42 @@ export function readNextSelectedLoadCompletionEvidence(
     input?.recoveryKey.fill(0);
     wire?.fill(0);
   }
+}
+
+export function readNextSelectedLoadCompletionEvidence(
+  prior: RecoveryGmailSelectedLoadFrameInput,
+  next: RecoveryGmailSelectedReceiptSelector,
+  admission: Buffer
+) {
+  return readNextSelectedLoadCompletion(prior, next, admission);
+}
+
+/** Internal predecessor evidence. The caller checks the full v3 intent
+ * against the projected released state before granting any installation. */
+export function readNextSelectedLoadCompletionBeforeThirdAdmission(
+  prior: RecoveryGmailSelectedLoadFrameInput,
+  next: RecoveryGmailSelectedReceiptSelector,
+  admission: Buffer,
+  tail: SelectedThirdLoadEvidenceTail
+) {
+  return readNextSelectedLoadCompletion(prior, next, admission, tail);
+}
+
+/** Reprove the completed second load against its authenticated historical view.
+ * This path supplies no present catalog or writer permission. */
+export function readNextSelectedLoadCompletionFromThirdHistory(
+  prior: RecoveryGmailSelectedLoadFrameInput,
+  next: RecoveryGmailSelectedReceiptSelector,
+  admission: Buffer,
+  historical: ThirdStartHistoryRequest
+) {
+  return readNextSelectedLoadCompletion(
+    prior,
+    next,
+    admission,
+    undefined,
+    historical
+  );
 }
 
 export function inspectNextSelectedLoadCompletion(

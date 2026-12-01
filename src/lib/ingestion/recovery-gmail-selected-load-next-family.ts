@@ -1,5 +1,9 @@
 import { resolve } from "node:path";
 import type { RecoveryGmailSelectedReceiptSelector } from "./recovery-gmail-capture-admission-proof.js";
+import {
+  observeSelectedLoadAdmissionTail,
+  selectedLoadAdmissionTailPaths,
+} from "./recovery-gmail-selected-load-admission-tail.js";
 import { verifySelectedNextLoadExecutionBaseline } from "./recovery-gmail-execution-baseline.js";
 import type { RecoveryGmailSelectedLoadFrameInput } from "./recovery-gmail-selected-load-framing.js";
 import {
@@ -7,6 +11,11 @@ import {
   readNextSelectedLoadAdmissionRunId,
 } from "./recovery-gmail-selected-load-next-admission.js";
 import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-reader.js";
+import { verifyThirdSelectedLoadAdmissionForHost } from "./recovery-gmail-selected-load-third-admission-format.js";
+import {
+  observeThirdSelectedLoadStartTail,
+  type SelectedThirdLoadEvidenceTail,
+} from "./recovery-gmail-selected-load-third-start-tail.js";
 import { openPreparedRuntimeForAdmission } from "./recovery-runtime.js";
 import { sha256 } from "./steve-preflight.js";
 
@@ -19,7 +28,8 @@ function fail(): never {
 export function readNextSelectedLoadFamily(
   input: RecoveryGmailSelectedLoadFrameInput,
   next: RecoveryGmailSelectedReceiptSelector,
-  admission: Buffer
+  admission: Buffer,
+  thirdTail?: SelectedThirdLoadEvidenceTail
 ) {
   const { selector: _selector, recoveryKey: key, ...host } = input;
   const opened = openPreparedRuntimeForAdmission({
@@ -27,7 +37,40 @@ export function readNextSelectedLoadFamily(
     recoveryKey: key,
   });
   const root = resolve(host.destination);
-  const entries = opened.inventoryGmailSelectedLoadExecution();
+  if (thirdTail) {
+    verifyThirdSelectedLoadAdmissionForHost(
+      { prior: input, next, admission },
+      thirdTail.runId,
+      thirdTail.bytes,
+      opened.receiptSha256
+    );
+  }
+  const allEntries = opened.inventoryGmailSelectedLoadExecution();
+  const start =
+    thirdTail?.executionBaseline === undefined
+      ? undefined
+      : observeThirdSelectedLoadStartTail(
+          root,
+          allEntries,
+          thirdTail,
+          thirdTail.executionBaseline,
+          key
+        );
+  const beforeThirdStartEntries = start?.beforeStart ?? allEntries;
+  const projection = thirdTail
+    ? observeSelectedLoadAdmissionTail(root, beforeThirdStartEntries, thirdTail)
+    : undefined;
+  const entries = projection?.predecessorEntries ?? allEntries;
+  const tailBase = thirdTail
+    ? selectedLoadAdmissionTailPaths(root, thirdTail.runId).base
+    : undefined;
+  const thirdAdmissionPresence = projection
+    ? projection.observed.target && !projection.observed.candidate
+      ? ("installed" as const)
+      : beforeThirdStartEntries.some(({ path }) => path === tailBase)
+        ? ("staging" as const)
+        : ("absent" as const)
+    : undefined;
   const byPath = new Map(entries.map((entry) => [entry.path, entry]));
   if (byPath.size !== entries.length) return fail();
   const read = (path: string, limit: number) =>
@@ -65,6 +108,10 @@ export function readNextSelectedLoadFamily(
     opened,
     root,
     entries,
+    allEntries,
+    beforeThirdStartEntries,
+    thirdStartPresence: start?.presence,
+    thirdAdmissionPresence,
     read,
     loadPath,
     runId,

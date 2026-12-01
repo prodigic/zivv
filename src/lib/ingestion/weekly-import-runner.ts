@@ -4,6 +4,7 @@ import {
   completeSelectedGmailLoad,
   hasPendingSelectedLoadResume,
   selectedGmailLoadAllowsRollbackReplay,
+  selectedGmailLoadTestAfterEffect,
   verifySelectedLoadResumeBarrier,
 } from "./recovery-gmail-selected-load-executor.js";
 import { weeklyRunRulesDigest } from "./weekly-run-context.js";
@@ -686,7 +687,10 @@ export async function runWeeklyImport(input: {
           }
           // Observers run outside the effect catch: interruption leaves running
           // evidence, which the next owner must inspect rather than blindly retry.
-          if (completedEffect) await notify(stage, "effect-committed");
+          if (completedEffect) {
+            selectedGmailLoadTestAfterEffect(stage);
+            await notify(stage, "effect-committed");
+          }
           verifyContext();
           journal.writeArtifact(state.runId, stage, bytes!, owned);
           await notify(stage, "artifact-saved");

@@ -251,3 +251,80 @@ admission, and a canonical UTC `--cutoff` such as
 redacted message identities, matching successful loads, and the number of
 batches saved before the cutoff with unresolved messages. The prepared
 installation stays quarantined, including when the count is zero.
+
+### Observe the cooperative fence on an available retired installation
+
+`inspectRetiredOperatorLeaseFence` authenticates the portable retirement
+archive, then reads the original installation at its recorded physical paths.
+It rechecks the retirement marker, protected key, runtime, catalog and files.
+The archived production lease must retain the same owner and fence, with the
+live lease expiry set to zero after retirement. The report contains digests
+and the numeric fence.
+
+A portable receipt can still establish the historical retirement after the
+original directory is gone. Current physical fence observation requires the
+original host identity, paths and protected key. An operational cutover also
+requires independently verified host shutdown or fencing, credential ownership,
+and reconciliation with the current canonical production release. SQLite may
+create ordinary read-side journal files while the logical snapshot stays
+unchanged.
+
+### Observe a replacement publication watermark in rehearsal
+
+The replacement preflight uses the canonical acknowledgement reader. It
+requires an idle production control whose current release matches the latest
+acknowledgement, the exact retained artifact, and its source ancestry on
+current main. The archived original ledger revision must match the decrypted
+publication snapshot. The archived weekly edition must be published with the
+same edition, cutoff, dataset and membership as the frozen weekly edition in the verified manifest. The site export has its own dataset version. A private ledger
+with later unproven changes needs separate reconciliation.
+
+The fixture uses an isolated bare authority. Rechecking its binding reads main,
+the control head and the retained artifact ref again. It can fetch Git objects
+into the scratch reader while leaving local and remote refs unchanged. A
+successful observation is a point-in-time watermark. The composed cutoff audit
+accepts a separate read-only audit bound and cannot establish publication on
+its own.
+
+The composed replacement rehearsal checks a still-available old fence, an exact
+prepared successor from the same retirement evidence, and the canonical
+published watermark in an isolated bare Git authority. It authenticates
+both local installations again and rechecks the remote heads before returning
+one read-only report.
+
+For a loaded successor, the rehearsal binds its exact signed selected-load
+result and released lease to the prepared installation. It checks the recovered
+catalog, matches the successor's archived weekly edition to the canonical
+published watermark, and reports any remaining capture obligations. The
+acknowledged cutoff must have zero unresolved obligations before it. A separate
+later read-only bound can expose unresolved parents. The native fixture loads
+two recovered corrections and proves their two original messages remain
+unresolved at the later bound. Changed successor weekly evidence refuses the
+observation. Host shutdown and credential fencing remain operational
+prerequisites.
+
+### Inspect and prepare a third retained receipt
+
+Use the first and second selector files and the signed second admission from
+the completed runs. Supply a separate private, canonical selector for the
+third receipt. The operator report includes the planned run and prefix hashes.
+
+```powershell
+node scripts/operator-recovery.js inspect-third-selected-load `
+  --file '<archive>' --key '<private recovery key file>' --receipt '<retirement receipt>' `
+  --destination '<prepared root>' --npm-cli '<relocated npm-cli.js>' `
+  --selector-file '<first selector>' --next-selector-file '<second selector>' `
+  --admission-file '<second admission>' --third-selector-file '<third selector>'
+```
+
+To preserve the exact plan, use `prepare-third-selected-load` with the same
+arguments plus `--third-admission-file '<private output outside the prepared root>'`.
+A retry authenticates and preserves the saved intent. The third receipt stays
+pending and the two predecessor results stay in place.
+
+Use `install-third-selected-load` with the exact same selector and admission
+arguments to install that signed intent through the retained worker. Both
+local writer guards recheck the catalog, journal and full inventory before
+the worker can settle the named admission and its stage. A retry recognizes
+the same installed bytes. This command installs the admission only. Third
+execution still requires a separate proof and entry point.

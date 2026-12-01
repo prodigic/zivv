@@ -1,6 +1,14 @@
 import { selectedGmailLoadAuthority } from "./recovery-gmail-selected-load-executor.js";
 import { existsSync, realpathSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { assertOperatorInstallationWritable } from "./operator-installation.js";
 import { hasRecoveredImportAuthority } from "./recovery-import-admission.js";
 import { hasRecoveredGmailCaptureAuthority } from "./recovery-gmail-capture-admission.js";
@@ -53,4 +61,30 @@ export function resolvePrivateCandidateDirectory(path: string): string {
     if (dirname(parent) === parent) break;
   }
   return actual;
+}
+
+/** Resolve both names of a detached intent before opening or staging it. */
+export function resolveDetachedRecoveryIntentOutput(
+  destination: string,
+  requested: string
+) {
+  const requestedPath = resolve(requested);
+  const parent = resolvePrivateCandidateDirectory(dirname(requestedPath));
+  const target = join(parent, basename(requestedPath));
+  const stage = target + "-stage";
+  const prepared = resolvePrivateCandidateDirectory(destination);
+  const inside = (root: string, path: string) => {
+    const suffix = relative(root, path);
+    return (
+      !isAbsolute(suffix) && suffix !== ".." && !suffix.startsWith(".." + sep)
+    );
+  };
+  if (
+    [target, stage].some(
+      (path) => inside(prepared, path) || inside(path, prepared)
+    ) ||
+    resolvePrivateCandidateDirectory(stage) !== stage
+  )
+    throw Error("UNSAFE_RECOVERY_ADMISSION_OUTPUT");
+  return { target, stage };
 }
