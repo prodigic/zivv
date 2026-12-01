@@ -2057,6 +2057,7 @@ async function executeThirdSelectedLoad(
   supplied: RecoveryGmailThirdSelectedLoadFrameInput,
   signedStart: Buffer,
   testPause?:
+    | "catalog-before-commit"
     | "catalog-committed"
     | "history-first-chunk"
     | "completion-before-intent"
@@ -2100,12 +2101,14 @@ export function executeRecoveredGmailThirdSelectedLoadForTest(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   signedStart: Buffer,
   point:
+    | "catalog-before-commit"
     | "catalog-committed"
     | "history-first-chunk"
     | "completion-before-intent"
     | "completion-intent-partial" = "catalog-committed"
 ) {
   if (
+    point !== "catalog-before-commit" &&
     point !== "catalog-committed" &&
     point !== "history-first-chunk" &&
     point !== "completion-before-intent" &&

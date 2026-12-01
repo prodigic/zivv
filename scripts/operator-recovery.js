@@ -61,6 +61,7 @@ const thirdSelectedLoadStartCommands = [
   "inspect-third-selected-load-completion",
   "recover-third-selected-load-completion",
   "inspect-third-selected-load-interruption",
+  "inspect-third-selected-load-rollback",
   "inspect-third-selected-load-acquired-retry",
   "inspect-third-selected-load-backup-interruption",
   "prepare-third-selected-load-backup-continuation",
@@ -654,10 +655,20 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             freezeAllowed: false,
           };
         }
-        if (command === "inspect-third-selected-load-interruption") {
-          const { inspectThirdSelectedLoadInterruption } =
+        if (
+          command === "inspect-third-selected-load-interruption" ||
+          command === "inspect-third-selected-load-rollback"
+        ) {
+          const {
+            inspectThirdSelectedLoadInterruption,
+            inspectThirdSelectedLoadRollback,
+          } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
-          return inspectThirdSelectedLoadInterruption(input, executionBaseline);
+          const inspect =
+            command === "inspect-third-selected-load-rollback"
+              ? inspectThirdSelectedLoadRollback
+              : inspectThirdSelectedLoadInterruption;
+          return inspect(input, executionBaseline);
         }
         if (command === "inspect-third-selected-load-completion") {
           const { readThirdSelectedLoadCompletionEvidence } =
