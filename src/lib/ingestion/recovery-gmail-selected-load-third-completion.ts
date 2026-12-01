@@ -24,6 +24,8 @@ import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-
 import { proveThirdSelectedLoadBackupContinuationCompletion } from "./recovery-gmail-selected-load-third-backup-completion.js";
 import { readInstalledThirdSelectedLoadBackupNextFence } from "./recovery-gmail-selected-load-third-backup-next-fence-tail.js";
 import { readInstalledThirdSelectedLoadBackupContinuation } from "./recovery-gmail-selected-load-third-backup-tail.js";
+import { proveThirdSelectedLoadRollbackCompletion } from "./recovery-gmail-selected-load-third-rollback-completion.js";
+import { readInstalledThirdSelectedLoadRollbackIntent } from "./recovery-gmail-selected-load-third-rollback-tail.js";
 import { proveThirdSelectedLoadResumeCompletion } from "./recovery-gmail-selected-load-third-resume-completion.js";
 import { readInstalledThirdSelectedLoadResumeIntent } from "./recovery-gmail-selected-load-third-resume-intent.js";
 import { readInstalledThirdSelectedLoadRetrySuccessor } from "./recovery-gmail-selected-load-third-successor-tail.js";
@@ -53,7 +55,8 @@ export function readThirdSelectedLoadCompletionEvidence(
   expectedResumeIntent?: Buffer,
   expectedSuccessor?: Buffer,
   expectedContinuation?: Buffer,
-  expectedNextFence?: Buffer
+  expectedNextFence?: Buffer,
+  expectedRollback?: Buffer
 ) {
   try {
     const start = readThirdSelectedLoadPlanFromHistory(
@@ -213,24 +216,33 @@ export function readThirdSelectedLoadCompletionEvidence(
     );
     if (expectedNextFence && !nextFence?.bytes.equals(expectedNextFence))
       return invalid();
-    const resumed = continuation
-      ? proveThirdSelectedLoadBackupContinuationCompletion({
-          continuation,
-          nextFence,
-          saved,
-          successor,
+    const rollback = readInstalledThirdSelectedLoadRollbackIntent(
+      root,
+      loadPath,
+      entries,
+      read,
+      key
+    );
+    if (
+      (expectedRollback && !rollback?.bytes.equals(expectedRollback)) ||
+      (rollback && (saved || successor || continuation || nextFence))
+    )
+      return invalid();
+    const resumed = rollback
+      ? proveThirdSelectedLoadRollbackCompletion({
+          rollback,
           start,
           executionBaseline,
           completion: { owner: completionOwner },
           releasedJournal: journals.releasedJournal,
-          catalog,
           commitTime,
-          snapshot,
           reportPath,
           report,
         })
-      : saved
-        ? proveThirdSelectedLoadResumeCompletion({
+      : continuation
+        ? proveThirdSelectedLoadBackupContinuationCompletion({
+            continuation,
+            nextFence,
             saved,
             successor,
             start,
@@ -239,10 +251,24 @@ export function readThirdSelectedLoadCompletionEvidence(
             releasedJournal: journals.releasedJournal,
             catalog,
             commitTime,
+            snapshot,
             reportPath,
             report,
           })
-        : undefined;
+        : saved
+          ? proveThirdSelectedLoadResumeCompletion({
+              saved,
+              successor,
+              start,
+              executionBaseline,
+              completion: { owner: completionOwner },
+              releasedJournal: journals.releasedJournal,
+              catalog,
+              commitTime,
+              reportPath,
+              report,
+            })
+          : undefined;
     const delta = proveSelectedLoadRunDelta({
       priorJournal: effective.journal,
       observedJournal: journals.guardedJournal,
