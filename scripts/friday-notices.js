@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createPublicKey } from "node:crypto";
+import { isAbsolute } from "node:path";
 import {
   dispatchOperatorFridayNoticeWithWindowsCredentials,
   initializeOperatorFridayNoticeOutbox,
@@ -7,10 +8,20 @@ import {
   recordOperatorFridayRunAttention,
   recordOperatorFridayWatchdog,
 } from "../dist/lib/ingestion/friday-operator-stage-notices.js";
+import { provisionWindowsFridayNoticeCredentials } from "../dist/lib/ingestion/windows-gmail-credentials.js";
 
 const badInput = "INVALID_FRIDAY_NOTICE_INPUT";
+const provisionCommand = "provision-notice-credentials";
 const fields = new Map([
   ["initialize-outbox", { outboxDirectory: "string" }],
+  [
+    provisionCommand,
+    {
+      credentialDirectory: "string",
+      clientId: "string",
+      refreshToken: "string",
+    },
+  ],
   [
     "record-run-attention",
     {
@@ -56,6 +67,12 @@ function decodeBase64(text, limit) {
 
 function runNoticeCommand(command, config) {
   switch (command) {
+    case provisionCommand: {
+      const { credentialDirectory, ...credentials } = config;
+      if (!isAbsolute(credentialDirectory)) throw Error(badInput);
+      provisionWindowsFridayNoticeCredentials(credentialDirectory, credentials);
+      return { status: "notice-credential-provisioned" };
+    }
     case "initialize-outbox":
       return initializeOperatorFridayNoticeOutbox(config.outboxDirectory);
     case "record-run-attention":
@@ -87,11 +104,12 @@ try {
   const [command, ...args] = process.argv.slice(2);
   const shape = fields.get(command);
   if (args.length || process.stdin.isTTY || !shape) throw Error(badInput);
+  const limit = command === provisionCommand ? 32768 : 16384;
   let size = 0;
   for await (const chunk of process.stdin) {
     chunks.push(chunk);
     size += chunk.length;
-    if (size > 16384) throw Error(badInput);
+    if (size > limit) throw Error(badInput);
   }
   bytes = Buffer.concat(chunks, size);
   let config;
@@ -102,11 +120,14 @@ try {
   } catch {
     throw Error(badInput);
   }
-  const expected = Object.entries(shape);
+  if (!config || typeof config !== "object" || Array.isArray(config))
+    throw Error(badInput);
+  const expected = Object.entries(
+    command === provisionCommand && Object.hasOwn(config, "clientSecret")
+      ? { ...shape, clientSecret: "string" }
+      : shape
+  );
   if (
-    !config ||
-    typeof config !== "object" ||
-    Array.isArray(config) ||
     Object.keys(config).length !== expected.length ||
     expected.some(
       ([field, type]) =>

@@ -75,3 +75,23 @@ the same notice key and configuration to reconcile the existing claim in
 Sent. The receipt is recorded only when the provider confirms the exact
 message. The command reports the edition, notice kind and delivery status.
 Review the runtime, credentials and recipient before an external rehearsal.
+
+## Provision the notification credential on Windows
+
+Use the reviewed Windows task principal and a dedicated private directory
+outside Git, the operator store and the Steve’s List acquisition credential
+directory. Obtain the approved notification grant separately. Stream the
+private JSON to this command through stdin.
+
+```powershell
+Get-Content -Raw -LiteralPath "$privateNoticeGrantInput" |
+  node scripts/friday-notices.js provision-notice-credentials
+```
+
+The JSON contains `credentialDirectory`, `clientId`, `refreshToken` and
+the optional `clientSecret`. The command writes the dedicated DPAPI
+database and reports only provisioning status. Identical retries are safe.
+A different credential in an already provisioned store requires review.
+
+Verify the approved grant and mailbox identity during a controlled delivery
+rehearsal before enabling the task.
