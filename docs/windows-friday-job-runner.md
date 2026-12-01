@@ -158,6 +158,14 @@ guard applies to `run-friday-wake`. Standalone operator commands still depend
 on the existing writer controls and manual coordination. A retained marker is
 an unclassified operator artifact during recovery inventory capture.
 
+Set `ZIVV_STEVE_ARCHIVE_DIR` in the Windows operator environment to the
+existing private archive directory, for example `D:\archive\steveslist`.
+The wake archives the same retained receipt selection used by load and
+reports a separate archive status. Exact path and source identifiers are
+recorded in the private audit beside the operator store. The wake's normal
+report contains only the archive status and any safe reason. An empty
+retained selection leaves the archive and audit untouched.
+
 The budget limits the mailbox worker and its descendants. Normal load uses
 the existing private writer controls. Use the offline load command when the
 source has already been retained and the provider is unavailable. Freeze,
