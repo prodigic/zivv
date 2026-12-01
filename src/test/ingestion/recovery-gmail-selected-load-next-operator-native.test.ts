@@ -106,6 +106,12 @@ it("resumes the exact third precommit rollback", { timeout: 1_380_000 }, () =>
   rehearseThirdSelectedLoad("third-rollback-writer")
 );
 
+it(
+  "recovers staged third rollback intent across worker stops",
+  { timeout: 1_380_000 },
+  () => rehearseThirdSelectedLoad("third-rollback-staged")
+);
+
 async function stopThirdSelectedLoadTestChild(
   root: string,
   script: string,
@@ -185,6 +191,7 @@ async function rehearseThirdSelectedLoad(
     | "completion-intent-partial"
     | "third-rollback"
     | "third-rollback-writer"
+    | "third-rollback-staged"
 ) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
@@ -1211,7 +1218,11 @@ async function rehearseThirdSelectedLoad(
     expect(() =>
       inspectThirdSelectedLoadCompletion(installInput, freshStart)
     ).toThrow("INVALID_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_COMPLETION");
-    if (scenario === "third-rollback" || scenario === "third-rollback-writer") {
+    if (
+      scenario === "third-rollback" ||
+      scenario === "third-rollback-writer" ||
+      scenario === "third-rollback-staged"
+    ) {
       const module = pathToFileURL(
         join(
           root,
@@ -1387,7 +1398,10 @@ async function rehearseThirdSelectedLoad(
         ino: priorSnapshotIdentity.ino,
         nlink: 1,
       });
-      if (scenario === "third-rollback-writer") {
+      if (
+        scenario === "third-rollback-writer" ||
+        scenario === "third-rollback-staged"
+      ) {
         const resume = "resume-third-selected-load-rollback";
         const badResume = run(resume, [
           ...rollbackArgs.slice(0, -1),
@@ -1401,6 +1415,76 @@ async function rehearseThirdSelectedLoad(
         );
         expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(catalog);
         expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
+        let stagedIdentity: { dev: number; ino: number } | undefined;
+        if (scenario === "third-rollback-staged") {
+          const retryFraming = pathToFileURL(
+            join(
+              root,
+              "checkout/dist/lib/ingestion/recovery-gmail-selected-load-third-resume-framing.js"
+            )
+          ).href;
+          const target = join(thirdDirectory, "rollback-intent.json");
+          const stage = target + "-stage";
+          for (const [point, marker] of [
+            ["successor-flushed", "SELECTED_LOAD_TEST_SUCCESSOR_FLUSHED"],
+            ["successor-linked", "SELECTED_LOAD_TEST_SUCCESSOR_LINKED"],
+          ] as const) {
+            const probe = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(retryFraming)});const chunks=[];for await(const c of process.stdin)chunks.push(c);await e.resumeRecoveredGmailThirdSelectedLoadRollbackForTest(f.decodeThirdSelectedLoadResumeFrame(Buffer.concat(chunks)),${JSON.stringify(point)});}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
+            await stopThirdSelectedLoadTestChild(
+              root,
+              probe,
+              marker,
+              encodeThirdSelectedLoadResumeFrame({
+                input: installInput,
+                executionBaseline: freshStart,
+                resumeIntent: bytes,
+              })
+            );
+            const names = readdirSync(stage);
+            expect(names).toHaveLength(1);
+            expect(names[0]).toMatch(
+              /^rollback-intent\.json(?:\.\d+\.[a-f0-9]{16}\.tmp){1,2}$/
+            );
+            const candidate = join(stage, names[0]!);
+            expect(readFileSync(candidate)).toEqual(bytes);
+            const candidateStat = lstatSync(candidate);
+            if (point === "successor-flushed") {
+              expect(existsSync(target)).toBe(false);
+              expect(candidateStat.nlink).toBe(1);
+              stagedIdentity = {
+                dev: candidateStat.dev,
+                ino: candidateStat.ino,
+              };
+            } else {
+              expect(candidateStat).toMatchObject({
+                ...stagedIdentity,
+                nlink: 2,
+              });
+              expect(lstatSync(target)).toMatchObject({
+                ...stagedIdentity,
+                nlink: 2,
+              });
+              expect(readFileSync(target)).toEqual(bytes);
+            }
+            const observedJournal =
+              readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+            expect(observedJournal).toEqual(journalAfterKill);
+            expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+              catalog
+            );
+            expect(
+              validateWeeklyJournalRecoverySnapshot(
+                observedJournal
+              ).stageArtifacts.some(
+                ({ runId, stage }) =>
+                  runId === thirdInspection.runId && stage === "load"
+              )
+            ).toBe(false);
+            expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
+              false
+            );
+          }
+        }
         const completed = success(resume, rollbackArgs);
         expect(completed).toMatchObject({
           status: "selected-load-complete",
@@ -1459,6 +1543,11 @@ async function rehearseThirdSelectedLoad(
         const installedRollback = join(thirdDirectory, "rollback-intent.json");
         expect(readFileSync(installedRollback)).toEqual(bytes);
         expect(readdirSync(installedRollback + "-stage")).toEqual([]);
+        if (stagedIdentity)
+          expect(lstatSync(installedRollback)).toMatchObject({
+            ...stagedIdentity,
+            nlink: 1,
+          });
         const finalInventory = inventory();
         expect(
           finalInventory.filter(({ path }) =>
