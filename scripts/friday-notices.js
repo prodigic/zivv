@@ -4,6 +4,7 @@ import { isAbsolute } from "node:path";
 import {
   dispatchOperatorFridayNoticeWithWindowsCredentials,
   initializeOperatorFridayNoticeOutbox,
+  listOperatorFridayNotices,
   operatorFridayNoticeErrorCode,
   recordOperatorFridayRunAttention,
   recordOperatorFridayWatchdog,
@@ -14,6 +15,10 @@ const badInput = "INVALID_FRIDAY_NOTICE_INPUT";
 const provisionCommand = "provision-notice-credentials";
 const fields = new Map([
   ["initialize-outbox", { outboxDirectory: "string" }],
+  [
+    "list-unresolved",
+    { outboxDirectory: "string", editionId: "string", afterKey: "string" },
+  ],
   [
     provisionCommand,
     {
@@ -91,6 +96,8 @@ function runNoticeCommand(command, config) {
         bytes.fill(0);
       }
     }
+    case "list-unresolved":
+      return listOperatorFridayNotices(config);
     case "dispatch-notice":
       return dispatchOperatorFridayNoticeWithWindowsCredentials(config);
     default:

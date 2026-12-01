@@ -8,7 +8,10 @@ import {
   type FridayMonitorEvaluation,
 } from "./friday-monitor-evidence.js";
 import { readVerifiedFridayWatchdogEvidence } from "./friday-independent-watchdog.js";
-import { FridayNoticeOutbox } from "./friday-notice-outbox.js";
+import {
+  FridayNoticeOutbox,
+  listUnresolvedFridayNotices,
+} from "./friday-notice-outbox.js";
 import { createFridayNoticeAccessTokenProvider } from "./gmail-oauth-refresh.js";
 import { resolvePrivateCandidateDirectory } from "./private-artifacts.js";
 import { projectLedgerLocation } from "./store-location.js";
@@ -102,6 +105,36 @@ export function initializeOperatorFridayNoticeOutbox(outboxDirectory: string) {
       database.close();
     }
     return { status: "outbox-initialized" as const };
+  } catch {
+    return invalid();
+  }
+}
+
+/** Review one edition's unresolved notices without acquiring a delivery claim. */
+export function listOperatorFridayNotices({
+  outboxDirectory,
+  editionId,
+  afterKey,
+}: {
+  outboxDirectory: string;
+  editionId: string;
+  afterKey: string;
+}) {
+  try {
+    const path = join(privateDirectory(outboxDirectory), outboxFilename);
+    const before = regularFile(path)!;
+    assertSafeSidecars(path);
+    const database = new DatabaseSync(path, { readOnly: true, timeout: 5000 });
+    try {
+      const current = regularFile(path);
+      if (current?.dev !== before.dev || current.ino !== before.ino)
+        return invalid();
+      assertSafeSidecars(path);
+      database.exec("PRAGMA trusted_schema=OFF");
+      return listUnresolvedFridayNotices(database, editionId, afterKey);
+    } finally {
+      database.close();
+    }
   } catch {
     return invalid();
   }
