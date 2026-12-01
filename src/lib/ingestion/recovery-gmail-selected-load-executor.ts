@@ -2676,14 +2676,16 @@ export function resumeRecoveredGmailThirdSelectedLoadRollback(
   );
 }
 
-/** Stop only a disposable rollback retry at an installed-intent boundary. */
+/** Stop only a disposable rollback retry at an intent or ownership boundary. */
 export function resumeRecoveredGmailThirdSelectedLoadRollbackForTest(
   input: RecoveryGmailThirdSelectedLoadResumeFrameInput,
-  point: "successor-flushed" | "successor-linked"
+  point: "successor-flushed" | "successor-linked" | "lease-acquired"
 ) {
   if (
     !input.resumeIntent ||
-    (point !== "successor-flushed" && point !== "successor-linked")
+    (point !== "successor-flushed" &&
+      point !== "successor-linked" &&
+      point !== "lease-acquired")
   )
     return fail();
   return resumeThirdSelectedLoad(

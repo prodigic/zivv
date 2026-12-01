@@ -112,6 +112,12 @@ it(
   () => rehearseThirdSelectedLoad("third-rollback-staged")
 );
 
+it(
+  "inspects an acquired third rollback without reusing its fence",
+  { timeout: 1_380_000 },
+  () => rehearseThirdSelectedLoad("third-rollback-acquired")
+);
+
 async function stopThirdSelectedLoadTestChild(
   root: string,
   script: string,
@@ -192,6 +198,7 @@ async function rehearseThirdSelectedLoad(
     | "third-rollback"
     | "third-rollback-writer"
     | "third-rollback-staged"
+    | "third-rollback-acquired"
 ) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
@@ -1221,7 +1228,8 @@ async function rehearseThirdSelectedLoad(
     if (
       scenario === "third-rollback" ||
       scenario === "third-rollback-writer" ||
-      scenario === "third-rollback-staged"
+      scenario === "third-rollback-staged" ||
+      scenario === "third-rollback-acquired"
     ) {
       const module = pathToFileURL(
         join(
@@ -1398,6 +1406,110 @@ async function rehearseThirdSelectedLoad(
         ino: priorSnapshotIdentity.ino,
         nlink: 1,
       });
+      if (scenario === "third-rollback-acquired") {
+        const retryFraming = pathToFileURL(
+          join(
+            root,
+            "checkout/dist/lib/ingestion/recovery-gmail-selected-load-third-resume-framing.js"
+          )
+        ).href;
+        const reportPath = join(
+          root,
+          "checkout/data/ingestion/reports",
+          `${digest(thirdInspection.importRunId)}.json`
+        );
+        const reportBytes = readFileSync(reportPath);
+        const probe = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(retryFraming)});const chunks=[];for await(const c of process.stdin)chunks.push(c);await e.resumeRecoveredGmailThirdSelectedLoadRollbackForTest(f.decodeThirdSelectedLoadResumeFrame(Buffer.concat(chunks)),"lease-acquired");}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
+        await stopThirdSelectedLoadTestChild(
+          root,
+          probe,
+          "SELECTED_LOAD_TEST_LEASE_ACQUIRED",
+          encodeThirdSelectedLoadResumeFrame({
+            input: installInput,
+            executionBaseline: freshStart,
+            resumeIntent: bytes,
+          })
+        );
+        const target = join(thirdDirectory, "rollback-intent.json");
+        expect(readFileSync(target)).toEqual(bytes);
+        expect(readdirSync(target + "-stage")).toEqual([]);
+        const acquiredJournal =
+          readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+        const acquiredState =
+          validateWeeklyJournalRecoverySnapshot(acquiredJournal);
+        expect({
+          ...acquiredState,
+          digest: journalState.digest,
+          ownership: journalState.ownership,
+        }).toEqual(journalState);
+        expect(acquiredState.stageArtifacts).toEqual(
+          journalState.stageArtifacts
+        );
+        expect(
+          acquiredState.ownership.filter(({ scope }) => scope !== owner!.scope)
+        ).toEqual(
+          journalState.ownership.filter(({ scope }) => scope !== owner!.scope)
+        );
+        const acquiredOwner = acquiredState.ownership.find(
+          ({ scope }) => scope === owner!.scope
+        );
+        expect(acquiredOwner).toMatchObject({
+          scope: owner!.scope,
+          owner: record.owner,
+          fence: record.fence,
+        });
+        expect(acquiredOwner!.expiresAtEpochMs).toBeGreaterThan(Date.now());
+        expect(acquiredOwner!.expiresAtEpochMs).toBeLessThanOrEqual(
+          record.deadlineEpochMs
+        );
+        expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(catalog);
+        expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
+        expect(readFileSync(reportPath)).toEqual(reportBytes);
+        const acquiredInventory = inventory();
+        const inspectAcquired = "inspect-third-selected-load-rollback-acquired";
+        const inspected = success(inspectAcquired, rollbackArgs);
+        expect(inspected).toMatchObject({
+          status: "third-load-rollback-acquired",
+          runId: thirdInspection.runId,
+          generation: 3,
+          rollbackSha256: digest(bytes),
+          rollbackFence: record.fence,
+          observedJournalSha256: digest(acquiredJournal),
+          observedInventorySha256: digest(canonicalJson(acquiredInventory)),
+          lease: {
+            status: "active",
+            expiresAtEpochMs: acquiredOwner!.expiresAtEpochMs,
+          },
+          activationAllowed: false,
+          captureAllowed: false,
+          loadAllowed: false,
+          freezeAllowed: false,
+        });
+        const { lease: _acquiredLease, ...stableAcquired } = inspected;
+        expect(success(inspectAcquired, rollbackArgs)).toMatchObject({
+          ...stableAcquired,
+          lease: {
+            status: "active",
+            expiresAtEpochMs: acquiredOwner!.expiresAtEpochMs,
+          },
+        });
+        const reused = run("resume-third-selected-load-rollback", rollbackArgs);
+        expect(reused.status).toBe(1);
+        expect(reused.stdout).toBe("");
+        expect(inventory()).toEqual(acquiredInventory);
+        expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+          acquiredJournal
+        );
+        expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(catalog);
+        expect(readFileSync(installerBackupPath)).toEqual(priorSnapshot);
+        expect(readFileSync(reportPath)).toEqual(reportBytes);
+        expect(readFileSync(target)).toEqual(bytes);
+        expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(
+          false
+        );
+        preserve = false;
+        return;
+      }
       if (
         scenario === "third-rollback-writer" ||
         scenario === "third-rollback-staged"
