@@ -48,5 +48,10 @@ access token before accepting it or persisting a rotation.
 [Gmail send](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send)
 and [Gmail message search](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list)
 
+Windows credential storage uses a dedicated directory and database for the
+notification grant. The encrypted value includes its purpose. Using a
+database from one role as the other is refused even if the file is renamed.
+The approved Windows principal must own the private directory.
+
 The tests use synthetic HTTP and disposable databases. Production credential
 setup, address review and delivery rehearsal remain prerequisites.
