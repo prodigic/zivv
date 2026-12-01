@@ -46,10 +46,8 @@ import {
   writeSqliteLedger,
   assertNoActiveStoreTransaction,
 } from "./sqlite-store.js";
-import {
-  CANDIDATE_CONFIG_FILES,
-  type CandidateConfiguration,
-} from "./export-configuration.js";
+import { CANDIDATE_CONFIG_FILES } from "./candidate-config-files.js";
+import type { CandidateConfiguration } from "./export-configuration.js";
 import { importReportDigest } from "./steve-import-review.js";
 import {
   parseReleaseCandidate,
