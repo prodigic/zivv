@@ -2,8 +2,15 @@ import { join, resolve } from "node:path";
 import { decryptLedgerSnapshot } from "./encrypted-backup.js";
 import { observeSelectedLoadLease } from "./recovery-gmail-selected-lease-observation.js";
 import { proveSelectedLoadRunDelta } from "./recovery-gmail-selected-journal-delta.js";
-import { reconstructSelectedLoadCompletionJournals } from "./recovery-gmail-selected-load-completion-intent.js";
-import { regenerateSelectedLoadCompletionPlan } from "./recovery-gmail-selected-load-completion-plan.js";
+import {
+  projectSelectedLoadReleasedJournal,
+  reconstructSelectedLoadCompletionJournals,
+  verifySelectedLoadCompletionIntent,
+} from "./recovery-gmail-selected-load-completion-intent.js";
+import {
+  prepareSelectedLoadCompletionSeal,
+  regenerateSelectedLoadCompletionPlan,
+} from "./recovery-gmail-selected-load-completion-plan.js";
 import {
   observeSelectedLoadCompletionIntentFile,
   observeSelectedLoadCompletionPrefix,
@@ -11,6 +18,7 @@ import {
 import { assertSelectedGmailLoadCatalog } from "./recovery-gmail-selected-load-effects.js";
 import { selectedLoadBackupPath } from "./recovery-gmail-selected-load-historical-predecessor.js";
 import { assertRecordedCompletionInventory } from "./recovery-gmail-selected-load-next-replay.js";
+import { selectedLoadCompletionIntentFilename } from "./recovery-gmail-selected-load-paths.js";
 import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-reader.js";
 import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-selected-load-third-framing.js";
 import { proveThirdSelectedLoadBackupContinuationCompletion } from "./recovery-gmail-selected-load-third-backup-completion.js";
@@ -38,7 +46,7 @@ function invalid(): never {
   throw Error("INVALID_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_COMPLETION");
 }
 
-/** Prove the settled signed intent and the exact physical completion prefix. */
+/** Prove the durable load artifact and exact physical completion prefix. */
 export function readThirdSelectedLoadCompletionEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
@@ -99,28 +107,49 @@ export function readThirdSelectedLoadCompletionEvidence(
       ledgerRevision: ledgerDigest(catalog.ledger),
       generation: catalog.generation,
     };
-    const completion = observeSelectedLoadCompletionIntentFile({
-      destination: root,
-      entries,
-      identity,
-      key,
-    });
-    if (completion.state !== "settled") return invalid();
+    const intentPath = loadPath + "/" + selectedLoadCompletionIntentFilename;
+    const hasIntentStage = byPath.has(intentPath + "-stage");
+    let installed:
+      | ReturnType<typeof observeSelectedLoadCompletionIntentFile>
+      | undefined;
+    if (entries.some(({ path }) => path.startsWith(intentPath))) {
+      try {
+        installed = observeSelectedLoadCompletionIntentFile({
+          destination: root,
+          entries,
+          identity,
+          key,
+        });
+      } catch {
+        if (!hasIntentStage || byPath.has(intentPath)) return invalid();
+      }
+    }
+    const projected = installed
+      ? undefined
+      : projectSelectedLoadReleasedJournal(observedJournal);
+    const completionOwner = installed?.fields.owner ?? projected?.owner;
+    if (!completionOwner) return invalid();
     const commitTime = catalog.ledger.runs.find(
       ({ runId }) => runId === plan.receipt.importRunId
     )?.committedAtEpochMs;
     if (
       typeof commitTime !== "number" ||
-      commitTime >= completion.fields.owner.expiresAtEpochMs
+      completionOwner.expiresAtEpochMs <= baseline.startedAtEpochMs ||
+      commitTime >= completionOwner.expiresAtEpochMs
     )
       return invalid();
-    const journals = reconstructSelectedLoadCompletionJournals(
-      observedJournal,
-      completion.fields
-    );
+    const journals = projected
+      ? {
+          guardedJournal: observedJournal,
+          releasedJournal: projected.releasedJournal,
+        }
+      : reconstructSelectedLoadCompletionJournals(
+          observedJournal,
+          installed!.fields
+        );
     const released = observedJournal.equals(journals.releasedJournal);
     const lease = observeSelectedLoadLease(
-      released ? 0 : completion.fields.owner.expiresAtEpochMs
+      released ? 0 : completionOwner.expiresAtEpochMs
     );
     const journal = validateWeeklyJournalRecoverySnapshot(observedJournal);
     const row = journal.runState.find(
@@ -192,7 +221,7 @@ export function readThirdSelectedLoadCompletionEvidence(
           successor,
           start,
           executionBaseline,
-          completion: completion.fields,
+          completion: { owner: completionOwner },
           releasedJournal: journals.releasedJournal,
           catalog,
           commitTime,
@@ -206,7 +235,7 @@ export function readThirdSelectedLoadCompletionEvidence(
             successor,
             start,
             executionBaseline,
-            completion: completion.fields,
+            completion: { owner: completionOwner },
             releasedJournal: journals.releasedJournal,
             catalog,
             commitTime,
@@ -233,25 +262,69 @@ export function readThirdSelectedLoadCompletionEvidence(
     )
       return invalid();
     const runStateSha256 = sha256(canonicalJson(state));
-    const sealed = regenerateSelectedLoadCompletionPlan({
+    const signedInput = {
       encryptedCatalog: snapshot,
-      entries,
       runStateSha256,
       reportSha256: plan.receipt.reportSha256,
       ...(resumed ? { successorSha256: resumed.successorSha256 } : {}),
-      intent: completion.fields,
-      observedJournal,
       key,
-    });
-    assertRecordedCompletionInventory({
+    };
+    const inventoryInput = {
       loadPath,
       prior: [...baseline.entries, ...(resumed?.addedEntries ?? [])],
-      inventory: sealed.inventory,
       execution: executionBaseline,
       snapshot,
       reportPath,
       report,
-    });
+    };
+    const preIntentInventory = entries.filter(
+      ({ path }) => !path.startsWith(intentPath)
+    );
+    if (!installed)
+      assertRecordedCompletionInventory({
+        ...inventoryInput,
+        inventory: preIntentInventory,
+      });
+    const proposed = installed
+      ? undefined
+      : prepareSelectedLoadCompletionSeal({
+          ...signedInput,
+          entries: preIntentInventory,
+          identity,
+          guardedJournal: observedJournal,
+        });
+    const completion =
+      installed ??
+      (hasIntentStage
+        ? observeSelectedLoadCompletionIntentFile({
+            destination: root,
+            entries,
+            identity,
+            key,
+            expectedBytes: proposed!.completionBytes,
+          })
+        : {
+            ...verifySelectedLoadCompletionIntent(
+              proposed!.completionBytes,
+              key,
+              identity
+            ),
+            state: "absent" as const,
+            candidate: undefined,
+          });
+    const sealed =
+      proposed ??
+      regenerateSelectedLoadCompletionPlan({
+        ...signedInput,
+        entries,
+        intent: completion.fields,
+        observedJournal,
+      });
+    if (installed)
+      assertRecordedCompletionInventory({
+        ...inventoryInput,
+        inventory: sealed.inventory,
+      });
     const prefix = observeSelectedLoadCompletionPrefix({
       destination: root,
       runId: identity.runId,
@@ -259,6 +332,11 @@ export function readThirdSelectedLoadCompletionEvidence(
       files: sealed.files,
       result: sealed.result,
     });
+    if (
+      completion.state !== "settled" &&
+      (prefix.settledCount !== 0 || prefix.next?.state !== "absent")
+    )
+      return invalid();
     const result = verifySelectedLoadResult(sealed.result, key, {
       runId: identity.runId,
       admissionSha256: identity.admissionSha256,
@@ -283,7 +361,8 @@ export function readThirdSelectedLoadCompletionEvidence(
       )
     )
       return invalid();
-    const pending = !!prefix.next || !released;
+    const pending =
+      completion.state !== "settled" || !!prefix.next || !released;
     return {
       report: {
         status: pending

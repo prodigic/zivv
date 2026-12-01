@@ -186,6 +186,7 @@ export const recoveryGmailSelectedLoadExecutorVersion = 1;
 export const recoveryGmailThirdSelectedLoadInstallerVersion = 1;
 export const recoveryGmailThirdSelectedLoadExecutorVersion = 1;
 export const recoveryGmailThirdSelectedLoadCompletionRepairVersion = 1;
+export const recoveryGmailThirdSelectedLoadCompletionIntentRepairVersion = 1;
 export const recoveryGmailThirdSelectedLoadResumeVersion = 1;
 export const recoveryGmailThirdSelectedLoadSuccessorVersion = 1;
 export const recoveryGmailThirdSelectedLoadBackupContinuationVersion = 1;
@@ -2055,7 +2056,11 @@ export function executeRecoveredGmailSelectedLoad(
 async function executeThirdSelectedLoad(
   supplied: RecoveryGmailThirdSelectedLoadFrameInput,
   signedStart: Buffer,
-  testPause?: "catalog-committed" | "history-first-chunk"
+  testPause?:
+    | "catalog-committed"
+    | "history-first-chunk"
+    | "completion-before-intent"
+    | "completion-intent-partial"
 ) {
   if (
     !Buffer.isBuffer(signedStart) ||
@@ -2094,9 +2099,18 @@ export function executeRecoveredGmailThirdSelectedLoad(
 export function executeRecoveredGmailThirdSelectedLoadForTest(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   signedStart: Buffer,
-  point: "catalog-committed" | "history-first-chunk" = "catalog-committed"
+  point:
+    | "catalog-committed"
+    | "history-first-chunk"
+    | "completion-before-intent"
+    | "completion-intent-partial" = "catalog-committed"
 ) {
-  if (point !== "catalog-committed" && point !== "history-first-chunk")
+  if (
+    point !== "catalog-committed" &&
+    point !== "history-first-chunk" &&
+    point !== "completion-before-intent" &&
+    point !== "completion-intent-partial"
+  )
     return fail();
   return executeThirdSelectedLoad(input, signedStart, point);
 }
@@ -3569,8 +3583,7 @@ async function settleSelectedLoadCompletion(
   const needsRelease = !releaseJournal.equals(evidence.observedJournal);
   if (
     options?.releaseExactOwner &&
-    (completion.intent.state !== "settled" ||
-      owner.scope !== completion.intent.fields.owner.scope ||
+    (owner.scope !== completion.intent.fields.owner.scope ||
       owner.owner !== completion.intent.fields.owner.owner ||
       owner.fence !== completion.intent.fields.owner.fence ||
       (needsRelease &&

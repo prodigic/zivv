@@ -36,7 +36,7 @@ export function proveThirdSelectedLoadBackupContinuationCompletion(input: {
   successor?: ReturnType<typeof readInstalledThirdSelectedLoadRetrySuccessor>;
   start: ReturnType<typeof readThirdSelectedLoadPlanFromHistory>;
   executionBaseline: Buffer;
-  completion: SelectedLoadCompletionIntent;
+  completion: Pick<SelectedLoadCompletionIntent, "owner">;
   releasedJournal: Buffer;
   catalog: ReturnType<typeof readCanonicalSqliteLedgerReadOnly>;
   commitTime: number;
