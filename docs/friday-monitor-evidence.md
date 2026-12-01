@@ -31,6 +31,31 @@ observation, missing run, pending stage or completed run produces no
 stage alert. The observation identifies local journal state and lease status.
 The independent missed-start source remains separate.
 
+## Queue an observed stage from the operator journal
+
+Build the reviewed checkout and choose an existing private outbox directory
+outside the operator store and all Git worktrees. Supply an absolute path.
+Initialize the new database once with a private JSON document containing
+`outboxDirectory`.
+
+```powershell
+Get-Content -Raw -LiteralPath "$privateOutboxSetup" |
+  node scripts/friday-notices.js initialize-outbox
+```
+
+A stage observation uses a private JSON document containing `checkoutRoot`,
+`outboxDirectory`, `editionId` and the exact `runId`. The command reads the
+configured shared run journal and records the current notice in the same
+outbox. The report contains the edition, stage, and queue status.
+
+```powershell
+Get-Content -Raw -LiteralPath "$privateStageObservation" |
+  node scripts/friday-notices.js record-run-attention
+```
+
+These commands queue evidence for the separately configured delivery worker.
+The operator configures the storage access and invocation.
+
 The watchdog outbox adapter verifies the configured independent Ed25519 key
 and the exact signed edition, expected start, result and covered-through time.
 It measures freshness from the covered-through time. A new signature cannot
