@@ -76,6 +76,25 @@ it("allows only actual installer, snapshot and report temporary families", () =>
     join(directory, "nested", continuation + "-stage", continuation + one),
   ])
     expect(selectedLoadTemporaryTarget(wrong, context)).toBeUndefined();
+  const committedRollback = "committed-rollback-continuation.json";
+  expect(
+    selectedLoadTemporaryTarget(
+      join(directory, committedRollback + "-stage", committedRollback + two),
+      context
+    )
+  ).toBe(join(directory, committedRollback));
+  expect(
+    selectedLoadTemporaryTarget(
+      join(directory, committedRollback + "-stage", continuation + one),
+      context
+    )
+  ).toBeUndefined();
+  expect(
+    selectedLoadTemporaryTarget(
+      join(directory, continuation + "-stage", committedRollback + one),
+      context
+    )
+  ).toBeUndefined();
   const history = "history-journal-063.bin";
   expect(
     selectedLoadTemporaryTarget(

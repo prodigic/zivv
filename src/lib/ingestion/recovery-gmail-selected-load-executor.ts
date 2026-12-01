@@ -87,6 +87,11 @@ import {
   encodeRecoveryGmailSelectedLoadFrame,
   decodeRecoveryGmailSelectedLoadFrame,
 } from "./recovery-gmail-selected-load-framing.js";
+import {
+  assertThirdSelectedLoadCommittedRollbackContinuationCurrent,
+  maxThirdSelectedLoadCommittedRollbackContinuationBytes,
+} from "./recovery-gmail-selected-load-third-committed-rollback-continuation.js";
+import { readThirdSelectedLoadCommittedRollbackEvidence } from "./recovery-gmail-selected-load-third-rollback-committed.js";
 import { readThirdSelectedLoadAdmissionForInstallation } from "./recovery-gmail-selected-load-third-admission.js";
 import {
   inspectThirdSelectedLoadCompletion,
@@ -197,6 +202,7 @@ export const recoveryGmailThirdSelectedLoadCompletionIntentRepairVersion = 1;
 export const recoveryGmailThirdSelectedLoadResumeVersion = 1;
 export const recoveryGmailThirdSelectedLoadRollbackVersion = 1;
 export const recoveryGmailThirdSelectedLoadRollbackNextFenceVersion = 1;
+export const recoveryGmailThirdSelectedLoadCommittedRollbackContinuationVersion = 1;
 export const recoveryGmailThirdSelectedLoadSuccessorVersion = 1;
 export const recoveryGmailThirdSelectedLoadBackupContinuationVersion = 1;
 export const recoveryGmailThirdSelectedLoadBackupNextFenceVersion = 1;
@@ -2173,6 +2179,7 @@ async function resumeThirdSelectedLoad(
     | "resume"
     | "rollback"
     | "rollback-next-fence"
+    | "committed-rollback-continuation"
     | "successor"
     | "backup-continuation"
     | "backup-next-fence",
@@ -2208,7 +2215,10 @@ async function resumeThirdSelectedLoad(
       successorBytes = decoded.successor;
       continuationBytes = decoded.continuation;
       nextFenceBytes = decoded.nextFence;
-    } else if (format === "backup-continuation") {
+    } else if (
+      format === "backup-continuation" ||
+      format === "committed-rollback-continuation"
+    ) {
       const decoded = decodeThirdSelectedLoadBackupContinuationFrame(wire);
       input = decoded;
       successorBytes = decoded.successor;
@@ -2224,8 +2234,24 @@ async function resumeThirdSelectedLoad(
     const { prior } = input.input.family;
     const key = prior.recoveryKey;
     assertRetainedSelectedLoadExecutor(prior.destination);
+    const committedRollback = format === "committed-rollback-continuation";
     const usesRollback =
-      format === "rollback" || format === "rollback-next-fence";
+      committedRollback ||
+      format === "rollback" ||
+      format === "rollback-next-fence";
+    if (committedRollback && (!resumeIntent || !continuationBytes))
+      return fail();
+    const committedEvidence =
+      committedRollback && resumeIntent && continuationBytes
+        ? readThirdSelectedLoadCommittedRollbackEvidence(
+            input.input,
+            executionBaseline,
+            resumeIntent,
+            successorBytes,
+            continuationBytes
+          )
+        : undefined;
+    const committedTail = committedEvidence?.continuationTail;
     const originalIntent =
       !usesRollback && resumeIntent
         ? verifyThirdSelectedLoadResumeIntent(resumeIntent, key)
@@ -2251,7 +2277,7 @@ async function resumeThirdSelectedLoad(
     const rollback = rollbackEvidence?.rollbackTail;
     const rollbackNext = rollbackNextEvidence?.rollbackNextFenceTail;
     if (
-      (usesRollback && !rollback) ||
+      (committedRollback ? !committedTail : usesRollback && !rollback) ||
       (format === "rollback-next-fence" && !rollbackNext)
     )
       return fail();
@@ -2276,7 +2302,7 @@ async function resumeThirdSelectedLoad(
         : undefined;
     const backupEvidence =
       nextEvidence ??
-      (continuationBytes
+      (!committedRollback && continuationBytes
         ? readThirdSelectedLoadBackupInterruptionEvidence(
             input.input,
             executionBaseline,
@@ -2287,8 +2313,15 @@ async function resumeThirdSelectedLoad(
         : undefined);
     const nextFence = nextEvidence?.nextFenceTail.record;
     const continuation = backupEvidence?.continuationTail?.record;
-    if (continuationBytes && !continuation) return fail();
+    if (continuationBytes && !continuation && !committedTail) return fail();
     const evidence =
+      (committedEvidence && {
+        ...committedEvidence,
+        report: committedEvidence.importReport,
+        resumeTail: undefined,
+        successorTail: undefined,
+        acquiredRetry: undefined,
+      }) ??
       rollbackEvidence ??
       backupEvidence ??
       (successorBytes && resumeIntent
@@ -2304,6 +2337,7 @@ async function resumeThirdSelectedLoad(
             resumeIntent
           ));
     const intent =
+      committedTail?.record ??
       rollbackNext?.record ??
       rollback?.intent ??
       nextFence ??
@@ -2311,6 +2345,7 @@ async function resumeThirdSelectedLoad(
       successor ??
       originalIntent;
     const previousOwner =
+      committedTail?.record.evidence.previousOwner ??
       rollbackNext?.record.evidence.previousOwner ??
       rollback?.intent.previousOwner ??
       nextFence?.evidence.previousOwner ??
@@ -2320,15 +2355,17 @@ async function resumeThirdSelectedLoad(
     const bytes =
       nextFenceBytes ?? continuationBytes ?? successorBytes ?? resumeIntent;
     if (!intent || !previousOwner || !bytes) return fail();
-    const limit = rollbackNext
-      ? maxThirdSelectedLoadRollbackNextFenceBytes
-      : nextFence
-        ? maxThirdSelectedLoadBackupNextFenceBytes
-        : continuation
-          ? maxThirdSelectedLoadBackupContinuationBytes
-          : successor
-            ? maxThirdSelectedLoadRetrySuccessorBytes
-            : maxThirdSelectedLoadResumeIntentBytes;
+    const limit = committedTail
+      ? maxThirdSelectedLoadCommittedRollbackContinuationBytes
+      : rollbackNext
+        ? maxThirdSelectedLoadRollbackNextFenceBytes
+        : nextFence
+          ? maxThirdSelectedLoadBackupNextFenceBytes
+          : continuation
+            ? maxThirdSelectedLoadBackupContinuationBytes
+            : successor
+              ? maxThirdSelectedLoadRetrySuccessorBytes
+              : maxThirdSelectedLoadResumeIntentBytes;
     const {
       gap,
       lease,
@@ -2347,6 +2384,7 @@ async function resumeThirdSelectedLoad(
       resumeTail,
     } = evidence;
     const tail =
+      committedTail ??
       rollbackNext ??
       rollback ??
       nextEvidence?.nextFenceTail ??
@@ -2354,7 +2392,13 @@ async function resumeThirdSelectedLoad(
       (successor ? evidence.successorTail : resumeTail);
     if (!tail) return fail();
     const now = Date.now();
-    if (rollbackNextEvidence) {
+    if (committedEvidence && committedTail) {
+      assertThirdSelectedLoadCommittedRollbackContinuationCurrent(
+        committedTail.record,
+        committedEvidence.continuationEvidence,
+        now
+      );
+    } else if (rollbackNextEvidence) {
       assertThirdSelectedLoadRollbackNextFenceCurrent(
         rollbackNextEvidence.rollbackNextFenceTail.record,
         rollbackNextEvidence.nextFenceEvidence,
@@ -2442,7 +2486,9 @@ async function resumeThirdSelectedLoad(
     const attempt: Scope = {
       active: true,
       chunkPauseTest: testPause,
-      ...(successor || continuation || rollback ? { successor: { path } } : {}),
+      ...(successor || continuation || rollback || committedTail
+        ? { successor: { path } }
+        : {}),
       phase: "evidence",
       evidenceGuard: true,
       ...(!rollback ? ({ readOnlyCatalog: true } as const) : {}),
@@ -2607,7 +2653,13 @@ async function resumeThirdSelectedLoad(
           retrySettled = true;
           attempt.readonlyFiles.set(path, bytes);
           attempt.assertCurrent();
-          if (rollbackNextEvidence) {
+          if (committedEvidence && committedTail) {
+            assertThirdSelectedLoadCommittedRollbackContinuationCurrent(
+              committedTail.record,
+              committedEvidence.continuationEvidence,
+              Date.now()
+            );
+          } else if (rollbackNextEvidence) {
             assertThirdSelectedLoadRollbackNextFenceCurrent(
               rollbackNextEvidence.rollbackNextFenceTail.record,
               rollbackNextEvidence.nextFenceEvidence,
@@ -2704,6 +2756,16 @@ export function resumeRecoveredGmailThirdSelectedLoadBackupNextFence(
   return resumeThirdSelectedLoad(
     encodeThirdSelectedLoadBackupNextFenceFrame(input),
     "backup-next-fence"
+  );
+}
+
+/** Finish an import already committed by a rollback owner. */
+export function resumeRecoveredGmailThirdSelectedLoadCommittedRollbackContinuation(
+  input: RecoveryGmailThirdSelectedLoadBackupContinuationFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadBackupContinuationFrame(input),
+    "committed-rollback-continuation"
   );
 }
 

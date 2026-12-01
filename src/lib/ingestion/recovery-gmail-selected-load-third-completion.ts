@@ -24,6 +24,7 @@ import type { RecoveryGmailThirdSelectedLoadFrameInput } from "./recovery-gmail-
 import { proveThirdSelectedLoadBackupContinuationCompletion } from "./recovery-gmail-selected-load-third-backup-completion.js";
 import { readInstalledThirdSelectedLoadBackupNextFence } from "./recovery-gmail-selected-load-third-backup-next-fence-tail.js";
 import { readInstalledThirdSelectedLoadBackupContinuation } from "./recovery-gmail-selected-load-third-backup-tail.js";
+import { readInstalledThirdSelectedLoadCommittedRollbackContinuation } from "./recovery-gmail-selected-load-third-committed-rollback-continuation-tail.js";
 import { proveThirdSelectedLoadRollbackCompletion } from "./recovery-gmail-selected-load-third-rollback-completion.js";
 import { readInstalledThirdSelectedLoadRollbackNextFence } from "./recovery-gmail-selected-load-third-rollback-next-fence-tail.js";
 import { readInstalledThirdSelectedLoadRollbackIntent } from "./recovery-gmail-selected-load-third-rollback-tail.js";
@@ -58,7 +59,8 @@ export function readThirdSelectedLoadCompletionEvidence(
   expectedContinuation?: Buffer,
   expectedNextFence?: Buffer,
   expectedRollback?: Buffer,
-  expectedRollbackNextFence?: Buffer
+  expectedRollbackNextFence?: Buffer,
+  expectedCommittedRollbackContinuation?: Buffer
 ) {
   try {
     const start = readThirdSelectedLoadPlanFromHistory(
@@ -233,7 +235,21 @@ export function readThirdSelectedLoadCompletionEvidence(
       rollback?.bytes,
       key
     );
+    const committedRollbackContinuation =
+      readInstalledThirdSelectedLoadCommittedRollbackContinuation(
+        root,
+        loadPath,
+        entries,
+        read,
+        rollback?.bytes,
+        rollbackNextFence?.bytes,
+        key
+      );
     if (
+      (expectedCommittedRollbackContinuation &&
+        !committedRollbackContinuation?.bytes.equals(
+          expectedCommittedRollbackContinuation
+        )) ||
       (expectedRollback && !rollback?.bytes.equals(expectedRollback)) ||
       (expectedRollbackNextFence &&
         !rollbackNextFence?.bytes.equals(expectedRollbackNextFence)) ||
@@ -244,6 +260,8 @@ export function readThirdSelectedLoadCompletionEvidence(
       ? proveThirdSelectedLoadRollbackCompletion({
           rollback,
           nextFence: rollbackNextFence,
+          committedContinuation: committedRollbackContinuation,
+          ledgerRevision: identity.ledgerRevision,
           start,
           executionBaseline,
           completion: { owner: completionOwner },
