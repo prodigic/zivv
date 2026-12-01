@@ -2173,6 +2173,8 @@ async function resumeThirdSelectedLoad(
     | "intent-flushed"
     | "intent-linked"
     | "lease-acquired"
+    | "successor-flushed"
+    | "successor-linked"
     | "third-backup-flushed"
     | "third-backup-installed"
     | "third-backup-installed-release"
@@ -2671,6 +2673,23 @@ export function resumeRecoveredGmailThirdSelectedLoadRollback(
   return resumeThirdSelectedLoad(
     encodeThirdSelectedLoadResumeFrame(input),
     "rollback"
+  );
+}
+
+/** Stop only a disposable rollback retry at an installed-intent boundary. */
+export function resumeRecoveredGmailThirdSelectedLoadRollbackForTest(
+  input: RecoveryGmailThirdSelectedLoadResumeFrameInput,
+  point: "successor-flushed" | "successor-linked"
+) {
+  if (
+    !input.resumeIntent ||
+    (point !== "successor-flushed" && point !== "successor-linked")
+  )
+    return fail();
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadResumeFrame(input),
+    "rollback",
+    point
   );
 }
 
