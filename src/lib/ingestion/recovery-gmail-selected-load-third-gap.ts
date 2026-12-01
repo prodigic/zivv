@@ -24,9 +24,11 @@ import { observeThirdSelectedLoadRetrySuccessorTail } from "./recovery-gmail-sel
 import {
   observeThirdSelectedLoadResumeIntentTail,
   thirdSelectedLoadResumeGap,
+  thirdSelectedLoadRollbackGap,
   verifyThirdSelectedLoadResumeIntent,
   type ThirdSelectedLoadResumeGap,
 } from "./recovery-gmail-selected-load-third-resume-intent.js";
+import { observeThirdSelectedLoadRollbackTail } from "./recovery-gmail-selected-load-third-rollback-tail.js";
 import { openPreparedRuntimeForAdmission } from "./recovery-runtime.js";
 import {
   canonicalJson,
@@ -52,7 +54,7 @@ function sqliteIdentity(path: string) {
 }
 
 type ThirdGapSource =
-  | { kind: "original"; resumeIntent?: Buffer }
+  | { kind: "original"; resumeIntent?: Buffer; rollbackIntent?: Buffer }
   | { kind: "acquired-retry"; resumeIntent: Buffer; successor?: Buffer }
   | {
       kind: "backup-refresh";
@@ -76,7 +78,8 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
     const rolledBack = generation === 3;
     if (
       (suppliedSuccessor && !resumeIntent) ||
-      (rolledBack && (source.kind !== "original" || resumeIntent))
+      (rolledBack && (source.kind !== "original" || resumeIntent)) ||
+      (!rolledBack && source.kind === "original" && source.rollbackIntent)
     )
       return invalid();
     const { baseline, effective } = readThirdSelectedLoadPlanFromHistory(
@@ -103,6 +106,19 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
     const read = (path: string, limit: number) =>
       readSelectedLoadEntry(root, byPath.get(path), limit);
     const loadPath = "recovery-gmail-load/" + baseline.runId;
+    const rollbackTail =
+      source.kind === "original" && source.rollbackIntent
+        ? observeThirdSelectedLoadRollbackTail(
+            root,
+            loadPath,
+            entries,
+            source.rollbackIntent,
+            key
+          )
+        : undefined;
+    const predecessorEntries = rollbackTail
+      ? entries.filter(({ path }) => !rollbackTail.paths.has(path))
+      : entries;
     const continuationTail =
       source.kind === "backup-refresh" && source.continuation
         ? observeThirdSelectedLoadBackupContinuationTail(
@@ -340,7 +356,8 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
             key
           )
         : undefined;
-    const normalizedEntries = backupRefresh?.normalizedEntries ?? entries;
+    const normalizedEntries =
+      backupRefresh?.normalizedEntries ?? predecessorEntries;
     const acquiredEntries = successorTail
       ? normalizedEntries.filter(({ path }) => !successorTail.paths.has(path))
       : normalizedEntries;
@@ -384,6 +401,12 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
     } satisfies Omit<ThirdSelectedLoadResumeGap, "generation"> & {
       generation: Generation;
     };
+    if (
+      rollbackTail &&
+      canonicalJson(thirdSelectedLoadRollbackGap(rollbackTail.intent)) !==
+        canonicalJson(gap)
+    )
+      return invalid();
     let acquiredRetry;
     if (acquired && retryIntent && resumeIntent) {
       const retryOwner =
@@ -476,6 +499,7 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
       continuationTail,
       continuationAcquisition,
       nextFenceTail,
+      rollbackTail,
       continuationEntries,
       report,
       reportPath,
@@ -502,13 +526,15 @@ export function readThirdSelectedLoadInterruptionEvidence(
   });
 }
 
-/** Verify only the exact unsigned generation-three rollback evidence. */
+/** Verify the exact generation-three rollback and its optional pinned intent. */
 export function readThirdSelectedLoadRollbackEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
-  executionBaseline: Buffer
+  executionBaseline: Buffer,
+  rollbackIntent?: Buffer
 ) {
   return readThirdSelectedLoadGap(input, executionBaseline, 3, {
     kind: "original",
+    rollbackIntent,
   });
 }
 

@@ -64,6 +64,7 @@ export function selectedLoadTemporaryTarget(
     "execution-baseline.json",
     "load-result.json",
     "resume-intent.json",
+    "rollback-intent.json",
     "backup-continuation.json",
     "backup-next-fence.json",
     context.keyName,

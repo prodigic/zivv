@@ -160,7 +160,9 @@ import {
   readThirdSelectedLoadBackupInterruptionEvidence,
   readThirdSelectedLoadBackupNextFenceExecutionEvidence,
   readThirdSelectedLoadInterruptionEvidence,
+  readThirdSelectedLoadRollbackEvidence,
 } from "./recovery-gmail-selected-load-third-gap.js";
+import { assertThirdSelectedLoadRollbackCurrent } from "./recovery-gmail-selected-load-third-rollback-tail.js";
 import {
   decodeThirdSelectedLoadResumeFrame,
   encodeThirdSelectedLoadResumeFrame,
@@ -188,6 +190,7 @@ export const recoveryGmailThirdSelectedLoadExecutorVersion = 1;
 export const recoveryGmailThirdSelectedLoadCompletionRepairVersion = 1;
 export const recoveryGmailThirdSelectedLoadCompletionIntentRepairVersion = 1;
 export const recoveryGmailThirdSelectedLoadResumeVersion = 1;
+export const recoveryGmailThirdSelectedLoadRollbackVersion = 1;
 export const recoveryGmailThirdSelectedLoadSuccessorVersion = 1;
 export const recoveryGmailThirdSelectedLoadBackupContinuationVersion = 1;
 export const recoveryGmailThirdSelectedLoadBackupNextFenceVersion = 1;
@@ -2160,7 +2163,12 @@ export async function recoverThirdSelectedLoadCompletion(
 }
 async function resumeThirdSelectedLoad(
   wire: Buffer,
-  format: "resume" | "successor" | "backup-continuation" | "backup-next-fence",
+  format:
+    | "resume"
+    | "rollback"
+    | "successor"
+    | "backup-continuation"
+    | "backup-next-fence",
   testPause?:
     | "intent-flushed"
     | "intent-linked"
@@ -2206,9 +2214,20 @@ async function resumeThirdSelectedLoad(
     const { prior } = input.input.family;
     const key = prior.recoveryKey;
     assertRetainedSelectedLoadExecutor(prior.destination);
-    const originalIntent = resumeIntent
-      ? verifyThirdSelectedLoadResumeIntent(resumeIntent, key)
-      : undefined;
+    const originalIntent =
+      format !== "rollback" && resumeIntent
+        ? verifyThirdSelectedLoadResumeIntent(resumeIntent, key)
+        : undefined;
+    const rollbackEvidence =
+      format === "rollback" && resumeIntent
+        ? readThirdSelectedLoadRollbackEvidence(
+            input.input,
+            executionBaseline,
+            resumeIntent
+          )
+        : undefined;
+    const rollback = rollbackEvidence?.rollbackTail;
+    if (format === "rollback" && !rollback) return fail();
     const successor =
       successorBytes && resumeIntent
         ? verifyThirdSelectedLoadRetrySuccessor(
@@ -2243,6 +2262,7 @@ async function resumeThirdSelectedLoad(
     const continuation = backupEvidence?.continuationTail?.record;
     if (continuationBytes && !continuation) return fail();
     const evidence =
+      rollbackEvidence ??
       backupEvidence ??
       (successorBytes && resumeIntent
         ? readThirdSelectedLoadAcquiredRetryEvidence(
@@ -2256,8 +2276,14 @@ async function resumeThirdSelectedLoad(
             executionBaseline,
             resumeIntent
           ));
-    const intent = nextFence ?? continuation ?? successor ?? originalIntent;
+    const intent =
+      rollback?.intent ??
+      nextFence ??
+      continuation ??
+      successor ??
+      originalIntent;
     const previousOwner =
+      rollback?.intent.previousOwner ??
       nextFence?.evidence.previousOwner ??
       continuation?.evidence.previousOwner ??
       successor?.previousOwner ??
@@ -2290,12 +2316,15 @@ async function resumeThirdSelectedLoad(
       resumeTail,
     } = evidence;
     const tail =
+      rollback ??
       nextEvidence?.nextFenceTail ??
       backupEvidence?.continuationTail ??
       (successor ? evidence.successorTail : resumeTail);
     if (!tail) return fail();
     const now = Date.now();
-    if (nextEvidence) {
+    if (rollback) {
+      assertThirdSelectedLoadRollbackCurrent(rollback.intent, now);
+    } else if (nextEvidence) {
       assertThirdSelectedLoadBackupNextFenceCurrent(
         nextEvidence.nextFenceTail.record,
         nextEvidence.nextFenceEvidence,
@@ -2375,15 +2404,15 @@ async function resumeThirdSelectedLoad(
     const attempt: Scope = {
       active: true,
       chunkPauseTest: testPause,
-      ...(successor || continuation ? { successor: { path } } : {}),
+      ...(successor || continuation || rollback ? { successor: { path } } : {}),
       phase: "evidence",
       evidenceGuard: true,
-      readOnlyCatalog: true,
+      ...(!rollback ? ({ readOnlyCatalog: true } as const) : {}),
       resume: {
         observedJournal: validateWeeklyJournalRecoverySnapshot(journal),
         previousOwner,
         gateComplete: false,
-        precommitRollback: false,
+        precommitRollback: !!rollback,
       },
       priorLoadFamilySha256: gap.completedPrefixSha256,
       notBefore: intent.startedAtEpochMs,
@@ -2407,7 +2436,7 @@ async function resumeThirdSelectedLoad(
       files,
       directories,
       transients,
-      readonlyFiles: new Map([[reportFile, report]]),
+      readonlyFiles: rollback ? new Map() : new Map([[reportFile, report]]),
       previousFiles: new Map(),
       keyStage: join(directory, "key-stage"),
       originalEntries,
@@ -2540,7 +2569,9 @@ async function resumeThirdSelectedLoad(
           retrySettled = true;
           attempt.readonlyFiles.set(path, bytes);
           attempt.assertCurrent();
-          if (nextEvidence) {
+          if (rollback) {
+            assertThirdSelectedLoadRollbackCurrent(rollback.intent, Date.now());
+          } else if (nextEvidence) {
             assertThirdSelectedLoadBackupNextFenceCurrent(
               nextEvidence.nextFenceTail.record,
               nextEvidence.nextFenceEvidence,
@@ -2629,6 +2660,17 @@ export function resumeRecoveredGmailThirdSelectedLoadBackupNextFence(
   return resumeThirdSelectedLoad(
     encodeThirdSelectedLoadBackupNextFenceFrame(input),
     "backup-next-fence"
+  );
+}
+
+/** Apply the detached rollback retry and run the original third load once. */
+export function resumeRecoveredGmailThirdSelectedLoadRollback(
+  input: RecoveryGmailThirdSelectedLoadResumeFrameInput
+) {
+  if (!input.resumeIntent) return fail();
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadResumeFrame(input),
+    "rollback"
   );
 }
 

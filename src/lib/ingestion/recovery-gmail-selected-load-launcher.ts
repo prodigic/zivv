@@ -68,7 +68,9 @@ import {
   readThirdSelectedLoadBackupInterruptionEvidence,
   readThirdSelectedLoadBackupNextFenceExecutionEvidence,
   readThirdSelectedLoadInterruptionEvidence,
+  readThirdSelectedLoadRollbackEvidence,
 } from "./recovery-gmail-selected-load-third-gap.js";
+import { assertThirdSelectedLoadRollbackCurrent } from "./recovery-gmail-selected-load-third-rollback-tail.js";
 import {
   decodeThirdSelectedLoadResumeFrame,
   encodeThirdSelectedLoadResumeFrame,
@@ -866,7 +868,10 @@ export function runOperatorRecoveryGmailThirdSelectedLoadCompletionRepair(
 
 async function runOperatorThirdSelectedLoadRetry(
   request:
-    | { kind: "resume"; input: RecoveryGmailThirdSelectedLoadResumeFrameInput }
+    | {
+        kind: "resume" | "rollback";
+        input: RecoveryGmailThirdSelectedLoadResumeFrameInput;
+      }
     | {
         kind: "successor";
         input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput;
@@ -916,8 +921,18 @@ async function runOperatorThirdSelectedLoadRetry(
     const owned = input;
     const { prior } = owned.input.family;
     const executorPath = "recovery-gmail-selected-load-executor.js";
-    const operation =
-      request.kind === "backup-next-fence"
+    const rollback = request.kind === "rollback";
+    if (rollback && !owned.resumeIntent) throw Error(errorCode);
+    const operation = rollback
+      ? {
+          framingPath: "recovery-gmail-selected-load-third-resume-framing.js",
+          framingVersion: "recoveryGmailThirdResumeFramingVersion",
+          executorVersion: "recoveryGmailThirdSelectedLoadRollbackVersion",
+          decode: "decodeThirdSelectedLoadResumeFrame",
+          execute: "resumeRecoveredGmailThirdSelectedLoadRollback",
+          maxBytes: maxThirdSelectedLoadResumeFrameBytes,
+        }
+      : request.kind === "backup-next-fence"
         ? {
             framingPath:
               "recovery-gmail-selected-load-third-backup-next-fence-framing.js",
@@ -973,25 +988,35 @@ async function runOperatorThirdSelectedLoadRetry(
             prior.recoveryKey
           )
         : undefined;
-    const intent = owned.resumeIntent
-      ? verifyThirdSelectedLoadResumeIntent(
-          owned.resumeIntent,
-          prior.recoveryKey
-        )
-      : undefined;
+    const intent =
+      !rollback && owned.resumeIntent
+        ? verifyThirdSelectedLoadResumeIntent(
+            owned.resumeIntent,
+            prior.recoveryKey
+          )
+        : undefined;
     const verifyCompletion = () =>
       inspectThirdSelectedLoadCompletion(
         owned.input,
         owned.executionBaseline,
-        owned.resumeIntent,
+        rollback ? undefined : owned.resumeIntent,
         successorBytes,
         continuationBytes,
-        nextFenceBytes
+        nextFenceBytes,
+        rollback ? owned.resumeIntent : undefined
       );
     try {
       return verifyCompletion();
     } catch {
-      if (nextFenceBytes && continuationBytes) {
+      if (rollback) {
+        const { rollbackTail } = readThirdSelectedLoadRollbackEvidence(
+          owned.input,
+          owned.executionBaseline,
+          owned.resumeIntent
+        );
+        if (!rollbackTail) throw Error(errorCode);
+        assertThirdSelectedLoadRollbackCurrent(rollbackTail.intent, Date.now());
+      } else if (nextFenceBytes && continuationBytes) {
         readThirdSelectedLoadBackupNextFenceExecutionEvidence(
           owned.input,
           owned.executionBaseline,
@@ -1100,6 +1125,13 @@ async function runOperatorThirdSelectedLoadRetry(
     nextFenceBytes?.fill(0);
     wire?.fill(0);
   }
+}
+
+/** Apply the authenticated rollback or reprove its already released result. */
+export function runOperatorRecoveryGmailThirdSelectedLoadRollback(
+  input: RecoveryGmailThirdSelectedLoadResumeFrameInput
+) {
+  return runOperatorThirdSelectedLoadRetry({ kind: "rollback", input });
 }
 
 /** Finish the authenticated third interruption or return its settled result. */
