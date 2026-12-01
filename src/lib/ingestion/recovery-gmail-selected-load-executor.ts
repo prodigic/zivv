@@ -2790,6 +2790,17 @@ export function resumeRecoveredGmailThirdSelectedLoadRollbackNextFence(
   );
 }
 
+/** Stop a disposable rollback successor just after its catalog commit. */
+export function resumeRecoveredGmailThirdSelectedLoadRollbackNextFenceForTest(
+  input: RecoveryGmailThirdSelectedLoadSuccessorFrameInput
+) {
+  return resumeThirdSelectedLoad(
+    encodeThirdSelectedLoadSuccessorFrame(input),
+    "rollback-next-fence",
+    "rollback-catalog-committed"
+  );
+}
+
 /** Stop only a disposable rollback retry at a fixed durability boundary. */
 export function resumeRecoveredGmailThirdSelectedLoadRollbackForTest(
   input: RecoveryGmailThirdSelectedLoadResumeFrameInput,
