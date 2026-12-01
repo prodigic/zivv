@@ -49,6 +49,7 @@ import {
 } from "../../lib/ingestion/recovery-gmail-selected-load-third-start.js";
 import { readThirdSelectedLoadPredecessorHistory } from "../../lib/ingestion/recovery-gmail-selected-load-third-history.js";
 import { encodeRecoveryGmailThirdSelectedLoadFrame } from "../../lib/ingestion/recovery-gmail-selected-load-third-framing.js";
+import { encodeThirdSelectedLoadStartFrame } from "../../lib/ingestion/recovery-gmail-selected-load-third-start-framing.js";
 import { encodeThirdSelectedLoadResumeFrame } from "../../lib/ingestion/recovery-gmail-selected-load-third-resume-framing.js";
 import { encodeThirdSelectedLoadBackupContinuationFrame } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-continuation-framing.js";
 import { encodeThirdSelectedLoadSuccessorFrame } from "../../lib/ingestion/recovery-gmail-selected-load-third-successor-framing.js";
@@ -84,6 +85,11 @@ it.skipIf(process.platform !== "win32")(
   () => rehearseThirdSelectedLoad("backup-continuation-acquired")
 );
 
+it(
+  "recovers a third completion prefix after its owner expires",
+  { timeout: 1_380_000 },
+  () => rehearseThirdSelectedLoad("completion-prefix")
+);
 async function stopThirdSelectedLoadTestChild(
   root: string,
   script: string,
@@ -158,6 +164,7 @@ async function rehearseThirdSelectedLoad(
     | "backup-flushed"
     | "backup-installed"
     | "backup-continuation-acquired"
+    | "completion-prefix"
 ) {
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
@@ -1184,6 +1191,188 @@ async function rehearseThirdSelectedLoad(
     expect(() =>
       inspectThirdSelectedLoadCompletion(installInput, freshStart)
     ).toThrow("INVALID_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_COMPLETION");
+    if (scenario === "completion-prefix") {
+      const module = pathToFileURL(
+        join(
+          root,
+          "checkout/dist/lib/ingestion/recovery-gmail-selected-load-executor.js"
+        )
+      ).href;
+      const framing = pathToFileURL(
+        join(
+          root,
+          "checkout/dist/lib/ingestion/recovery-gmail-selected-load-third-start-framing.js"
+        )
+      ).href;
+      const script = `try{const e=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(framing)});const chunks=[];for await(const c of process.stdin)chunks.push(c);const input=f.decodeThirdSelectedLoadStartFrame(Buffer.concat(chunks));await e.executeRecoveredGmailThirdSelectedLoadForTest(input.input,input.executionBaseline,"history-first-chunk");}catch(error){console.error(error instanceof Error?error.message:"NATIVE_ERROR");process.exitCode=1;}`;
+      await stopThirdSelectedLoadTestChild(
+        root,
+        script,
+        "SELECTED_LOAD_TEST_HISTORY_FIRST_CHUNK",
+        encodeThirdSelectedLoadStartFrame(execution)
+      );
+      const catalogBefore = readCanonicalSqliteLedgerReadOnly(catalogPath);
+      expect(catalogBefore.generation).toBe(4);
+      expect(
+        catalogBefore.ledger.runs.filter(
+          ({ runId }) => runId === thirdInspection.importRunId
+        )
+      ).toHaveLength(1);
+      const journalBefore =
+        readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+      const journalState = validateWeeklyJournalRecoverySnapshot(journalBefore);
+      const owner = journalState.ownership.find(
+        ({ scope }) => scope === "prodigic/zivv/production"
+      );
+      expect(owner).toBeDefined();
+      expect(owner!.expiresAtEpochMs).toBeGreaterThan(Date.now());
+      expect(
+        journalState.stageArtifacts.filter(
+          ({ runId, stage }) =>
+            runId === thirdInspection.runId && stage === "load"
+        )
+      ).toHaveLength(1);
+      const inventory = () =>
+        openPreparedRuntimeForAdmission(
+          fixture.input
+        ).inventoryGmailSelectedLoadExecution();
+      const prefix = inventory();
+      const intentPath = join(thirdDirectory, "completion-intent.json");
+      const intentBytes = readFileSync(intentPath);
+      const chunkPath = join(thirdDirectory, "history-catalog-000.bin");
+      const chunkBytes = readFileSync(chunkPath);
+      const chunkIdentity = lstatSync(chunkPath);
+      const snapshotBytes = readFileSync(installerBackupPath);
+      const snapshotIdentity = lstatSync(installerBackupPath);
+      const reportPath = join(
+        root,
+        "checkout/data/ingestion/reports",
+        `${digest(thirdInspection.importRunId)}.json`
+      );
+      const reportBytes = readFileSync(reportPath);
+      expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(false);
+      const inspectCommand = "inspect-third-selected-load-completion";
+      const recoverCommand = "recover-third-selected-load-completion";
+      expect(success(inspectCommand, startArgs)).toMatchObject({
+        status: "completion-pending",
+        lease: { status: "active" },
+        loadAllowed: false,
+      });
+      const active = run(recoverCommand, startArgs);
+      expect(active.status).toBe(1);
+      expect(active.stdout).toBe("");
+      expect(active.stderr).toContain(
+        "RECOVERY_GMAIL_SELECTED_LOAD_LEASE_ACTIVE"
+      );
+      expect(inventory()).toEqual(prefix);
+      expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+        catalogBefore
+      );
+      expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+        journalBefore
+      );
+      const waitUntil = performance.now() + 185000;
+      while (Date.now() <= owner!.expiresAtEpochMs) {
+        if (performance.now() > waitUntil)
+          throw Error("THIRD_COMPLETION_LEASE_WAIT_TIMEOUT");
+        await new Promise((resolveWait) =>
+          setTimeout(
+            resolveWait,
+            Math.min(
+              1000,
+              Math.max(1, owner!.expiresAtEpochMs - Date.now() + 1)
+            )
+          )
+        );
+      }
+      expect(success(inspectCommand, startArgs)).toMatchObject({
+        status: "completion-pending",
+        lease: { status: "expired", expiresAtEpochMs: owner!.expiresAtEpochMs },
+        loadAllowed: false,
+      });
+      expect(inventory()).toEqual(prefix);
+      expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+        journalBefore
+      );
+      const unexpected = join(thirdDirectory, "history-unexpected.bin");
+      const unexpectedBytes = Buffer.from("unrelated history");
+      writeFileSync(unexpected, unexpectedBytes, { flag: "wx" });
+      try {
+        const withUnexpected = inventory();
+        const refused = run(recoverCommand, startArgs);
+        expect(refused.status).toBe(1);
+        expect(refused.stdout).toBe("");
+        expect(inventory()).toEqual(withUnexpected);
+        expect(readFileSync(unexpected)).toEqual(unexpectedBytes);
+        expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+          journalBefore
+        );
+        expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+          catalogBefore
+        );
+      } finally {
+        unlinkSync(unexpected);
+      }
+      expect(inventory()).toEqual(prefix);
+      const completed = success(recoverCommand, startArgs);
+      expect(completed).toMatchObject({
+        status: "selected-load-complete",
+        runId: thirdInspection.runId,
+        generation: 4,
+        loadAllowed: false,
+        captureAllowed: false,
+        activationAllowed: false,
+      });
+      expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(true);
+      expect(readFileSync(intentPath)).toEqual(intentBytes);
+      expect(readFileSync(chunkPath)).toEqual(chunkBytes);
+      expect(lstatSync(chunkPath).ino).toBe(chunkIdentity.ino);
+      expect(readFileSync(installerBackupPath)).toEqual(snapshotBytes);
+      expect(lstatSync(installerBackupPath).ino).toBe(snapshotIdentity.ino);
+      expect(readFileSync(reportPath)).toEqual(reportBytes);
+      expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+        catalogBefore
+      );
+      const journalAfter =
+        readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
+      const released = validateWeeklyJournalRecoverySnapshot(journalAfter);
+      expect(released.ownership).toHaveLength(journalState.ownership.length);
+      expect(
+        released.ownership.find(({ scope }) => scope === owner!.scope)
+      ).toEqual({ ...owner, expiresAtEpochMs: 0 });
+      expect(
+        released.ownership.filter(({ scope }) => scope !== owner!.scope)
+      ).toEqual(
+        journalState.ownership.filter(({ scope }) => scope !== owner!.scope)
+      );
+      expect(
+        released.stageArtifacts.filter(
+          ({ runId, stage }) =>
+            runId === thirdInspection.runId && stage === "load"
+        )
+      ).toHaveLength(1);
+      const completedInventory = inventory();
+      expect(success(recoverCommand, startArgs)).toEqual(completed);
+      expect(success(inspectCommand, startArgs)).toMatchObject({
+        status: "selected-load-complete",
+        resultSha256: completed.resultSha256,
+        lease: { status: "released" },
+      });
+      expect(success("execute-third-selected-load", startArgs)).toEqual({
+        ...completed,
+        command: "execute-third-selected-load",
+      });
+      expect(inventory()).toEqual(completedInventory);
+      expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+        journalAfter
+      );
+      expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(
+        catalogBefore
+      );
+      expect(readFileSync(installerBackupPath)).toEqual(snapshotBytes);
+      preserve = false;
+      return;
+    }
     if (scenario !== "complete") {
       const module = pathToFileURL(
         join(
