@@ -1,6 +1,6 @@
 # Friday notification outbox
 
-The outbox records the two notice kinds from the [Friday evidence planner](friday-monitor-evidence.md) in a dedicated SQLite database. This checkpoint exposes a library for isolated rehearsal. The weekly runner and CLI have no notification dispatcher.
+The private SQLite outbox records missing-source, missed-start and stage-attention notices from the [Friday evidence planner](friday-monitor-evidence.md). The operator can queue notices and separately select one for delivery.
 
 ```text
 Fresh evidence -> pending intent
@@ -13,7 +13,7 @@ Separately verified, matching acknowledgement -> sent receipt
 - After a crash or an unknown response, preserve the exact database and reconcile the claim with the delivery provider. A claim remains unknown even if the process died before calling the provider. Verifying an acknowledgement separately is required before recording the receipt digest. Never recreate a missing database to clear a claim or send again.
 - Notice records contain only the bounded notice fields, the local attempt ID, and an optional digest of the verified acknowledgement. The later delivery adapter is responsible for provider idempotency, private identity and credentials, validated receipt evidence, and deciding whether an old pending notice is still actionable.
 
-The isolated tests use private temporary databases and simulated acknowledgements. Independently hosted monitoring, persistent off-host recovery, verified release notices, and external delivery are separate #37 work.
+The isolated tests use private temporary databases and simulated acknowledgements. Independently hosted monitoring, persistent off-host recovery, verified release notices and the external delivery rehearsal are tracked in #37.
 
 The delivery adapter prepares credentials and the message before claiming. A
 preparation failure leaves the intent pending. After a claim commits, it may
@@ -22,7 +22,7 @@ invocations only look up a receipt for the same outbox key and attempt ID.
 They never issue a second send for an unresolved claim. A confirmed receipt
 must bind the exact key, attempt ID, and digest before the outbox records it.
 
-The adapter has no concrete mail provider. Its isolated rehearsal simulates an
+The isolated rehearsal simulates an
 accepted delivery with a lost reply, reopens the database, and reconciles the
 existing delivery exactly once.
 
@@ -55,3 +55,23 @@ The approved Windows principal must own the private directory.
 
 The tests use synthetic HTTP and disposable databases. Production credential
 setup, address review and delivery rehearsal remain prerequisites.
+
+## Deliver or reconcile a selected notice on Windows
+
+Prepare a private JSON document with the initialized `outboxDirectory`, the
+separate `credentialDirectory`, exact `noticeKey` from the private outbox,
+verified Gmail `expectedAccountId`, and approved `recipient`. Review whether
+a pending notice still applies before selecting it for delivery. Run under
+the Windows principal that provisioned the notification credential.
+
+```powershell
+Get-Content -Raw -LiteralPath "$privateDispatchInput" |
+  node scripts/friday-notices.js dispatch-notice
+```
+
+`FRIDAY_NOTICE_PREPARATION_FAILED` leaves a pending notice available for
+review. `FRIDAY_NOTICE_DELIVERY_UNKNOWN` leaves a committed claim. Submit
+the same notice key and configuration to reconcile the existing claim in
+Sent. The receipt is recorded only when the provider confirms the exact
+message. The command reports the edition, notice kind and delivery status.
+Review the runtime, credentials and recipient before an external rehearsal.

@@ -1,12 +1,16 @@
 import { closeSync, lstatSync, openSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { createFridayGmailNoticeProvider } from "./friday-gmail-notice-provider.js";
+import { dispatchFridayNotice } from "./friday-notice-dispatch.js";
 import { readVerifiedFridayWatchdogEvidence } from "./friday-independent-watchdog.js";
 import { FridayNoticeOutbox } from "./friday-notice-outbox.js";
+import { createFridayNoticeAccessTokenProvider } from "./gmail-oauth-refresh.js";
 import { resolvePrivateCandidateDirectory } from "./private-artifacts.js";
 import { projectLedgerLocation } from "./store-location.js";
 import { fridayDeliveryTimes } from "./weekly.js";
 import { readWeeklyJournalRecoverySnapshotReadOnly } from "./weekly-run-journal.js";
+import { withWindowsFridayNoticeCredentials } from "./windows-gmail-credentials.js";
 
 const outboxFilename = "friday-notices.sqlite";
 const sidecars = ["-wal", "-shm", "-journal"];
@@ -34,11 +38,10 @@ function assertSafeSidecars(path: string): void {
   for (const suffix of sidecars) regularFile(path + suffix, true);
 }
 
-function withExistingOutbox<Result>(
+function openExistingOutbox(
   path: string,
-  before: NonNullable<ReturnType<typeof regularFile>>,
-  operation: (outbox: FridayNoticeOutbox) => Result
-): Result {
+  before: NonNullable<ReturnType<typeof regularFile>>
+) {
   assertSafeSidecars(path);
   const database = new DatabaseSync(path);
   try {
@@ -46,9 +49,37 @@ function withExistingOutbox<Result>(
     if (current?.dev !== before.dev || current.ino !== before.ino)
       return invalid();
     assertSafeSidecars(path);
-    return operation(new FridayNoticeOutbox(database));
+    return { database, outbox: new FridayNoticeOutbox(database) };
+  } catch (error) {
+    database.close();
+    throw error;
+  }
+}
+
+function withExistingOutbox<Result>(
+  path: string,
+  before: NonNullable<ReturnType<typeof regularFile>>,
+  operation: (outbox: FridayNoticeOutbox) => Result
+): Result {
+  const { database, outbox } = openExistingOutbox(path, before);
+  try {
+    return operation(outbox);
   } finally {
     database.close();
+  }
+}
+
+/** Return a bounded operator error without disclosing credential or provider details. */
+export function operatorFridayNoticeErrorCode(error: unknown): string {
+  const code = error instanceof Error ? error.message : "";
+  switch (code) {
+    case "FRIDAY_NOTICE_PREPARATION_FAILED":
+    case "FRIDAY_NOTICE_DELIVERY_UNKNOWN":
+    case "FRIDAY_NOTICE_RECONCILIATION_UNAVAILABLE":
+    case "FRIDAY_NOTICE_RECEIPT_UNVERIFIED":
+      return code;
+    default:
+      return "FRIDAY_OPERATOR_NOTICE_UNVERIFIED";
   }
 }
 
@@ -166,5 +197,68 @@ export function recordOperatorFridayWatchdog(
     });
   } catch {
     return invalid();
+  }
+}
+
+/** Deliver or reconcile one explicitly selected private outbox notice. */
+export async function dispatchOperatorFridayNoticeWithWindowsCredentials(
+  input: {
+    outboxDirectory: string;
+    credentialDirectory: string;
+    noticeKey: string;
+    expectedAccountId: string;
+    recipient: string;
+  },
+  fetcher: typeof fetch = fetch
+) {
+  try {
+    const outboxDirectory = privateDirectory(input.outboxDirectory);
+    const credentialDirectory = privateDirectory(input.credentialDirectory);
+    const nested = (parent: string, child: string) => {
+      const difference = relative(parent, child);
+      return (
+        difference !== ".." &&
+        !difference.startsWith(".." + sep) &&
+        !isAbsolute(difference)
+      );
+    };
+    if (
+      nested(outboxDirectory, credentialDirectory) ||
+      nested(credentialDirectory, outboxDirectory)
+    )
+      return invalid();
+    const path = join(outboxDirectory, outboxFilename);
+    const { database, outbox } = openExistingOutbox(path, regularFile(path)!);
+    try {
+      const provider = createFridayGmailNoticeProvider({
+        expectedAccountId: input.expectedAccountId,
+        recipient: input.recipient,
+        fetcher,
+        getAccessToken: () =>
+          withWindowsFridayNoticeCredentials(
+            credentialDirectory,
+            (credentials) =>
+              createFridayNoticeAccessTokenProvider({
+                ...credentials,
+                fetcher,
+              })()
+          ),
+      });
+      const record = await dispatchFridayNotice(
+        outbox,
+        input.noticeKey,
+        provider
+      );
+      if (!record) return { status: "no-notice" as const };
+      return {
+        status: record.status,
+        editionId: record.notice.editionId,
+        kind: record.notice.kind,
+      };
+    } finally {
+      database.close();
+    }
+  } catch (error) {
+    throw Error(operatorFridayNoticeErrorCode(error));
   }
 }
