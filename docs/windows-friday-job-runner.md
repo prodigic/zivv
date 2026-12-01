@@ -199,3 +199,36 @@ bounded snapshot and refuses it if it changes during the read. The
 plan-only invocation emits the edition and timing without opening the
 operator store or starting Gmail. Review the task principal, missed-wake
 behavior, retained claim handling and restart rehearsal before activation.
+
+## Prepare a disabled Windows task definition
+
+Build the reviewed checkout, then run the file-backed wake plan. To prepare
+an inactive Task Scheduler definition, pass a private JSON document with
+these fields.
+
+- `nodeExecutable` is the local reviewed `node.exe`.
+- `checkoutRoot` and `privateConfigFile` are the same absolute paths used in
+  the file-backed plan.
+- `runAsSid` identifies the reviewed Windows operator account.
+- `startUtc` is the first wake in UTC using ISO format with milliseconds.
+- `repeatIntervalMinutes`, `workerBudgetMs`, and `taskExecutionLimitMinutes`
+  are the reviewed cadence and limits. Leave time for load and archive
+  after the bounded mail worker finishes.
+
+```powershell
+Get-Content -Raw -Encoding utf8 -LiteralPath "$privateTaskPlan" |
+  & $nodeExe "$reviewedCheckout/scripts/plan-windows-friday-task.js"
+```
+
+The command prints a disabled Task Scheduler XML definition. The wake
+itself chooses the Friday edition in Pacific time. Windows can start an
+overdue wake when the host becomes available and ignores a new instance
+while the task is running. The private wake marker also covers
+independently launched wakes.
+[Task Scheduler settings](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtasksettingsset)
+
+The proposed principal uses a limited password logon for execution after
+logout. The reviewed account must own the private files and DPAPI grants.
+Validate that principal in a controlled restart rehearsal and separately
+authorize registration and activation.
+[Windows task logon types](https://learn.microsoft.com/en-us/windows/win32/api/taskschd/ne-taskschd-task_logon_type)
