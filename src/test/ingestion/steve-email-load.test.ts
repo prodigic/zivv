@@ -151,7 +151,16 @@ describe("local load of retained Steve email receipts", () => {
       join(root, "data/ingestion/ledger.json")
     );
     const second = await loadRetainedSteveEmailSources(input);
-    expect(first.archive.status).toBe("created");
+    const archivedPath = join(archiveDirectory, "2026-10-16.txt");
+    expect(first.archive).toMatchObject({
+      status: "created",
+      path: archivedPath,
+      receiptId: captured.receipt.receiptId,
+      messageId: captured.receipt.messageId,
+    });
+    expect(readFileSync(archivedPath, "utf8")).toBe(
+      editionText.split("\n---\n")[0] + "\n"
+    );
     expect(second.archive.status).toBe("already-matched");
     expect(readFileSync(join(archiveDirectory, "2025-07-11.txt"), "utf8")).toBe(
       "preserved\n"

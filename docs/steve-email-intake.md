@@ -161,6 +161,13 @@ and result record for each attempt. An intent without a result indicates an
 interruption requiring inspection. Audit write failures are reported separately;
 the result indicates whether an archive action occurred before the failure.
 
+The capture command checks that its confirmed receipt is also the archive
+selection. The retained loader records the same authenticated receipt list
+it used for loading. Archiving follows the load attempts, rechecks that
+the retained list still matches, and requires that the final selected
+receipt was reached by the loader. A newly arrived receipt or a correction
+the loader did not reach leaves the archive untouched and needs attention.
+
 The archive uses the confirmed retained raw message, takes the calendar date
 literally from its Date header, prefers its plain body, and removes the dashed
 forwarding footer. An absent footer, unreadable message, unconfigured path,

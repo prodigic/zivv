@@ -73,6 +73,7 @@ try {
     accountId: envelope.accountId,
     expectedEditionId: options["expected-edition"],
     archiveDirectory: process.env.ZIVV_STEVE_ARCHIVE_DIR,
+    expectedReceiptId: result.receipt.receiptId,
   });
   let state;
   if (options.through && result.disposition === "ready") {
