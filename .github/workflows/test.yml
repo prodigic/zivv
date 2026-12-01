@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   unit-tests:
-    name: Unit Tests
+    name: Unit & Component Tests
     runs-on: ubuntu-24.04
 
     steps:
@@ -195,7 +195,7 @@ jobs:
         run: npm run preview &
 
   ingestion-tests:
-    name: Ingestion Tests
+    name: Ingestion Tests (Node / SQLite / Git fixtures)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
