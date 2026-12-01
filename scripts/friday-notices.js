@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { createPublicKey } from "node:crypto";
 import {
+  dispatchOperatorFridayNoticeWithWindowsCredentials,
   initializeOperatorFridayNoticeOutbox,
+  operatorFridayNoticeErrorCode,
   recordOperatorFridayRunAttention,
   recordOperatorFridayWatchdog,
 } from "../dist/lib/ingestion/friday-operator-stage-notices.js";
@@ -27,6 +29,16 @@ const fields = new Map([
       maxEvidenceAgeMs: "number",
       publicKeySpkiBase64: "string",
       observationBase64: "string",
+    },
+  ],
+  [
+    "dispatch-notice",
+    {
+      outboxDirectory: "string",
+      credentialDirectory: "string",
+      noticeKey: "string",
+      expectedAccountId: "string",
+      recipient: "string",
     },
   ],
 ]);
@@ -62,6 +74,8 @@ function runNoticeCommand(command, config) {
         bytes.fill(0);
       }
     }
+    case "dispatch-notice":
+      return dispatchOperatorFridayNoticeWithWindowsCredentials(config);
     default:
       throw Error(badInput);
   }
@@ -100,13 +114,13 @@ try {
     )
   )
     throw Error(badInput);
-  const report = runNoticeCommand(command, config);
+  const report = await runNoticeCommand(command, config);
   process.stdout.write(JSON.stringify(report) + "\n");
 } catch (error) {
   const code =
     error instanceof Error && error.message === badInput
       ? badInput
-      : "FRIDAY_OPERATOR_NOTICE_UNVERIFIED";
+      : operatorFridayNoticeErrorCode(error);
   process.stderr.write(JSON.stringify({ error: code }) + "\n");
   process.exitCode = 1;
 } finally {
