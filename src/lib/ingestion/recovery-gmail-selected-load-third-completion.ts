@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path";
 import { decryptLedgerSnapshot } from "./encrypted-backup.js";
+import { observeSelectedLoadLease } from "./recovery-gmail-selected-lease-observation.js";
 import { proveSelectedLoadRunDelta } from "./recovery-gmail-selected-journal-delta.js";
 import { reconstructSelectedLoadCompletionJournals } from "./recovery-gmail-selected-load-completion-intent.js";
 import { regenerateSelectedLoadCompletionPlan } from "./recovery-gmail-selected-load-completion-plan.js";
@@ -37,9 +38,8 @@ function invalid(): never {
   throw Error("INVALID_RECOVERY_GMAIL_THIRD_SELECTED_LOAD_COMPLETION");
 }
 
-/** Verify one fully released third load against the exact expected live delta.
- * Partial starts and interrupted completions require separate evidence. */
-export function inspectThirdSelectedLoadCompletion(
+/** Prove the settled signed intent and the exact physical completion prefix. */
+export function readThirdSelectedLoadCompletionEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
   expectedResumeIntent?: Buffer,
@@ -118,7 +118,10 @@ export function inspectThirdSelectedLoadCompletion(
       observedJournal,
       completion.fields
     );
-    if (!observedJournal.equals(journals.releasedJournal)) return invalid();
+    const released = observedJournal.equals(journals.releasedJournal);
+    const lease = observeSelectedLoadLease(
+      released ? 0 : completion.fields.owner.expiresAtEpochMs
+    );
     const journal = validateWeeklyJournalRecoverySnapshot(observedJournal);
     const row = journal.runState.find(
       ({ id, scope }) =>
@@ -256,7 +259,6 @@ export function inspectThirdSelectedLoadCompletion(
       files: sealed.files,
       result: sealed.result,
     });
-    if (prefix.next) return invalid();
     const result = verifySelectedLoadResult(sealed.result, key, {
       runId: identity.runId,
       admissionSha256: identity.admissionSha256,
@@ -281,19 +283,43 @@ export function inspectThirdSelectedLoadCompletion(
       )
     )
       return invalid();
+    const pending = !!prefix.next || !released;
     return {
-      status: "selected-load-complete" as const,
-      runId: identity.runId,
-      generation: identity.generation,
-      ledgerRevision: identity.ledgerRevision,
-      resultSha256: result.resultSha256,
-      admissionSha256: identity.admissionSha256,
-      accepted: plan.result.report.acceptedEventIds.length,
-      activationAllowed: false as const,
-      captureAllowed: false as const,
-      loadAllowed: false as const,
+      report: {
+        status: pending
+          ? ("completion-pending" as const)
+          : ("selected-load-complete" as const),
+        lease,
+        runId: identity.runId,
+        generation: identity.generation,
+        ledgerRevision: identity.ledgerRevision,
+        resultSha256: result.resultSha256,
+        admissionSha256: identity.admissionSha256,
+        accepted: plan.result.report.acceptedEventIds.length,
+        activationAllowed: false as const,
+        captureAllowed: false as const,
+        loadAllowed: false as const,
+      },
+      ...(pending
+        ? { completionPending: { intent: completion, plan: sealed, prefix } }
+        : {}),
+      effective,
+      raw,
+      observedCatalog: catalog,
+      observedJournal,
+      physicalEntries: entries,
     };
   } catch {
     return invalid();
   }
+}
+
+/** Verify one fully released third load and preserve the original report shape. */
+export function inspectThirdSelectedLoadCompletion(
+  ...args: Parameters<typeof readThirdSelectedLoadCompletionEvidence>
+) {
+  const { report } = readThirdSelectedLoadCompletionEvidence(...args);
+  if (report.status !== "selected-load-complete") return invalid();
+  const { lease: _lease, ...complete } = report;
+  return { ...complete, status: "selected-load-complete" as const };
 }

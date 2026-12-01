@@ -88,6 +88,10 @@ import {
   decodeRecoveryGmailSelectedLoadFrame,
 } from "./recovery-gmail-selected-load-framing.js";
 import { readThirdSelectedLoadAdmissionForInstallation } from "./recovery-gmail-selected-load-third-admission.js";
+import {
+  inspectThirdSelectedLoadCompletion,
+  readThirdSelectedLoadCompletionEvidence,
+} from "./recovery-gmail-selected-load-third-completion.js";
 import { readThirdSelectedLoadStartForInstallation } from "./recovery-gmail-selected-load-third-start.js";
 import {
   decodeThirdSelectedLoadStartFrame,
@@ -181,6 +185,7 @@ import {
 export const recoveryGmailSelectedLoadExecutorVersion = 1;
 export const recoveryGmailThirdSelectedLoadInstallerVersion = 1;
 export const recoveryGmailThirdSelectedLoadExecutorVersion = 1;
+export const recoveryGmailThirdSelectedLoadCompletionRepairVersion = 1;
 export const recoveryGmailThirdSelectedLoadResumeVersion = 1;
 export const recoveryGmailThirdSelectedLoadSuccessorVersion = 1;
 export const recoveryGmailThirdSelectedLoadBackupContinuationVersion = 1;
@@ -2050,7 +2055,7 @@ export function executeRecoveredGmailSelectedLoad(
 async function executeThirdSelectedLoad(
   supplied: RecoveryGmailThirdSelectedLoadFrameInput,
   signedStart: Buffer,
-  testPause?: "catalog-committed"
+  testPause?: "catalog-committed" | "history-first-chunk"
 ) {
   if (
     !Buffer.isBuffer(signedStart) ||
@@ -2085,12 +2090,56 @@ export function executeRecoveredGmailThirdSelectedLoad(
   return executeThirdSelectedLoad(input, signedStart);
 }
 
-/** Test fixture pause immediately after the durable catalog commit. */
+/** Test fixture pause after the durable catalog commit or first history chunk. */
 export function executeRecoveredGmailThirdSelectedLoadForTest(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
-  signedStart: Buffer
+  signedStart: Buffer,
+  point: "catalog-committed" | "history-first-chunk" = "catalog-committed"
 ) {
-  return executeThirdSelectedLoad(input, signedStart, "catalog-committed");
+  if (point !== "catalog-committed" && point !== "history-first-chunk")
+    return fail();
+  return executeThirdSelectedLoad(input, signedStart, point);
+}
+
+/** Finish an authenticated third completion and release only its expired owner. */
+export async function recoverThirdSelectedLoadCompletion(
+  supplied: RecoveryGmailThirdSelectedLoadStartFrameInput
+) {
+  assertNoSelectedGmailLoadExecution();
+  assertNoSelectedLoadInstallation();
+  assertNoRecoveredGmailCapture();
+  const wire = encodeThirdSelectedLoadStartFrame(supplied);
+  let decoded: RecoveryGmailThirdSelectedLoadStartFrameInput | undefined;
+  try {
+    decoded = decodeThirdSelectedLoadStartFrame(wire);
+    const { input, executionBaseline } = decoded;
+    const { selector: _selector, ...runtime } = input.family.prior;
+    assertRetainedSelectedLoadExecutor(runtime.destination);
+    const evidence = readThirdSelectedLoadCompletionEvidence(
+      input,
+      executionBaseline
+    );
+    if (evidence.report.lease.status === "active")
+      throw Error("RECOVERY_GMAIL_SELECTED_LOAD_LEASE_ACTIVE");
+    if (evidence.completionPending) {
+      const { proof, plan, catalog } = evidence.effective;
+      await settleSelectedLoadCompletion(
+        runtime,
+        evidence,
+        proof,
+        plan,
+        catalog.ledger,
+        { releaseExactOwner: true }
+      );
+    }
+    return inspectThirdSelectedLoadCompletion(input, executionBaseline);
+  } finally {
+    decoded?.input.family.prior.recoveryKey.fill(0);
+    decoded?.input.family.admission.fill(0);
+    decoded?.input.admission.fill(0);
+    decoded?.executionBaseline.fill(0);
+    wire.fill(0);
+  }
 }
 async function resumeThirdSelectedLoad(
   wire: Buffer,
@@ -3485,7 +3534,8 @@ async function settleSelectedLoadCompletion(
   },
   proof: Baseline,
   plan: SelectedGmailLoadEffectPlan,
-  original: IngestionLedger
+  original: IngestionLedger,
+  options?: { releaseExactOwner: true }
 ) {
   const completion = evidence.completionPending;
   if (!completion || evidence.report.lease.status === "active") fail();
@@ -3513,6 +3563,22 @@ async function settleSelectedLoadCompletion(
   );
   const owner = journal.ownership.find((row) => row.scope === production);
   if (!owner || owner.expiresAtEpochMs > Date.now()) fail();
+  const releaseJournal = options?.releaseExactOwner
+    ? completion.plan.releasedJournal
+    : evidence.observedJournal;
+  const needsRelease = !releaseJournal.equals(evidence.observedJournal);
+  if (
+    options?.releaseExactOwner &&
+    (completion.intent.state !== "settled" ||
+      owner.scope !== completion.intent.fields.owner.scope ||
+      owner.owner !== completion.intent.fields.owner.owner ||
+      owner.fence !== completion.intent.fields.owner.fence ||
+      (needsRelease &&
+        (!evidence.observedJournal.equals(completion.plan.guardedJournal) ||
+          owner.expiresAtEpochMs !==
+            completion.intent.fields.owner.expiresAtEpochMs)))
+  )
+    fail();
   const expectedIntent = signSelectedLoadCompletionIntent(
     completion.intent.fields,
     runtime.recoveryKey
@@ -3664,14 +3730,18 @@ async function settleSelectedLoadCompletion(
             };
             retainCandidate(intent.candidate, expectedIntent);
             const next = prefix.next;
-            if (!next) fail();
-            const nextBytes = files.get(join(directory, next.name));
-            if (!nextBytes) fail();
-            retainCandidate(next.candidate, nextBytes);
+            if (!next && !needsRelease) fail();
+            const nextBytes = next
+              ? files.get(join(directory, next.name))
+              : undefined;
+            if (next) {
+              if (!nextBytes) fail();
+              retainCandidate(next.candidate, nextBytes);
+            }
             scope.phase = "result";
             try {
               const finishPartial = (
-                incomplete: typeof next.candidate,
+                incomplete: NonNullable<typeof next>["candidate"],
                 expected: Buffer
               ) => {
                 if (
@@ -3693,11 +3763,13 @@ async function settleSelectedLoadCompletion(
               };
               if (intent.state === "partial")
                 finishPartial(intent.candidate, expectedIntent);
-              if (next.state === "partial")
+              if (next?.state === "partial" && nextBytes)
                 finishPartial(next.candidate, nextBytes);
-              for (const { name, bytes } of batch) {
-                const path = join(directory, name);
-                installRecoveryIntent(path, bytes, path + "-stage");
+              if (next) {
+                for (const { name, bytes } of batch) {
+                  const path = join(directory, name);
+                  installRecoveryIntent(path, bytes, path + "-stage");
+                }
               }
               scope.assertCurrent();
               const after = opened.inventoryGmailSelectedLoadExecution();
@@ -3717,6 +3789,26 @@ async function settleSelectedLoadCompletion(
                 }).next
               )
                 fail();
+              if (needsRelease) {
+                if (
+                  owner.expiresAtEpochMs > Date.now() ||
+                  !readWeeklyJournalRecoverySnapshotInTransaction(
+                    journalGuard
+                  ).equals(evidence.observedJournal)
+                )
+                  fail();
+                const released = journalGuard
+                  .prepare(
+                    "UPDATE ownership SET expires_at=0 WHERE scope=? AND owner=? AND fence=? AND expires_at=?"
+                  )
+                  .run(
+                    owner.scope,
+                    owner.owner,
+                    owner.fence,
+                    owner.expiresAtEpochMs
+                  );
+                if (released.changes !== 1) fail();
+              }
             } finally {
               scope.phase = "evidence";
             }
@@ -3724,7 +3816,7 @@ async function settleSelectedLoadCompletion(
         );
         if (
           !readWeeklyJournalRecoverySnapshotInTransaction(journalGuard).equals(
-            evidence.observedJournal
+            releaseJournal
           )
         )
           fail();

@@ -58,6 +58,8 @@ const thirdSelectedLoadStartCommands = [
   "prepare-third-selected-load-start",
   "install-third-selected-load-start",
   "execute-third-selected-load",
+  "inspect-third-selected-load-completion",
+  "recover-third-selected-load-completion",
   "inspect-third-selected-load-interruption",
   "inspect-third-selected-load-acquired-retry",
   "inspect-third-selected-load-backup-interruption",
@@ -657,15 +659,26 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
           return inspectThirdSelectedLoadInterruption(input, executionBaseline);
         }
+        if (command === "inspect-third-selected-load-completion") {
+          const { readThirdSelectedLoadCompletionEvidence } =
+            await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-completion.js");
+          return readThirdSelectedLoadCompletionEvidence(
+            input,
+            executionBaseline
+          ).report;
+        }
         const {
           runOperatorRecoveryGmailThirdStartInstallation,
           runOperatorRecoveryGmailThirdSelectedLoadExecution,
+          runOperatorRecoveryGmailThirdSelectedLoadCompletionRepair,
         } =
           await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
         const operation =
           command === "install-third-selected-load-start"
             ? runOperatorRecoveryGmailThirdStartInstallation
-            : runOperatorRecoveryGmailThirdSelectedLoadExecution;
+            : command === "recover-third-selected-load-completion"
+              ? runOperatorRecoveryGmailThirdSelectedLoadCompletionRepair
+              : runOperatorRecoveryGmailThirdSelectedLoadExecution;
         return await operation({ input, executionBaseline });
       }
       const {
