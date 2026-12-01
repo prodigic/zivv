@@ -66,3 +66,29 @@ separate Ed25519 key. The signer binds the exact edition and expected
 start. A registry query failure produces signed unknown evidence, which
 cannot queue a notice. Deploying the registry, choosing the observer and
 provisioning the key remain operational work.
+
+## Queue an independent observation
+
+The operator supplies a private JSON document with these fields.
+
+- `outboxDirectory` points to the initialized private notice outbox.
+- `editionId`, `expectedStartEpochMs` and `maxEvidenceAgeMs` come from the
+  operator's approved edition schedule and evidence freshness settings.
+- `publicKeySpkiBase64` is the independently provisioned Ed25519 public key as
+  base64-encoded DER SPKI.
+- `observationBase64` is the complete signed report from the observer, encoded
+  as base64 without changing its bytes.
+
+Build the reviewed checkout before queueing.
+
+```powershell
+Get-Content -Raw -LiteralPath "$privateWatchdogObservation" |
+  node scripts/friday-notices.js record-watchdog
+```
+
+Supply the trusted key and schedule from operator configuration. Treat the
+observer's report as input for `observationBase64` only. The command verifies
+the signature and exact edition and start time, then checks evidence freshness
+with the local clock. It reports the edition and queue status. An unknown or
+stale report queues nothing. Replaying a valid report uses the existing notice
+key. Delivery is performed by the separately configured worker.
