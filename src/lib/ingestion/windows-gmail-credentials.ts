@@ -21,7 +21,18 @@ type RefreshCredentials = Credentials & {
   persistRefreshToken: (next: string) => Promise<void>;
 };
 
-const filename = "gmail-credentials.sqlite";
+interface CredentialStore {
+  filename: string;
+  purpose?: string;
+}
+
+const acquisitionStore: CredentialStore = {
+  filename: "gmail-credentials.sqlite",
+};
+const noticeStore: CredentialStore = {
+  filename: "friday-notice-credentials.sqlite",
+  purpose: "friday-notice/v1",
+};
 const table = `CREATE TABLE gmail_credentials (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   protected BLOB NOT NULL
@@ -35,10 +46,17 @@ function secret(value: unknown, maximum: number): value is string {
   );
 }
 
-function validate(value: unknown): Credentials {
+function validate(value: unknown, store?: CredentialStore): Credentials {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw Error("GMAIL_AUTH_CONFIGURATION_REQUIRED");
   const entry = value as Record<string, unknown>;
+  if (
+    store &&
+    (store.purpose === undefined
+      ? Object.hasOwn(entry, "purpose")
+      : entry.purpose !== store.purpose)
+  )
+    throw Error("GMAIL_CREDENTIAL_STORAGE_UNSAFE");
   if (
     !secret(entry.clientId, 512) ||
     !secret(entry.refreshToken, 8192) ||
@@ -54,8 +72,12 @@ function validate(value: unknown): Credentials {
   };
 }
 
-function seal(credentials: Credentials): Buffer {
-  const bytes = Buffer.from(JSON.stringify(credentials));
+function seal(credentials: Credentials, store: CredentialStore): Buffer {
+  const payload =
+    store.purpose === undefined
+      ? credentials
+      : { ...credentials, purpose: store.purpose };
+  const bytes = Buffer.from(JSON.stringify(payload));
   try {
     return protectForWindows(bytes);
   } finally {
@@ -63,10 +85,10 @@ function seal(credentials: Credentials): Buffer {
   }
 }
 
-function unseal(bytes: Buffer): Credentials {
+function unseal(bytes: Buffer, store: CredentialStore): Credentials {
   const clear = protectForWindows(bytes, true);
   try {
-    return validate(JSON.parse(clear.toString("utf8")) as unknown);
+    return validate(JSON.parse(clear.toString("utf8")) as unknown, store);
   } finally {
     clear.fill(0);
   }
@@ -120,7 +142,11 @@ function verifyPermissions(paths: string[], ownerOnly = false): void {
   }
 }
 
-function credentialPath(directory: string, create: boolean): string {
+function credentialPath(
+  directory: string,
+  create: boolean,
+  { filename }: CredentialStore
+): string {
   assertNoRecoveredGmailCapture();
   assertNoSelectedGmailLoadExecution();
   const requested = resolve(directory);
@@ -213,14 +239,30 @@ function storageFailed(error: unknown): never {
   }
 }
 
-/** Provision a dedicated, current-user Windows credential store. */
+/** Provision the existing current-user Windows acquisition credential store. */
 export function provisionWindowsGmailCredentials(
   directory: string,
   input: Credentials
 ): void {
+  provisionWindowsCredentials(directory, input, acquisitionStore);
+}
+
+/** Provision a separate current-user Windows notification credential store. */
+export function provisionWindowsFridayNoticeCredentials(
+  directory: string,
+  input: Credentials
+): void {
+  provisionWindowsCredentials(directory, input, noticeStore);
+}
+
+function provisionWindowsCredentials(
+  directory: string,
+  input: Credentials,
+  store: CredentialStore
+): void {
   try {
     const credentials = validate(input);
-    const path = credentialPath(directory, true);
+    const path = credentialPath(directory, true, store);
     const database = new DatabaseSync(path);
     try {
       verifyPermissions([path]);
@@ -229,8 +271,8 @@ export function provisionWindowsGmailCredentials(
       if (!stored)
         database
           .prepare("INSERT INTO gmail_credentials VALUES (1, ?)")
-          .run(seal(credentials));
-      else if (!same(unseal(stored), credentials))
+          .run(seal(credentials, store));
+      else if (!same(unseal(stored, store), credentials))
         throw Error("GMAIL_CREDENTIAL_ALREADY_PROVISIONED");
       database.exec("COMMIT");
     } finally {
@@ -241,26 +283,42 @@ export function provisionWindowsGmailCredentials(
   }
 }
 
-/** Hold an exclusive writer transaction across the OAuth refresh and rotation. */
-export async function withWindowsGmailCredentials<T>(
+/** Hold an exclusive acquisition credential transaction across refresh and rotation. */
+export function withWindowsGmailCredentials<T>(
   directory: string,
   refresh: (credentials: RefreshCredentials) => Promise<T>
 ): Promise<T> {
+  return withWindowsCredentials(directory, refresh, acquisitionStore);
+}
+
+/** Hold an exclusive notification credential transaction across refresh and rotation. */
+export function withWindowsFridayNoticeCredentials<T>(
+  directory: string,
+  refresh: (credentials: RefreshCredentials) => Promise<T>
+): Promise<T> {
+  return withWindowsCredentials(directory, refresh, noticeStore);
+}
+
+async function withWindowsCredentials<T>(
+  directory: string,
+  refresh: (credentials: RefreshCredentials) => Promise<T>,
+  store: CredentialStore
+): Promise<T> {
   try {
-    const path = credentialPath(directory, false);
+    const path = credentialPath(directory, false, store);
     const database = new DatabaseSync(path);
     try {
       begin(database);
       const stored = readProtected(database);
       if (!stored) throw Error("GMAIL_CREDENTIAL_NOT_PROVISIONED");
-      const credentials = unseal(stored);
+      const credentials = unseal(stored, store);
       let committed = false;
       const result = await refresh({
         ...credentials,
         async persistRefreshToken(refreshToken) {
           if (committed) throw Error("GMAIL_CREDENTIAL_STORAGE_FAILED");
           const updated = validate({ ...credentials, refreshToken });
-          const sealed = seal(updated);
+          const sealed = seal(updated, store);
           database
             .prepare("UPDATE gmail_credentials SET protected = ? WHERE id = 1")
             .run(sealed);
