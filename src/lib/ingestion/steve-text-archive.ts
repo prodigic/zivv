@@ -34,6 +34,18 @@ export interface SteveArchiveResult {
   actionBeforeAuditFailure?: SteveArchiveResult["status"];
 }
 
+interface SteveArchiveInput {
+  operatorDirectory: string;
+  accountId: string;
+  expectedEditionId: string;
+  archiveDirectory?: string;
+  expectedReceiptId?: string;
+  loadSelection?: {
+    receiptIds: readonly string[];
+    attemptedReceiptIds: readonly string[];
+  };
+}
+
 function archiveError(code: string): never {
   throw new Error(code);
 }
@@ -130,12 +142,9 @@ function readRegular(path: string): Buffer {
 }
 
 /** Archive only receipts independently authenticated and validated by the intake journal. */
-async function updateArchive(input: {
-  operatorDirectory: string;
-  accountId: string;
-  expectedEditionId: string;
-  archiveDirectory?: string;
-}): Promise<SteveArchiveResult> {
+async function updateArchive(
+  input: SteveArchiveInput
+): Promise<SteveArchiveResult> {
   let target: string | undefined;
   let selected: SteveEmailReceipt | undefined;
   let lock: string | undefined;
@@ -150,6 +159,16 @@ async function updateArchive(input: {
     if (!stat.isDirectory() || stat.isSymbolicLink())
       archiveError("ARCHIVE_UNSAFE_DIRECTORY");
     const retained = listRetainedSteveEmailSources(input);
+    const selection = input.loadSelection;
+    if (
+      selection &&
+      (retained.length !== selection.receiptIds.length ||
+        retained.some(
+          ({ receipt }, index) =>
+            receipt.receiptId !== selection.receiptIds[index]
+        ))
+    )
+      archiveError("ARCHIVE_SOURCE_SELECTION_CHANGED");
     if (
       !retained.length ||
       retained.some(({ receipt }) => receipt.disposition !== "ready")
@@ -169,6 +188,16 @@ async function updateArchive(input: {
     }
     selected = ordered.at(-1);
     if (!selected) archiveError("ARCHIVE_SOURCE_REVIEW_REQUIRED");
+    if (
+      input.expectedReceiptId !== undefined &&
+      selected.receiptId !== input.expectedReceiptId
+    )
+      archiveError("ARCHIVE_SOURCE_SELECTION_CHANGED");
+    if (
+      selection &&
+      !selection.attemptedReceiptIds.includes(selected.receiptId)
+    )
+      archiveError("ARCHIVE_SOURCE_NOT_ATTEMPTED");
     const bodies = await Promise.all(
       ordered.map(async (receipt) => {
         const raw = readRegular(
@@ -264,12 +293,9 @@ async function updateArchive(input: {
 }
 
 /** Persist the outcome outside the public archive, without overwriting earlier records. */
-export async function archiveRetainedSteveEmails(input: {
-  operatorDirectory: string;
-  accountId: string;
-  expectedEditionId: string;
-  archiveDirectory?: string;
-}): Promise<SteveArchiveResult> {
+export async function archiveRetainedSteveEmails(
+  input: SteveArchiveInput
+): Promise<SteveArchiveResult> {
   let auditPath: string;
   try {
     const operator = resolve(input.operatorDirectory);
@@ -288,7 +314,12 @@ export async function archiveRetainedSteveEmails(input: {
   } catch {
     return { status: "needs-attention", reason: "ARCHIVE_AUDIT_WRITE_FAILED" };
   }
-  const result = await updateArchive(input);
+  const result = await updateArchive(input).catch(
+    (): SteveArchiveResult => ({
+      status: "needs-attention",
+      reason: "ARCHIVE_CLEANUP_FAILED",
+    })
+  );
   try {
     writeAudit(auditPath, {
       schemaVersion: 1,

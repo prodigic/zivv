@@ -141,14 +141,6 @@ export async function loadRetainedSteveEmailSources(
     return fail(runnerErrorCode(error));
   }
 
-  const archive = await archiveRetainedSteveEmails({
-    operatorDirectory: suppliedOperator,
-    accountId: input.accountId,
-    expectedEditionId: input.expectedEditionId,
-    archiveDirectory:
-      input.archiveDirectory ?? process.env.ZIVV_STEVE_ARCHIVE_DIR,
-  });
-
   const entries: SteveEmailLoadEntry[] = retained.map(({ receipt }) => ({
     receiptId: receipt.receiptId,
     disposition:
@@ -214,5 +206,21 @@ export async function loadRetainedSteveEmailSources(
       (entry) => entry.disposition === "not-processed"
     ).length,
   };
+  const archive = await archiveRetainedSteveEmails({
+    operatorDirectory: suppliedOperator,
+    accountId: input.accountId,
+    expectedEditionId: input.expectedEditionId,
+    archiveDirectory:
+      input.archiveDirectory ?? process.env.ZIVV_STEVE_ARCHIVE_DIR,
+    loadSelection: {
+      receiptIds: retained.map(({ receipt }) => receipt.receiptId),
+      attemptedReceiptIds: entries
+        .filter(
+          ({ disposition }) =>
+            disposition !== "not-processed" && disposition !== "review-required"
+        )
+        .map(({ receiptId }) => receiptId),
+    },
+  });
   return { editionId: input.expectedEditionId, archive, counts, entries };
 }

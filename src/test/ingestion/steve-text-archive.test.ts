@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -168,6 +169,89 @@ describe("Steve text archive", () => {
     }
   });
 
+  it("binds corrections to the exact captured and attempted selection before archive writes", async () => {
+    const input = setup();
+    add(
+      input,
+      "one",
+      email(`First\r\n${footer}`, "Content-Type: text/plain\r\n")
+    );
+    const target = join(input.archiveDirectory, "2026-10-17.txt");
+    add(
+      input,
+      "two",
+      email(`Corrected\r\n${footer}`, "Content-Type: text/plain\r\n"),
+      "one"
+    );
+    const exact = {
+      receiptIds: ["one", "two"],
+      attemptedReceiptIds: ["one", "two"],
+    };
+    for (const selection of [
+      {
+        expectedReceiptId: "two",
+        loadSelection: { receiptIds: ["one"], attemptedReceiptIds: ["one"] },
+      },
+      { expectedReceiptId: "one", loadSelection: exact },
+      { expectedReceiptId: "unrelated", loadSelection: exact },
+    ]) {
+      expect(
+        await archiveRetainedSteveEmails({ ...input, ...selection })
+      ).toMatchObject({
+        status: "needs-attention",
+        reason: "ARCHIVE_SOURCE_SELECTION_CHANGED",
+      });
+      expect(existsSync(target)).toBe(false);
+    }
+    const unreached = {
+      expectedReceiptId: "two",
+      loadSelection: {
+        receiptIds: ["one", "two"],
+        attemptedReceiptIds: ["one"],
+      },
+    };
+    expect(
+      await archiveRetainedSteveEmails({ ...input, ...unreached })
+    ).toMatchObject({
+      status: "needs-attention",
+      reason: "ARCHIVE_SOURCE_NOT_ATTEMPTED",
+    });
+    expect(existsSync(target)).toBe(false);
+    writeFileSync(target, "First\n");
+    expect(
+      await archiveRetainedSteveEmails({ ...input, ...unreached })
+    ).toMatchObject({
+      status: "needs-attention",
+      reason: "ARCHIVE_SOURCE_NOT_ATTEMPTED",
+    });
+    expect(readFileSync(target, "utf8")).toBe("First\n");
+    expect(
+      await archiveRetainedSteveEmails({
+        ...input,
+        expectedReceiptId: "one",
+        loadSelection: exact,
+      })
+    ).toMatchObject({
+      status: "needs-attention",
+      reason: "ARCHIVE_SOURCE_SELECTION_CHANGED",
+    });
+    expect(readFileSync(target, "utf8")).toBe("First\n");
+    expect(
+      await archiveRetainedSteveEmails({
+        ...input,
+        expectedReceiptId: "two",
+        loadSelection: exact,
+      })
+    ).toMatchObject({ status: "correction-replaced", receiptId: "two" });
+    expect(readFileSync(target, "utf8")).toBe("Corrected\n");
+    expect(
+      await archiveRetainedSteveEmails({
+        ...input,
+        expectedReceiptId: "two",
+        loadSelection: exact,
+      })
+    ).toMatchObject({ status: "already-matched", receiptId: "two" });
+  });
   it("reports missing configuration and ambiguous or unreviewed sources", async () => {
     const input = setup();
     add(
