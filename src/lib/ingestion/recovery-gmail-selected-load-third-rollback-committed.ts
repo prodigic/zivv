@@ -64,7 +64,7 @@ function sorted(entries: RecoveryRuntimeEntry[]) {
 }
 
 /** Verify a committed rollback before any backup refresh or load artifact. */
-export function inspectThirdSelectedLoadCommittedRollback(
+export function readThirdSelectedLoadCommittedRollbackEvidence(
   input: RecoveryGmailThirdSelectedLoadFrameInput,
   executionBaseline: Buffer,
   expectedRollback: Buffer,
@@ -282,22 +282,48 @@ export function inspectThirdSelectedLoadCommittedRollback(
       identities !== canonicalJson(sqlitePaths.map(sqliteIdentity))
     )
       return invalid();
+    const observedJournalSha256 = sha256(journal);
+    const observedInventorySha256 = sha256(canonicalJson(entries));
     return {
-      status: "third-load-rollback-committed-interrupted" as const,
-      runId,
-      generation: catalog.generation,
-      rollbackSha256: sha256(rollback.bytes),
-      ...(next ? { nextFenceSha256: sha256(next.bytes) } : {}),
-      fence: owner.fence,
-      observedJournalSha256: sha256(journal),
-      observedInventorySha256: sha256(canonicalJson(entries)),
-      lease,
-      activationAllowed: false as const,
-      captureAllowed: false as const,
-      loadAllowed: false as const,
-      freezeAllowed: false as const,
+      report: {
+        status: "third-load-rollback-committed-interrupted" as const,
+        runId,
+        generation: catalog.generation,
+        rollbackSha256: sha256(rollback.bytes),
+        ...(next ? { nextFenceSha256: sha256(next.bytes) } : {}),
+        fence: owner.fence,
+        observedJournalSha256,
+        observedInventorySha256,
+        lease,
+        activationAllowed: false as const,
+        captureAllowed: false as const,
+        loadAllowed: false as const,
+        freezeAllowed: false as const,
+      },
+      continuationEvidence: {
+        ledgerRevision: ledgerDigest(catalog.ledger),
+        committedAtEpochMs: commitTime,
+        observedJournalSha256,
+        observedInventorySha256,
+        previousOwner: owner,
+      },
+      predecessorDeadlineEpochMs: latest.deadlineEpochMs,
     };
   } catch {
     return invalid();
   }
+}
+
+export function inspectThirdSelectedLoadCommittedRollback(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  expectedRollback: Buffer,
+  expectedNextFence?: Buffer
+) {
+  return readThirdSelectedLoadCommittedRollbackEvidence(
+    input,
+    executionBaseline,
+    expectedRollback,
+    expectedNextFence
+  ).report;
 }

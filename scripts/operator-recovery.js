@@ -66,6 +66,7 @@ const thirdSelectedLoadStartCommands = [
   "resume-third-selected-load-rollback",
   "inspect-third-selected-load-rollback-acquired",
   "inspect-third-selected-load-rollback-committed",
+  "prepare-third-selected-load-committed-rollback-continuation",
   "prepare-third-selected-load-rollback-next-fence",
   "resume-third-selected-load-rollback-next-fence",
   "inspect-third-selected-load-acquired-retry",
@@ -215,6 +216,85 @@ async function prepareThirdSelectedLoadRollback(
     generation: record.generation,
     rollbackIntentSha256,
     previousFence: record.previousOwner.fence,
+    nextFence: record.fence,
+    activationAllowed: false,
+    captureAllowed: false,
+    loadAllowed: false,
+    freezeAllowed: false,
+  };
+}
+
+async function prepareThirdSelectedLoadCommittedRollbackContinuation(
+  input,
+  executionBaseline,
+  rollback,
+  nextFence,
+  requested
+) {
+  const { readThirdSelectedLoadCommittedRollbackEvidence } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-rollback-committed.js");
+  const {
+    assertThirdSelectedLoadCommittedRollbackContinuationCurrent,
+    maxThirdSelectedLoadCommittedRollbackContinuationBytes,
+    signThirdSelectedLoadCommittedRollbackContinuation,
+    verifyThirdSelectedLoadCommittedRollbackContinuation,
+  } =
+    await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-committed-rollback-continuation.js");
+  const { continuationEvidence, predecessorDeadlineEpochMs, report } =
+    readThirdSelectedLoadCommittedRollbackEvidence(
+      input,
+      executionBaseline,
+      rollback,
+      nextFence
+    );
+  const now = Date.now();
+  if (
+    report.lease.status !== "expired" ||
+    now < predecessorDeadlineEpochMs ||
+    now <= continuationEvidence.previousOwner.expiresAtEpochMs
+  )
+    throw Error("THIRD_COMMITTED_ROLLBACK_PREDECESSOR_NOT_EXPIRED");
+  const output = selectedLoadAdmissionOutput(
+    input.family.prior.destination,
+    requested
+  );
+  const key = input.family.prior.recoveryKey;
+  const { record, admissionSha256: continuationSha256 } =
+    await saveSelectedLoadAdmission(
+      output,
+      () =>
+        signThirdSelectedLoadCommittedRollbackContinuation(
+          continuationEvidence,
+          rollback,
+          nextFence,
+          Date.now(),
+          key
+        ),
+      (bytes) => {
+        const intent = verifyThirdSelectedLoadCommittedRollbackContinuation(
+          bytes,
+          rollback,
+          nextFence,
+          key
+        );
+        assertThirdSelectedLoadCommittedRollbackContinuationCurrent(
+          intent,
+          continuationEvidence,
+          Date.now()
+        );
+        return intent;
+      },
+      "RECOVERY_GMAIL_THIRD_COMMITTED_ROLLBACK_CONTINUATION_MISMATCH",
+      maxThirdSelectedLoadCommittedRollbackContinuationBytes
+    );
+  return {
+    status: "third-load-committed-rollback-continuation-prepared",
+    runId: record.runId,
+    generation: report.generation,
+    rollbackSha256: record.rollbackSha256,
+    nextFenceSha256: record.nextFenceSha256,
+    continuationSha256,
+    previousFence: record.evidence.previousOwner.fence,
     nextFence: record.fence,
     activationAllowed: false,
     captureAllowed: false,
@@ -810,6 +890,8 @@ async function runThirdSelectedLoadCommand(command, family, options) {
           command === "resume-third-selected-load-rollback" ||
           command === "inspect-third-selected-load-rollback-acquired" ||
           command === "inspect-third-selected-load-rollback-committed" ||
+          command ===
+            "prepare-third-selected-load-committed-rollback-continuation" ||
           command === "prepare-third-selected-load-rollback-next-fence" ||
           command === "resume-third-selected-load-rollback-next-fence"
         ) {
@@ -820,9 +902,11 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             maxThirdSelectedLoadResumeIntentBytes
           );
           try {
-            if (command === "inspect-third-selected-load-rollback-committed") {
-              const { inspectThirdSelectedLoadCommittedRollback } =
-                await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-rollback-committed.js");
+            if (
+              command === "inspect-third-selected-load-rollback-committed" ||
+              command ===
+                "prepare-third-selected-load-committed-rollback-continuation"
+            ) {
               let nextFence;
               try {
                 if (options["third-rollback-next-fence-file"]) {
@@ -833,6 +917,19 @@ async function runThirdSelectedLoadCommand(command, family, options) {
                     maxThirdSelectedLoadRollbackNextFenceBytes
                   );
                 }
+                if (
+                  command ===
+                  "prepare-third-selected-load-committed-rollback-continuation"
+                )
+                  return await prepareThirdSelectedLoadCommittedRollbackContinuation(
+                    input,
+                    executionBaseline,
+                    resumeIntent,
+                    nextFence,
+                    options["third-committed-rollback-continuation-file"]
+                  );
+                const { inspectThirdSelectedLoadCommittedRollback } =
+                  await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-rollback-committed.js");
                 return inspectThirdSelectedLoadCommittedRollback(
                   input,
                   executionBaseline,
@@ -1133,6 +1230,7 @@ try {
         "third-backup-next-fence-file",
         "third-rollback-intent-file",
         "third-rollback-next-fence-file",
+        "third-committed-rollback-continuation-file",
         "cutoff",
       ].includes(key) ||
       Object.hasOwn(options, key) ||
@@ -1285,6 +1383,18 @@ try {
                               command ===
                                 "inspect-third-selected-load-rollback-acquired"
                                 ? ["third-rollback-intent-file"]
+                                : []),
+                              ...(command ===
+                              "prepare-third-selected-load-committed-rollback-continuation"
+                                ? [
+                                    "third-rollback-intent-file",
+                                    "third-committed-rollback-continuation-file",
+                                    ...(options[
+                                      "third-rollback-next-fence-file"
+                                    ]
+                                      ? ["third-rollback-next-fence-file"]
+                                      : []),
+                                  ]
                                 : []),
                               ...(command ===
                               "inspect-third-selected-load-rollback-committed"
