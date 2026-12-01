@@ -64,6 +64,7 @@ const thirdSelectedLoadStartCommands = [
   "inspect-third-selected-load-rollback",
   "prepare-third-selected-load-rollback",
   "resume-third-selected-load-rollback",
+  "inspect-third-selected-load-rollback-acquired",
   "inspect-third-selected-load-acquired-retry",
   "inspect-third-selected-load-backup-interruption",
   "prepare-third-selected-load-backup-continuation",
@@ -727,16 +728,28 @@ async function runThirdSelectedLoadCommand(command, family, options) {
             executionBaseline,
             options["third-rollback-intent-file"]
           );
-        if (command === "resume-third-selected-load-rollback") {
+        if (
+          command === "resume-third-selected-load-rollback" ||
+          command === "inspect-third-selected-load-rollback-acquired"
+        ) {
           const { maxThirdSelectedLoadResumeIntentBytes } =
             await import("../dist/lib/ingestion/recovery-gmail-selected-load-frame-limits.js");
-          const { runOperatorRecoveryGmailThirdSelectedLoadRollback } =
-            await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
           const resumeIntent = privateInput(
             options["third-rollback-intent-file"],
             maxThirdSelectedLoadResumeIntentBytes
           );
           try {
+            if (command === "inspect-third-selected-load-rollback-acquired") {
+              const { inspectThirdSelectedLoadRollbackAcquired } =
+                await import("../dist/lib/ingestion/recovery-gmail-selected-load-third-gap.js");
+              return inspectThirdSelectedLoadRollbackAcquired(
+                input,
+                executionBaseline,
+                resumeIntent
+              );
+            }
+            const { runOperatorRecoveryGmailThirdSelectedLoadRollback } =
+              await import("../dist/lib/ingestion/recovery-gmail-selected-load-launcher.js");
             return await runOperatorRecoveryGmailThirdSelectedLoadRollback({
               input,
               executionBaseline,
@@ -1132,7 +1145,10 @@ try {
                                 : []),
                               ...(command ===
                                 "prepare-third-selected-load-rollback" ||
-                              command === "resume-third-selected-load-rollback"
+                              command ===
+                                "resume-third-selected-load-rollback" ||
+                              command ===
+                                "inspect-third-selected-load-rollback-acquired"
                                 ? ["third-rollback-intent-file"]
                                 : []),
                               ...(command ===

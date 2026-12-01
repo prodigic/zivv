@@ -54,7 +54,12 @@ function sqliteIdentity(path: string) {
 }
 
 type ThirdGapSource =
-  | { kind: "original"; resumeIntent?: Buffer; rollbackIntent?: Buffer }
+  | {
+      kind: "original";
+      resumeIntent?: Buffer;
+      rollbackIntent?: Buffer;
+      acquiredRollback?: true;
+    }
   | { kind: "acquired-retry"; resumeIntent: Buffer; successor?: Buffer }
   | {
       kind: "backup-refresh";
@@ -79,7 +84,9 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
     if (
       (suppliedSuccessor && !resumeIntent) ||
       (rolledBack && (source.kind !== "original" || resumeIntent)) ||
-      (!rolledBack && source.kind === "original" && source.rollbackIntent)
+      (source.kind === "original" &&
+        ((!rolledBack && source.rollbackIntent) ||
+          (source.acquiredRollback && !source.rollbackIntent)))
     )
       return invalid();
     const { baseline, effective } = readThirdSelectedLoadPlanFromHistory(
@@ -182,7 +189,19 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
         },
       });
     }
-    const parentJournal = continuationAcquisition?.previousJournal ?? journal;
+    let rollbackAcquisition;
+    if (source.kind === "original" && source.acquiredRollback) {
+      if (!rollbackTail?.observed.target || rollbackTail.observed.candidate)
+        return invalid();
+      rollbackAcquisition = reconstructSelectedLoadAcquiredIntentJournal({
+        observedJournal: journal,
+        intent: rollbackTail.intent,
+      });
+    }
+    const parentJournal =
+      continuationAcquisition?.previousJournal ??
+      rollbackAcquisition?.previousJournal ??
+      journal;
     if (
       catalog.generation !== generation ||
       catalog.generation !== baseline.generation + (rolledBack ? 0 : 1)
@@ -500,6 +519,7 @@ function readThirdSelectedLoadGap<Generation extends 3 | 4>(
       continuationAcquisition,
       nextFenceTail,
       rollbackTail,
+      rollbackAcquisition,
       continuationEntries,
       report,
       reportPath,
@@ -555,6 +575,40 @@ export function inspectThirdSelectedLoadRollback(
   return {
     status: "third-load-rolled-back" as const,
     ...report,
+    lease,
+    activationAllowed: false as const,
+    captureAllowed: false as const,
+    loadAllowed: false as const,
+    freezeAllowed: false as const,
+  };
+}
+
+/** Verify ownership-only progress after the exact rollback acquired its fence. */
+export function inspectThirdSelectedLoadRollbackAcquired(
+  input: RecoveryGmailThirdSelectedLoadFrameInput,
+  executionBaseline: Buffer,
+  rollbackIntent: Buffer
+) {
+  const { gap, rollbackTail, rollbackAcquisition, journal, entries } =
+    readThirdSelectedLoadGap(input, executionBaseline, 3, {
+      kind: "original",
+      rollbackIntent,
+      acquiredRollback: true,
+    });
+  if (!rollbackTail || !rollbackAcquisition) return invalid();
+  const lease = observeSelectedLoadLease(
+    rollbackAcquisition.observedOwner.expiresAtEpochMs
+  );
+  if (lease.observedAtEpochMs < rollbackTail.intent.startedAtEpochMs)
+    return invalid();
+  return {
+    status: "third-load-rollback-acquired" as const,
+    runId: gap.runId,
+    generation: gap.generation,
+    rollbackSha256: sha256(rollbackIntent),
+    rollbackFence: rollbackTail.intent.fence,
+    observedJournalSha256: sha256(journal),
+    observedInventorySha256: sha256(canonicalJson(entries)),
     lease,
     activationAllowed: false as const,
     captureAllowed: false as const,
