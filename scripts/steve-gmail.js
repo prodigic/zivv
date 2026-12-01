@@ -65,6 +65,16 @@ function utcInstant(value) {
   return instant;
 }
 
+function printLoadReport(report) {
+  if (
+    report.status === "attention-required" ||
+    report.archive?.status === "needs-attention" ||
+    report.noticeStatus === "needs-attention"
+  )
+    process.exitCode = 1;
+  console.log(JSON.stringify(report));
+}
+
 async function loadRetained(root) {
   const invalid = () => {
     throw Error("INVALID_FRIDAY_GMAIL_LOAD_INPUT");
@@ -176,20 +186,13 @@ try {
         frame,
         Number(raw)
       );
-      if (
-        report.status === "attention-required" ||
-        report.noticeStatus === "needs-attention"
-      )
-        process.exitCode = 1;
-      console.log(JSON.stringify(report));
+      printLoadReport(report);
     } finally {
       frame.fill(0);
     }
   } else if (command === "load-retained") {
     const root = options(args, ["--root"])("--root");
-    const report = await loadRetained(root);
-    if (report.status === "attention-required") process.exitCode = 1;
-    console.log(JSON.stringify(report));
+    printLoadReport(await loadRetained(root));
   } else if (command === "poll" || command === "poll-friday") {
     const get = options(args, [
       "--credential-dir",

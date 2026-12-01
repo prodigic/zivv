@@ -211,7 +211,7 @@ describe("local load of retained Steve email receipts", () => {
     );
   }, 30_000);
 
-  it("loads a retained receipt offline through the CLI and replays without extra effects", async () => {
+  it("loads a retained receipt offline through the CLI and reports archive failure without repeating the import", async () => {
     const { base, root, operatorDirectory } = fixture();
     vi.stubEnv("ZIVV_LEDGER_HOME", operatorDirectory);
     await initializeLedger(operatorDirectory);
@@ -226,6 +226,7 @@ describe("local load of retained Steve email receipts", () => {
       expectedAccountId: accountId,
       expectedEditionId: editionId,
     };
+    vi.stubEnv("ZIVV_STEVE_ARCHIVE_DIR", undefined);
     const run = () =>
       spawnSync(
         process.execPath,
@@ -248,7 +249,7 @@ describe("local load of retained Steve email receipts", () => {
       );
     const first = run();
     expect(first.error).toBeUndefined();
-    expect(first.status).toBe(0);
+    expect(first.status).toBe(1);
     expect(JSON.parse(first.stdout)).toEqual({
       editionId,
       status: "loaded",
@@ -271,9 +272,36 @@ describe("local load of retained Steve email receipts", () => {
     const journal = readWeeklyJournalRecoverySnapshotReadOnly(journalPath);
     expect(ledger.ledger.runs).toHaveLength(1);
     expect(ledger.ledger.events).toHaveLength(1);
+    const archiveDirectory = join(base, "text-archive");
+    mkdirSync(archiveDirectory);
+    const target = join(archiveDirectory, "2026-10-16.txt");
+    writeFileSync(target, "unrelated existing file\n");
+    vi.stubEnv("ZIVV_STEVE_ARCHIVE_DIR", archiveDirectory);
+    const conflicted = run();
+    expect(conflicted.error).toBeUndefined();
+    expect(conflicted.status).toBe(1);
+    expect(JSON.parse(conflicted.stdout)).toEqual({
+      ...JSON.parse(first.stdout),
+      archive: {
+        status: "needs-attention",
+        reason: "ARCHIVE_CONTENT_CONFLICT",
+      },
+    });
+    expect(readFileSync(target, "utf8")).toBe("unrelated existing file\n");
+
+    const recoveredArchive = join(base, "recovered-text-archive");
+    mkdirSync(recoveredArchive);
+    vi.stubEnv("ZIVV_STEVE_ARCHIVE_DIR", recoveredArchive);
     const second = run();
+    expect(second.error).toBeUndefined();
     expect(second.status).toBe(0);
-    expect(JSON.parse(second.stdout)).toEqual(JSON.parse(first.stdout));
+    expect(JSON.parse(second.stdout)).toEqual({
+      ...JSON.parse(first.stdout),
+      archive: { status: "created" },
+    });
+    expect(readFileSync(join(recoveredArchive, "2026-10-16.txt"), "utf8")).toBe(
+      editionText.split("\n---\n")[0] + "\n"
+    );
     expect(readCanonicalSqliteLedgerReadOnly(ledgerPath)).toEqual(ledger);
     expect(
       validateWeeklyJournalRecoverySnapshot(
@@ -286,7 +314,7 @@ describe("local load of retained Steve email receipts", () => {
     expect(existsSync(join(operatorDirectory, "weekly-publication"))).toBe(
       false
     );
-    for (const result of [first, second]) {
+    for (const result of [first, conflicted, second]) {
       expect(result.stderr).toBe("");
       for (const secret of [
         accountId,
