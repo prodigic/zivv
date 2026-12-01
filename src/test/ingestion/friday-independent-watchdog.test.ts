@@ -5,7 +5,11 @@ import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
 import { canonicalJson } from "../../lib/ingestion/sqlite-store.js";
-import { readVerifiedFridayWatchdogEvidence } from "../../lib/ingestion/friday-independent-watchdog.js";
+import {
+  collectSignedFridayWatchdogObservation,
+  readVerifiedFridayWatchdogEvidence,
+  type FridayStartRegistryObservation,
+} from "../../lib/ingestion/friday-independent-watchdog.js";
 import { FridayNoticeOutbox } from "../../lib/ingestion/friday-notice-outbox.js";
 import {
   dispatchFridayNotice,
@@ -223,6 +227,111 @@ it("reconciles one ambiguous watchdog delivery across an outbox restart", async 
     expect(sends).toBe(1);
   } finally {
     db?.close();
+    if (
+      dirname(root) !== resolve(tmpdir()) ||
+      !basename(root).startsWith(prefix)
+    )
+      throw Error("UNSAFE_TEST_CLEANUP");
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("collects independently observed coverage into verifiable deduplicated notices", async () => {
+  const prefix = "zivv-friday-watchdog-signer-";
+  const root = resolve(mkdtempSync(join(tmpdir(), prefix)));
+  const db = new DatabaseSync(join(root, "outbox.sqlite"));
+  const query = { editionId, expectedStartEpochMs: due };
+  try {
+    const outbox = FridayNoticeOutbox.initialize(db);
+    const collect = (
+      readRegistry: (
+        target: typeof query
+      ) => Promise<FridayStartRegistryObservation>
+    ) =>
+      collectSignedFridayWatchdogObservation({
+        ...query,
+        signer: keys.privateKey,
+        readRegistry,
+        clock: () => due,
+      });
+    const missing = await collect(async (target) => {
+      expect(target).toEqual(query);
+      return { ...target, status: "not-started", coveredThroughEpochMs: due };
+    });
+    expect(
+      readVerifiedFridayWatchdogEvidence(input(missing)).evidence
+    ).toMatchObject({
+      kind: "independent-watchdog",
+      status: "not-started",
+      observedAtEpochMs: due,
+    });
+    const queued = outbox.recordVerifiedWatchdog(input(missing))!;
+    expect(queued).toMatchObject({
+      status: "pending",
+      notice: { kind: "missed-start", editionId, dueAtEpochMs: due },
+    });
+    expect(outbox.recordVerifiedWatchdog(input(missing))).toEqual(queued);
+    expect(
+      db.prepare("SELECT count(*) AS count FROM friday_notice").get()?.count
+    ).toBe(1);
+    for (const status of ["started", "unknown"] as const) {
+      const bytes = await collect(async (target) =>
+        status === "unknown"
+          ? { ...target, status, coveredThroughEpochMs: null }
+          : { ...target, status, coveredThroughEpochMs: due }
+      );
+      expect(outbox.recordVerifiedWatchdog(input(bytes))).toBeNull();
+    }
+    const failed = await collect(async () => {
+      throw Error("private synthetic registry failure");
+    });
+    expect(
+      readVerifiedFridayWatchdogEvidence(input(failed)).evidence
+    ).toMatchObject({ status: "unknown" });
+    expect(outbox.recordVerifiedWatchdog(input(failed))).toBeNull();
+    expect(
+      db.prepare("SELECT count(*) AS count FROM friday_notice").get()?.count
+    ).toBe(1);
+    for (const changed of [
+      {
+        ...query,
+        editionId: "2026-11-06",
+        status: "not-started" as const,
+        coveredThroughEpochMs: due,
+      },
+      {
+        ...query,
+        expectedStartEpochMs: due + 1,
+        status: "not-started" as const,
+        coveredThroughEpochMs: due,
+      },
+      {
+        ...query,
+        status: "not-started" as const,
+        coveredThroughEpochMs: due + 1,
+      },
+    ])
+      await expect(collect(async () => changed)).rejects.toThrow();
+    await expect(
+      collectSignedFridayWatchdogObservation({
+        ...query,
+        signer: keys.publicKey,
+        readRegistry: async (target) => ({
+          ...target,
+          status: "not-started",
+          coveredThroughEpochMs: due,
+        }),
+        clock: () => due,
+      })
+    ).rejects.toThrow();
+    expect(() =>
+      readVerifiedFridayWatchdogEvidence({
+        ...input(missing),
+        publicKey: other.publicKey,
+      })
+    ).toThrow();
+  } finally {
+    db.close();
     if (
       dirname(root) !== resolve(tmpdir()) ||
       !basename(root).startsWith(prefix)
