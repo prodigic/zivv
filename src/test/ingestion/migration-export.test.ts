@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   mkdtempSync,
   mkdirSync,
@@ -112,6 +112,18 @@ afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Keep the December 1 fixture upcoming regardless of the date CI runs.
+async function exportBeforeFixtureShow(root: string) {
+  const clock = vi
+    .spyOn(Date, "now")
+    .mockReturnValue(Date.parse("2026-11-30T20:00:00Z"));
+  try {
+    return await new ETLProcessor(root).processData();
+  } finally {
+    clock.mockRestore();
+  }
+}
 
 describe("migration and ledger export", () => {
   it("binds exports to the captured ledger and distinguishes a stale recovery snapshot", async () => {
@@ -276,7 +288,7 @@ describe("migration and ledger export", () => {
         ],
       })
     );
-    const result = await new ETLProcessor(root).processData();
+    const result = await exportBeforeFixtureShow(root);
     expect(result.success).toBe(true);
     const read = (file: string) =>
       JSON.parse(readFileSync(join(root, "public/data", file), "utf8"));
@@ -366,7 +378,7 @@ describe("migration and ledger export", () => {
         ],
       })
     );
-    expect((await new ETLProcessor(root).processData()).success).toBe(true);
+    expect((await exportBeforeFixtureShow(root)).success).toBe(true);
     const venues = JSON.parse(
       readFileSync(join(root, "public/data/venues.json"), "utf8")
     );
@@ -439,7 +451,7 @@ describe("migration and ledger export", () => {
         },
       ])
     );
-    const result = await new ETLProcessor(root).processData();
+    const result = await exportBeforeFixtureShow(root);
     expect(result.success).toBe(true);
     const venues = JSON.parse(
       readFileSync(join(root, "public/data/venues.json"), "utf8")
