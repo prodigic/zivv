@@ -809,7 +809,20 @@ async function runOperatorThirdSelectedLoadRetry(
       (committedRollback && !continuationBytes)
     )
       throw Error(errorCode);
-    const operation = rollbackNext
+    const operation: {
+      framingPath: string;
+      framingVersion: string;
+      executorVersion: string;
+      decode: string;
+      execute: Exclude<
+        Extract<
+          keyof typeof import("./recovery-gmail-selected-load-executor.js"),
+          `resumeRecoveredGmailThirdSelectedLoad${string}`
+        >,
+        `${string}ForTest`
+      >;
+      maxBytes: number;
+    } = rollbackNext
       ? {
           framingPath:
             "recovery-gmail-selected-load-third-successor-framing.js",
@@ -873,7 +886,7 @@ async function runOperatorThirdSelectedLoadRetry(
                   executorVersion:
                     "recoveryGmailThirdSelectedLoadResumeVersion",
                   decode: "decodeThirdSelectedLoadResumeFrame",
-                  execute: "resumeRecoveredGmailThirdSelectedLoadResume",
+                  execute: "resumeRecoveredGmailThirdSelectedLoad",
                   maxBytes: maxThirdSelectedLoadResumeFrameBytes,
                 };
     verifyRetainedSelectedLoadCapabilities(prior, [
