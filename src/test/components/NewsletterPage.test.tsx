@@ -206,13 +206,11 @@ describe("NewsletterPage chunk loading", () => {
       "Nearby Events",
       "San Francisco Events",
       "Nearby Events",
-      "San Francisco Events",
-      "Nearby Events",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "raw" }));
     const markdown = (screen.getByRole("textbox") as HTMLTextAreaElement).value;
     const sections = markdown.split(/^### /m).slice(1);
-    expect(sections).toHaveLength(3);
+    expect(sections).toHaveLength(2);
     for (const section of sections) {
       const [, sf, nearby] = section.split(
         /#### (?:San Francisco Events|Nearby Events)\n/
@@ -249,10 +247,10 @@ describe("NewsletterPage chunk loading", () => {
     );
     expect(
       screen.getAllByRole("heading", { level: 4, name: "San Francisco Events" })
-    ).toHaveLength(3);
+    ).toHaveLength(2);
     expect(
       screen.getAllByRole("heading", { level: 4, name: "Nearby Events" })
-    ).toHaveLength(3);
+    ).toHaveLength(2);
     expect(screen.getAllByText("No additions this week.")).toHaveLength(2);
   });
 
@@ -295,6 +293,7 @@ describe("NewsletterPage chunk loading", () => {
         tags: [],
         status: "confirmed",
         createdAtEpochMs: now - 3600000,
+        firstImportedBy: "steveslist",
       }));
       mock.store.events = new Map(shows.map((show) => [show.id, show]));
       mock.store.venues = new Map(
@@ -340,21 +339,44 @@ describe("NewsletterPage chunk loading", () => {
           new RegExp(`${cities.length} ${areaLabel} shows this week`)
         )
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("heading", {
-          level: 3,
-          name: new RegExp(`All ${areaLabel} Shows This Week`),
-        })
-      ).toBeInTheDocument();
+      const weeklyShowsUrl =
+        slug === "sfmusic"
+          ? "https://list.sturgis.me/?region=sf"
+          : slug === "bay-area"
+            ? "https://list.sturgis.me/"
+            : undefined;
+      const allShowsHeading = screen.queryByRole("heading", {
+        level: 3,
+        name: new RegExp(`All ${areaLabel} Shows This Week`),
+      });
+      if (weeklyShowsUrl) {
+        expect(allShowsHeading).not.toBeInTheDocument();
+        expect(
+          screen.getByRole("link", { name: "This week’s shows on The List" })
+        ).toHaveAttribute("href", weeklyShowsUrl);
+      } else {
+        expect(allShowsHeading).toBeInTheDocument();
+      }
       const articleText = container.querySelector("article")?.textContent ?? "";
       for (const [index, city] of cities.entries()) {
         const location = `Venue ${index + 1}, ${!city || city === "549" ? "City TBA" : city}`;
-        expect(articleText.split(location)).toHaveLength(4);
+        expect(articleText.split(location)).toHaveLength(
+          weeklyShowsUrl ? 3 : 4
+        );
       }
       fireEvent.click(screen.getByRole("button", { name: "raw" }));
       const markdown = (screen.getByRole("textbox") as HTMLTextAreaElement)
         .value;
-      for (const section of markdown.split(/^### /m).slice(1)) {
+      const sections = markdown.split(/^### /m).slice(1);
+      expect(sections).toHaveLength(weeklyShowsUrl ? 2 : 3);
+      if (weeklyShowsUrl) {
+        expect(markdown.trimEnd().split("\n").slice(-3)).toEqual([
+          "-- event data sourced from Steve's List at https://www.stevelist.com/",
+          "",
+          `[This week’s shows on The List](${weeklyShowsUrl})`,
+        ]);
+      }
+      for (const section of sections) {
         for (const [index, city] of cities.entries()) {
           expect(section).toContain(
             `Venue ${index + 1}, ${!city || city === "549" ? "City TBA" : city}`
