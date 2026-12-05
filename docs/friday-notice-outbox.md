@@ -1,6 +1,6 @@
 # Friday notification outbox
 
-The private SQLite outbox records missing-source, missed-start and stage-attention notices from the [Friday evidence planner](friday-monitor-evidence.md). The operator can queue notices and separately select one for delivery.
+The private SQLite outbox records missing-source, missed-start and stage-attention notices from the [Friday evidence planner](friday-monitor-evidence.md). The operator can queue notices and separately select one for delivery. The outbox can optionally record verified release evidence for one publication notice per edition, but publication and Reddit posting do not depend on Gmail notice delivery.
 
 ```text
 Fresh evidence -> pending intent
@@ -113,3 +113,46 @@ review output contains the exact notice key, kind, status and stage when
 applicable. Keep the output private. This command opens an existing outbox
 read-only and acquires no claim. Use the exact key of a reviewed notice for
 the existing delivery or reconciliation command.
+
+## Optional publication notices
+
+Initialize the dedicated outbox first and use `enablePublicationNotices()` to
+explicitly upgrade its schema. The upgrade adds the publication notice table
+in one transaction and preserves existing alert claims and receipts. Reopen the
+same database with a version that understands the upgraded schema.
+
+Record the release using its persisted acknowledgement and the current production
+control. To claim a pending notice, supply a fresh evidence reader for the same
+release. Changes to its candidate, manifest, published weekly state or current
+release leave the intent pending for review. An edition key stays bound to the
+first recorded proof. A later correction with different release evidence raises a
+conflict. Reconcile a previously committed attempt against its saved proof and
+attempt ID.
+
+The database lock serializes local attempts. A delivery integration still needs
+to coordinate with production promotion before sending and verify the provider's
+receipt. The rehearsal uses a temporary database and synthetic release evidence.
+Coverage-gap rendering, independent hosting and durable off-host recovery remain
+part of #37.
+
+### Coverage and delivery
+
+Use `enablePublicationCoverage()` to opt into the coverage-aware schema. It
+validates existing publication rows before the upgrade and preserves valid
+alert and publication rows, including unknown and sent claims. A new coverage-bearing intent stores the exact verified counts.
+An older publication row for the same edition retains its original proof.
+
+The dispatcher rechecks the exact current release and its coverage while
+claiming. It checks them again before calling the selected provider. If
+authority fails after the claim, the claim stays unknown and the provider
+is not called. A later attempt reconciles the exact prior claim through
+the provider and does not send again. Gmail reconciliation binds the immutable
+release proof and message content to the exact attempt. It checks the Sent
+identity and decodes the bounded plain-text body in the same response. The
+[full message format](https://developers.google.com/workspace/gmail/api/reference/rest/v1/Format)
+requires access beyond metadata alone.
+
+The integrated rehearsal uses synthetic Gmail responses. Production still
+needs reviewed provider credentials, private storage and independent
+monitoring. Coordinate the sender with the production promotion fence
+before enabling unattended delivery.

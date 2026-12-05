@@ -70,6 +70,13 @@ export interface RecoveryGmailCaptureRuntimeFixture {
       ReturnType<typeof createAcknowledgedRecoveryRemoteFixture>
     >;
   };
+  latePending?: {
+    batchId: string;
+    editionId: string;
+    messageId: "e2";
+    receiptId: string;
+    firstSavedAtEpochMs: number;
+  };
   composition?: {
     originalBatchId: string;
     priorBatchId: string;
@@ -221,6 +228,8 @@ export async function createRecoveryGmailCaptureRuntimeFixture(
   options: {
     reviewSecondMessage?: boolean;
     composedBatches?: boolean;
+    latePendingEdition?: boolean;
+    mondayPending?: boolean;
     retainPublishedOriginalForPreflight?: boolean;
     invalidPendingMime?: boolean;
     withoutSelectedLoadInspector?: boolean;
@@ -255,6 +264,15 @@ export async function createRecoveryGmailCaptureRuntimeFixture(
     (options.composedBatches || options.reviewSecondMessage)
   )
     throw new Error("Invalid MIME fixture requires the ordinary pending batch");
+  if (
+    options.mondayPending &&
+    (options.composedBatches ||
+      options.reviewSecondMessage ||
+      options.invalidPendingMime ||
+      options.additionalReadyEdition ||
+      options.loadableSource)
+  )
+    throw new Error("Monday fixture requires a single pending batch");
   if (options.composedBatches && options.reviewSecondMessage)
     throw new Error(
       "Composed pending batches cannot pre-review the second message"
@@ -335,8 +353,19 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
     );
 
     const now = Date.now();
-    const { editionId, titleDate } = nextFriday(now);
-    const firstReceived = now - 60_000;
+    // A completed Monday keeps signed evidence before the retained worker's real clock.
+    const today = new Date(now);
+    const mondayOffset = ((today.getUTCDay() + 6) % 7) + 7;
+    const monday = Date.UTC(
+      today.getUTCFullYear(),
+      today.getUTCMonth(),
+      today.getUTCDate() - mondayOffset,
+      20
+    );
+    const { editionId, titleDate } = nextFriday(
+      options.mondayPending ? monday - 7 * 86_400_000 : now
+    );
+    const firstReceived = options.mondayPending ? monday : now - 60_000;
     const secondReceived = now - 30_000;
     const showDate = new Date(
       Date.parse(editionId + "T12:00:00Z") + 7 * 86_400_000
@@ -412,6 +441,12 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
         });
       } catch (error) {
         if (
+          options.mondayPending &&
+          error instanceof Error &&
+          error.message === "SOURCE_WINDOW_REQUIRES_REVIEW"
+        ) {
+          // Ordinary acquisition signed the batch before intake refused it.
+        } else if (
           options.invalidPendingMime &&
           error instanceof Error &&
           error.message === "AMBIGUOUS_STEVE_TEXT"
@@ -429,7 +464,9 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
       if (interrupted !== pendingIds.length > 0)
         throw new Error("Unexpected pending Gmail source interruption");
     }
-    if (options.composedBatches) {
+    if (options.mondayPending) {
+      await captureWindow([messages[0]!], editionId, []);
+    } else if (options.composedBatches) {
       await captureWindow([messages[0]!], editionId, []);
       await captureWindow([messages[1]!], editionId, ["b1"]);
       // Normal acquisition replays pending work for the SAME edition first.
@@ -496,8 +533,10 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
       expectedEditionId: editionId,
     });
     if (
-      sourceReceipts.length !== (options.reviewSecondMessage ? 2 : 1) ||
-      !sourceReceipts.some(({ receipt }) => receipt.messageId === "a1") ||
+      sourceReceipts.length !==
+        (options.mondayPending ? 0 : options.reviewSecondMessage ? 2 : 1) ||
+      (!options.mondayPending &&
+        !sourceReceipts.some(({ receipt }) => receipt.messageId === "a1")) ||
       (options.reviewSecondMessage &&
         !sourceReceipts.some(
           ({ receipt }) =>
@@ -642,6 +681,83 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
         throw new Error("Unexpected original/prospective receipt identity");
     }
 
+    let latePending: RecoveryGmailCaptureRuntimeFixture["latePending"];
+    if (options.latePendingEdition) {
+      // Use an actual old Friday and actual current acquisition time. The
+      // handoff must durably save the signed batch before ordinary intake
+      // refuses its new admission; no clock or journal writer is mocked here.
+      const lateEdition = nextFriday(
+        Date.parse(editionId + "T12:00:00Z") - 14 * 86_400_000
+      );
+      const receivedAt = Date.parse(lateEdition.editionId + "T20:00:00Z");
+      const lateMessage = fixtureMessage(
+        "e2",
+        receivedAt,
+        body("late", lateEdition.titleDate)
+      );
+      const started = Date.now();
+      let refused = false;
+      try {
+        await captureSteveGmailWindow({
+          operatorDirectory: operator,
+          expectedAccountId: account,
+          expectedEditionId: lateEdition.editionId,
+          startEpochMs: receivedAt - 1_000,
+          endEpochMs: now,
+          getAccessToken: async () => "synthetic_fixture_token",
+          fetcher: fakeGmail([lateMessage]),
+        });
+      } catch (error) {
+        if (
+          !(error instanceof Error) ||
+          error.message !== "SOURCE_WINDOW_REQUIRES_REVIEW"
+        )
+          throw error;
+        refused = true;
+      }
+      if (!refused) throw new Error("Expected late admission refusal");
+      const batches = readAuthenticatedSteveGmailBatches({
+        operatorDirectory: operator,
+      });
+      const matches = batches.filter(
+        (batch) =>
+          batch.expectedEditionId === lateEdition.editionId &&
+          batch.snapshots.some((snapshot) => snapshot.rawMessage.id === "e2")
+      );
+      if (
+        matches.length !== 1 ||
+        matches[0]!.snapshots.length !== 1 ||
+        matches[0]!.firstSavedAtEpochMs < started ||
+        matches[0]!.firstSavedAtEpochMs > Date.now()
+      )
+        throw new Error("Missing genuine late pending batch");
+      const batch = matches[0]!;
+      const snapshot = batch.snapshots[0]!;
+      const prepared = await prepareSteveEmailCapture({
+        accountId: account,
+        expectedEditionId: lateEdition.editionId,
+        observedAtEpochMs: snapshot.observedAtEpochMs,
+        rawMessage: snapshot.rawMessage,
+        fullMessage: snapshot.fullMessage,
+      });
+      if (
+        listRetainedSteveEmailSources({
+          operatorDirectory: operator,
+          accountId: account,
+          expectedEditionId: lateEdition.editionId,
+        }).length !== 0
+      )
+        throw new Error("Late source unexpectedly admitted");
+      latePending = {
+        batchId: batch.batchId,
+        editionId: lateEdition.editionId,
+        messageId: "e2",
+        receiptId: prepared.receiptId,
+        firstSavedAtEpochMs: batch.firstSavedAtEpochMs,
+      };
+      batchIds.push(batch.batchId);
+    }
+
     if (options.seedAuthorityControls) {
       // Ordinary production journal APIs establish the valid running control
       // before retirement. The retained probe may refuse its next transition;
@@ -727,6 +843,7 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
         !options.withoutSelectedLoadFraming,
       sourceReceipts,
       ...(composition ? { composition } : {}),
+      ...(latePending ? { latePending } : {}),
       ...(retainedOriginal ? { retainedOriginal } : {}),
       ...(nextReady ? { nextReady } : {}),
       ...(thirdReady ? { thirdReady } : {}),

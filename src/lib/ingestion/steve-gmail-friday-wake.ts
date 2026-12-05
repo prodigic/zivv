@@ -23,6 +23,7 @@ import {
   pollFridayGmailInWindowsJob,
   verifyFridayGmailMissingScan,
 } from "./steve-gmail-friday-supervised.js";
+import { readSteveGmailHandoffStatus } from "./steve-gmail-handoff.js";
 import { planFridayMailboxWake } from "./weekly.js";
 
 const wakeInputLimit = 16 * 1024;
@@ -292,6 +293,17 @@ export async function runFridayMailboxWake(
   if (loaded.editionId !== editionId)
     throw Error("FRIDAY_MAILBOX_WAKE_LOAD_UNVERIFIED");
   const retained = summarizeRetainedSteveEmailLoad(loaded);
+  const missingSourceEvidence =
+    mailboxEvidence &&
+    retained.status === "no-retained-source" &&
+    loaded.entries.length === 0 &&
+    readSteveGmailHandoffStatus({
+      operatorDirectory,
+      expectedAccountId: config.expectedAccountId,
+      expectedEditionId: editionId,
+    }).batches.length === 0
+      ? mailboxEvidence
+      : undefined;
   const notice = config.missingSourceNotice;
   let noticeStatus:
     | ReturnType<typeof recordOperatorFridayMailboxAbsence>
@@ -299,17 +311,13 @@ export async function runFridayMailboxWake(
     | undefined;
   if (notice) {
     noticeStatus = "no-missing-source-notice";
-    if (
-      mailboxEvidence &&
-      retained.status === "no-retained-source" &&
-      loaded.entries.length === 0
-    ) {
+    if (missingSourceEvidence) {
       try {
         noticeStatus = recordOperatorFridayMailboxAbsence(
           { operatorDirectory, outboxDirectory: notice.outboxDirectory },
           {
             editionId,
-            evidence: mailboxEvidence,
+            evidence: missingSourceEvidence,
             nowEpochMs: clock(),
             maxEvidenceAgeMs: notice.maxEvidenceAgeMs,
           }
@@ -322,7 +330,9 @@ export async function runFridayMailboxWake(
   const result = {
     ...retained,
     mailboxStatus,
-    ...(mailboxEvidence ? { mailboxEvidence } : {}),
+    ...(missingSourceEvidence
+      ? { mailboxEvidence: missingSourceEvidence }
+      : {}),
     ...(noticeStatus ? { noticeStatus } : {}),
   };
   releaseWake();
