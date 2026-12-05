@@ -3,21 +3,9 @@ import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson } from "./sqlite-store.js";
 
-/** Every effective ETL configuration input, including explicit absent files. */
-export const CANDIDATE_CONFIG_FILES = [
-  "venue-sources.json",
-  "venue-location-corrections.json",
-  "venue-details.json",
-  "venue-maps.json",
-  "event-posters.json",
-  "artist-reviews.json",
-  "artist-links.json",
-  "event-slug-redirects.json",
-  "local-artist-verification.json",
-  "ingestion/weekly-editions.json",
-  "events.txt",
-  "venues.txt",
-] as const;
+import { CANDIDATE_CONFIG_FILES } from "./candidate-config-files.js";
+
+export { CANDIDATE_CONFIG_FILES } from "./candidate-config-files.js";
 export type CandidateConfiguration = Record<
   (typeof CANDIDATE_CONFIG_FILES)[number],
   Buffer | null

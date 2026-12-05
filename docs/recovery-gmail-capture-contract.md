@@ -383,7 +383,7 @@ refuse extra Node options and environment overrides that can inject modules. The
 an already-committed catalog run before writing execution evidence or installing
 the backup key.
 
-This is not yet a complete #110 recovery flow. An existing execution baseline is refused until crash reconciliation, lost-response replay and later-load family composition can prove the original-to-current delta. It grants no scheduler activation, publication, cutoff, or live-operator authority. Failure fixtures and immutable worker artifacts must be preserved for diagnosis.
+This is not yet a complete #110 recovery flow. Supported selected-load interruptions are reconciled against their authenticated execution baseline and guarded physical state; broader crash reconciliation, lost-response cases and later-load family composition still need to prove the full original-to-current delta. It grants no scheduler activation, publication, cutoff, or live-operator authority. Failure fixtures and immutable worker artifacts must be preserved for diagnosis.
 
 New execution baselines authenticate the original start time, initial generation, admission and evidence digests, and ordered physical inventory. The strict canonical/HMAC codec is detached evidence; it does not by itself authorize a retry or prove a catalog delta. Earlier baselines without that time cannot be used as timestamp evidence.
 
@@ -391,9 +391,29 @@ The detached catalog-delta proof derives the normal source plan from the selecte
 
 The detached selected-load result verifier authenticates canonical receipt bytes and compares the admission, execution baseline, catalog, released journal, run state, and report identities supplied by the caller. The guarded-journal digest remains signed evidence requiring its own history proof. A valid signature alone does not prove physical state or authorize replay.
 
+A version 2 completed result additionally binds the exact latest authenticated
+version 2 successor. The read-only inspector reconstructs the journal before the
+effective attempt, then the initial baseline, and excludes only the authenticated
+settled successor namespace from the prior inventory. A version 1 result cannot
+stand in for a successor-bound result. Active or chronologically invalid leases,
+mismatched successor hashes and incomplete physical evidence refuse. A complete
+authenticated unsettled version 2 tail can be settled under both writer guards
+only when its pinned inode transition and exact pre-acquisition journal match;
+a fresh full inspection precedes retry. Native linked-alias and candidate-only
+crash, settlement and replay tests passed; adversarial native races and death
+during settlement remain outstanding.
+A guarded pending-intent retry can install a version 2
+successor only after the previous signed deadline and observed lease expire. It
+revalidates the predecessor chain and physical evidence under journal and catalog
+writer guards before installation, then binds the result to that successor. A
+private native tests exercise one and two interrupted leases, active-lease
+refusal, expired retries and replay of the completed result. A signed chain alone
+supplies no anti-rollback witness; other interruption points and partial
+successor installs still require independent acceptance.
+
 The detached first-attempt journal proof compares original and observed intake evidence, unrelated runs and artifacts, ownership fence, selected run stages and exact artifact bytes against the normal selected-source plan. It recognizes a synthetic committed-catalog/load-running gap and a completed retained-worker journal; it refuses unproved retries and grants no load permission. Physical file and canonical SQL validation, process-kill acceptance, and replay composition remain required.
 
-A retained-worker interruption test now observes a private fixture catalog commit, stops that exact child, and checks the observed generation-two catalog and load-running journal against the saved baseline and selected journal proof. It does not yet resume that fixture or prove physical inventory and replay.
+A retained-worker interruption test observes a private fixture catalog commit, stops that exact child, and checks the generation-two catalog and load-running journal against the saved baseline and selected journal proof. Native interruption and replay tests also exercise supported resume paths and compare retained physical inventory; they do not establish all interruption points or later-load family composition.
 
 The detached read-only canonical SQLite observation verifies schema, normalized rows, integrity, generation, and regular unlinked file identities in a single read transaction. The real commit-gap fixture now uses it after the child exits. This observation is not a writer lock or permission; any future recovery mutation must recheck under its own transaction.
 
@@ -404,3 +424,339 @@ The first-attempt interruption inspector restores the authenticated original cap
 Interruption inspection reports whether the observed production lease is active, expired, or released at the actual observation time; it grants no takeover authority. A read-only SQLite BEGIN IMMEDIATE does not exclude a writer. The existing journal guard nested around an owned canonical catalog transaction was tested to exclude competing writers on both databases. A resume coordinator must reacquire and recheck under those real locks after lease expiry.
 
 A closed first-attempt commit-gap resume now refuses an active lease, records a signed resume intent, obtains the next fence after expiry, and rechecks the unchanged inspected journal plus canonical catalog while holding both journal and catalog writer guards. It invokes the normal runner to recover the existing committed import and signs its result. A genuine killed-worker fixture passed active-lease refusal, natural expiry, guarded resume, fence increment, receipt authentication, unchanged catalog generation, and duplicate refusal. A crash during this resume, a lost response, staged aliases, and later-load composition remain fail-closed and require additional recovery proof. This does not activate scheduling or grant live-operator authority.
+
+A version 3 rollback replay intent binds the generation-one catalog and its
+original ledger revision. Retry requires the authenticated load-running journal,
+no load artifact, an expired owner, and a matching physical inventory. Any
+retained precommit snapshot must decrypt to the original ledger. Completion
+requires the exact planned generation-two catalog, the matching final backup,
+and the ordinary signed result and journal proof. A native test killed the
+fenced worker before commit and verified rollback, active-lease refusal, one
+successful retry, and an unchanged subsequent replay.
+
+A second worker death after replay commits and before the load journal advances
+can resume from a settled rollback intent. Inspection proves the exact committed
+catalog, reconstructs the original inventory and journal from the signed intent,
+and checks the retained original encrypted backup separately from the observed
+backup. After both the signed deadline and observed lease expire, the successor
+uses the committed import to finish the journal without writing the catalog again.
+The native two-worker test verifies both interruptions, refusal during the lease,
+a matching final encrypted backup, and an unchanged repeated result. Later
+journal interruption points and additional load families require separate proof.
+
+A version 3 completed result binds a private history manifest and the exact
+selected-load identity. Under the completion fence the worker installs bounded
+chunks for the final encrypted backup, guarded journal, and pre-result physical
+inventory. The result is installed after all chunks settle. The worker checks
+the files again after journal release. Inspection independently verifies the
+retained bytes and current catalog and journal, with a distinct proof for a
+direct load and the existing intent and successor checks for a resumed load.
+
+Before installing history, the worker signs a completion intent for the exact
+chunks, manifest, guarded and released journal, and final result. Inspection can
+verify an interrupted installation and identify the first missing file or owned
+stage without changing it. Once the recorded lease expires, settlement acquires
+the journal writer lock and then the canonical catalog writer lock. Under both
+locks it rechecks the intent and physical prefix before installing the remaining
+signed bytes. It preserves the journal and its recorded fence. A subsequent
+request verifies and returns the same signed result.
+
+Read-only next-receipt inspection requires one completed result with authenticated
+history and a released journal. It verifies that the next receipt was already
+ready in the anchored capture family, checks its exact canonical files, and
+derives a fresh import plan from the verified post-load catalog. The inspection
+commits the predecessor result, history manifest, catalog, generation and journal
+to the ordered load-family digest.
+
+The version 2 selected-load admission signs that ordered predecessor digest,
+the generation and exact catalog, journal and physical inventory commitments,
+and the new selector, runtime and prospective import plan. Authentication
+reobserves the original prepared host and derives those commitments again.
+The saved time and bytes are reused on retry.
+
+The retained worker installs the next admission under the journal writer guard
+and then the canonical catalog writer guard. It rechecks the released predecessor
+and the full physical inventory under both locks before the first write. On retry
+it verifies the exact admission-only subtree and its owned stage, with every
+other path still included in predecessor verification. The installer preserves
+the catalog and journal and settles only the signed admission.
+
+Execution for a second selected receipt reuses the normal fenced runner. The
+worker signs the predecessor family, effective generation-two catalog, released
+journal, and full physical inventory in its v2 execution baseline. The worker
+installs that baseline under both writer guards, then admits only the second
+run and its planned effects. Evidence and journal rows from the first load stay
+pinned. The new result signs history for the resulting catalog and binds the
+admitted predecessor. The fresh execution entry refuses a repeat once the
+second execution baseline exists.
+
+Completed second-load replay reconstructs the released first-load view from its
+retained encrypted catalog, guarded journal and physical-history commitments.
+It verifies that result again against the archived capture baseline and original
+run delta. It then checks the live catalog, journal, encrypted backup, import
+report, and physical delta for the second run before returning the original
+signed result without changing either load.
+
+Second-load interruption inspection verifies a running load with no load
+artifact. It distinguishes the exact generation-two predecessor catalog from
+the exact generation-three committed delta. The inspection checks the original
+journal rows, current owner, reviewed report if present, and the allowed
+encrypted backup transition. It reports lease state and preserved evidence.
+A guarded retry waits for the observed lease to expire, then signs a resume
+intent for the exact interrupted catalog, journal and file inventory. It
+installs the intent under the journal and catalog writer guards, advances the
+deterministic owner fence, and checks the same state in the normal fenced runner.
+A rolled-back load reruns its reviewed import. A committed load completes its
+journal from the committed import. The result binds the resume intent, and
+completed replay reconstructs the prior interrupted journal and inventory
+before accepting that result.
+
+If a retry worker stops with one exact signed intent stage, inspection retains
+the original expiry and fence. The guarded installer rechecks the intent and
+stage identities before adoption or unlink. It permits disappearance of that
+stage only when its exact file remains installed at the canonical intent path.
+
+### Inspect a third retained receipt
+
+The read-only third-receipt inspector verifies the first two completed loads
+and their released journal at catalog generation three. It binds the ordered
+first-load family, second admission, execution baseline, result and history,
+together with the current catalog, journal and physical inventory. It verifies
+the third receipt inside the original capture family and derives its normal
+import plan against the generation-three catalog. The report carries hashes
+and run identifiers. It preserves the two previous results, the encrypted
+backup and the third receipt's pending status.
+
+The original and second-load formats remain valid. A future third execution
+needs its own authenticated baseline and evidence for interruption, replay and
+settlement after generation four. The inspector keeps the replacement
+quarantined and grants no capture, load, freeze or activation permission.
+
+The detached v3 admission binds that plan to the exact retired archive,
+retirement receipt, prepared host, both predecessor selectors and the signed
+second admission. It also binds the third source, runtime and original intent
+time. A replay verifies the versioned signature first and then re-derives the
+entire current plan. It returns the exact retained bytes. Keep the signed
+intent private. The retained installer consumes only this signed admission. Its
+scope stops at the fixed admission evidence and grants no third writer access.
+
+The installed-intent observer authenticates the v3 format before examining the
+exact third run directory and its admission stage. It binds the archive,
+retirement, prepared host and both predecessor selectors. It can recognize
+an absent intent, a partial directory or the exact installed bytes while
+rechecking the original generation-three family and unchanged live catalog
+and journal. An unrelated file or directory refuses the observation. The
+ordinary second-load path still requires its exact inventory.
+
+Before third execution, the start-evidence builder requires its exact settled
+admission and the released generation-three catalog and journal. The v3
+baseline signs the intended start time, prepared receipt, two-load prefix and
+complete physical inventory. It binds the projected predecessor inventory and
+the installed third admission separately. Authentication reads the original
+signature first and compares every field against the current host. This
+checkpoint prepares detached evidence and does not install a baseline or
+start an import.
+
+The separate installed-start observer authenticates the detached baseline and
+recognizes only its fixed target and staging directory. Empty staging, a
+flushed candidate and the exact two-link transition report staging. A settled
+file reports installed. Before replaying the two-load proof, the observer
+checks that removing only this baseline prefix yields the entire signed
+pre-effect inventory. The prior inspection and installer continue to refuse
+the extra files. This observation opens no writer and changes no files or SQL.
+
+The Windows operator fixture exercised all four start states, a changed signed
+baseline and an unexpected stage file. It verified that the two earlier loads,
+the released generation-three journal and its exact encrypted backup remained
+intact. Generation-four execution and post-effect replay require further proof.
+
+The signed predecessor-history reader binds that installed third baseline to
+the complete authenticated first-load proof and the second load's settled
+completion. It reads the second load's signed journal, exact encrypted backup,
+manifest and result from retained history. The canonical earlier load
+directories and installed third admission remain pinned to the actual tree.
+The fixture changes the shared backup and proves the older bytes are recovered
+without reading the replacement as history. It refuses a changed baseline, a
+missing admission stage or an extra predecessor file.
+
+The returned catalog and released journal are historical. This witness leaves
+the current SQL and shared backup untouched. Re-derive the third plan and
+check the full live generation-four delta before authorizing execution or
+claiming settlement.
+
+The historical plan path replays the full second-load catalog, run and
+settlement verification against this witness. It then re-derives the same
+third receipt and import report from the original authenticated capture
+family. The complete v3 admission and signed start must equal the re-derived
+values, including the exact source digest, expected report, original start
+time and ordered predecessor commitments. The result identifies itself as
+historical evidence that still requires a live delta proof.
+
+The native fixture verifies this path with a changed shared backup. It
+preserves that backup and proves the third receipt, run identity, pre-effect
+catalog and journal from signed evidence. Substituting a prior receipt
+refuses. There is no generation-four execution or settlement in this path.
+
+### Fresh third execution profile
+
+The third execute command consumes a private detached copy of the exact
+installed v3 start, together with the existing archive, retirement receipt,
+prepared host, predecessor admission and three distinct receipt selectors.
+The retained worker checks both private stores and preserves both predecessor
+trees. Its lease deadline is bounded by the signed start. An elapsed start
+refuses before writes. A fresh start requires an unused report path and reads
+the existing working key. The fixed weekly runner stops at load.
+
+The parent verifies the exact generation-four catalog, run, report, encrypted
+backup and released signed settlement before accepting success. It can
+return that already-settled proof without starting another worker. An
+interrupted third execution requires a separate, verified recovery path.
+The CLI exposes no freeze, publication, scheduler or activation options.
+
+### Install the third start evidence
+
+`prepare-third-selected-load-start` writes an exact private baseline outside
+the prepared host. `install-third-selected-load-start` consumes that
+baseline through the closed retained Windows worker. Both take the existing
+prepared host, archive and retirement inputs, three selectors and the signed
+second and third admissions. Supply the baseline path in
+`--third-execution-baseline-file`.
+
+The installer pins the prepared receipt and rechecks the catalog and weekly
+journal under both private store transactions. It writes only the fixed
+baseline and its stage. It can finish an exact flushed candidate or its linked
+transition, preserving the settled predecessor evidence and ownership fence.
+The parent independently reads the exact installed baseline before returning.
+No third catalog effect or publication is part of this command.
+
+The Windows job helper observes both empty job accounting and the root process
+handle within the same deadline. A brief gap between the two observations
+does not establish an exit. An invalid handle or deadline still fails closed.
+
+### Inspect the third-load catalog commit gap
+
+`inspect-third-selected-load-interruption` takes the same prepared host, three
+selectors, signed admissions and detached start file as
+`execute-third-selected-load`. It independently authenticates the installed
+start and both predecessor loads, then reads the canonical SQLite catalog and
+weekly journal. It recognizes generation four with the exact third import
+committed, its first load attempt still running, the original third owner still
+recorded and no load artifact. The lease result reports its observed expiry.
+
+The signed inventory must match the complete live tree after accounting for the
+installed start and its stage, and the exact third import report. The encrypted
+backup must still match the generation-three bytes committed by the start
+evidence. A refreshed or staged backup, an advanced journal, or any additional
+run file requires a separate proof. The command reads both stores again before
+returning, and grants no authority to acquire a lease, finish the interruption,
+or publish.
+
+### Prepare the third-load retry intent
+
+`prepare-third-selected-load-resume` takes the same inputs as the interruption
+inspector and an output path in `--third-resume-intent-file` outside the prepared
+host. It rechecks the exact original commit gap and requires that the first
+worker lease has expired. The detached signed record binds the generation-four
+catalog revision, original journal and physical inventory, inherited backup,
+report, completed predecessor prefix and original start. It pins one successor
+fence and a three-minute retry deadline. Repeating preparation verifies the
+existing intent against the same state and deadline before returning its digest.
+
+The independent completion verifier can also recognize a settled retry. It
+checks that the original catalog commit predates the first lease expiry,
+reconstructs the original gap from the signed history, and verifies the
+released successor journal and result against the installed intent. These
+checks do not install the intent, acquire the successor lease or execute the
+retry. Those operations require a separate guarded worker.
+
+### Complete the third-load retry
+
+`resume-third-selected-load` takes the same options as retry preparation, with
+the detached signed intent as private input. The parent compares it with the
+live commit gap and the retained worker checks it again. The worker pins both
+SQLite databases and installs the intent under the journal and catalog guards,
+then acquires the one successor fence. It recovers the already committed
+import, preserves the report and catalog generation, updates the encrypted
+backup, verifies the load journal and seals the result. The parent verifies
+the released result independently. A repeat with the same intent returns that
+result from retained evidence.
+
+Before successor acquisition, rerun with the same detached signed intent.
+Under both guards the worker can settle the fixed empty stage, its one complete
+matching candidate, or its verified two-link alias, then use the same successor
+fence. It preserves and refuses partial bytes, conflicting files, unexpected
+stage entries or a changed journal. An interruption after acquisition or during
+completion needs a separate proof. Publication and activation remain separately
+controlled.
+
+`inspect-third-selected-load-acquired-retry` takes the same private inputs as
+`resume-third-selected-load`. It recognizes a durable acquisition of the exact
+installed retry intent when only the ownership row changed. The inspector
+replaces that row in memory with the signed prior owner and verifies the original
+journal hash, catalog, import report, inherited backup and complete inventory.
+It reports the observed retry fence and lease separately from the original
+journal. A changed run, backup or settlement record requires its own proof.
+The inspection is read-only and grants no authority to take another fence.
+
+`prepare-third-selected-load-retry-successor` takes the same inputs as the
+acquired-retry inspector and a detached output path in
+`--third-retry-successor-file`. After the observed lease and the signed retry
+deadline expire, it signs the next fence against the exact acquired owner,
+observed journal and complete inventory. It keeps the original signed retry
+as the authority for the prior catalog and report. Repeating preparation
+returns the same valid record while its evidence and deadline match. A future
+worker must recheck the live state under both writer guards before using it.
+
+`resume-third-selected-load-retry-successor` consumes that detached successor.
+The launcher and retained worker independently authenticate the two records.
+The worker pins the exact acquired journal and catalog under both writer
+guards, settles only the selected successor, and takes its authorized fence.
+It preserves the committed catalog and import report and refreshes the
+encrypted backup before settling. Independent readback verifies the released
+result against both ownership transitions. Replaying through the successor,
+original retry, or third-load execution command returns the retained result.
+
+`inspect-third-selected-load-backup-interruption` verifies a crash after
+backup refresh begins and before any load artifact is recorded. The optional
+signed retry and successor files identify the ownership to rewind. The
+inspector compares the full catalog and journal with the original signed
+proof and recognizes either one complete flushed candidate or the installed
+snapshot for the exact generation-four catalog. It restores the inherited
+backup only in the inventory comparison. It preserves both files on disk
+and reports the live fence and snapshot digest without authority to finish
+the load.
+
+`prepare-third-selected-load-backup-continuation` takes the inspector inputs
+and a detached output path in `--third-backup-continuation-file`. After the
+observed lease and its signed deadline expire, it signs one next fence against
+the exact unresolved snapshot, its relative candidate path when flushed, the
+live journal, inventory and original load
+proof. Repeating preparation returns the same valid bytes while the evidence
+and deadline match. Preparing the record leaves the existing backup, candidate,
+catalog and journal untouched.
+
+`resume-third-selected-load-backup-continuation` takes the same proof files
+and the detached continuation. The retained worker verifies the current
+inventory and catalog again under both SQLite guards. It installs the exact
+signed record, adopts a flushed candidate by moving its pinned file, or
+reuses the already installed snapshot. If interrupted after the move and
+before taking the new fence, a retry verifies the recorded candidate and
+reconstructs the precise signed inventory before finishing the same run.
+Once released, the command returns the verified result without a new worker
+or another catalog import.
+
+The command inspect-third-selected-load-backup-continuation-acquired takes
+the same proof files. It verifies the exact retained continuation after its
+next lease was acquired and before any load artifact was saved. The verifier
+checks the live journal against the signed predecessor by reversing just
+that lease. It rechecks the catalog, physical snapshot, complete inventory,
+and inherited proofs. It reports the live lease and both journal digests as
+read-only observations. Further execution needs separate evidence and
+authority for a successor.
+
+The command prepare-third-selected-load-backup-next-fence takes those
+same proof files and a detached output path in --third-backup-next-fence-file.
+It waits until both the acquired lease and the prior continuation deadline
+have elapsed, then signs the exact journal and inventory for the next fence.
+Repeating preparation with the same evidence returns the same record during
+the new deadline. Preparation leaves the existing run and snapshot in place.

@@ -86,6 +86,130 @@ function input(fetcher: typeof fetch) {
 }
 
 describe("readSteveGmailWindow", () => {
+  it("returns strict missing only after matching stable mailbox history", async () => {
+    const { fetcher, requests } = fixtureFetcher({
+      profileBefore: { ...profile(), historyId: "12345678901234567890" },
+      profileAfter: { ...profile(), historyId: "12345678901234567890" },
+      pages: [{ messages: [], resultSizeEstimate: 0 }],
+    });
+    expect(
+      await readSteveGmailWindow({
+        ...input(fetcher),
+        requireStableMailboxForMissing: true,
+      })
+    ).toEqual({ status: "missing", snapshots: [] });
+    expect(
+      requests.filter((request) => request.url === `${origin}/profile`)
+    ).toHaveLength(2);
+  });
+
+  it("refuses a changing mailbox history only for strict missing", async () => {
+    const { fetcher } = fixtureFetcher({
+      profileBefore: { ...profile(), historyId: "11" },
+      profileAfter: { ...profile(), historyId: "12" },
+    });
+    await expect(
+      readSteveGmailWindow({
+        ...input(fetcher),
+        requireStableMailboxForMissing: true,
+      })
+    ).rejects.toThrow("GMAIL_MAILBOX_OBSERVATION_CHANGED");
+    const legacy = fixtureFetcher({
+      profileBefore: { ...profile(), historyId: "11" },
+      profileAfter: { ...profile(), historyId: "12" },
+    });
+    expect(await readSteveGmailWindow(input(legacy.fetcher))).toEqual({
+      status: "missing",
+      snapshots: [],
+    });
+  });
+
+  it.each([undefined, null, "", "0", "-1", "1.5", "1e2", "1".repeat(21), 11])(
+    "refuses invalid mailbox history %s for strict missing",
+    async (historyId) => {
+      const { fetcher } = fixtureFetcher({
+        profileBefore: { ...profile(), historyId },
+        profileAfter: { ...profile(), historyId },
+      });
+      await expect(
+        readSteveGmailWindow({
+          ...input(fetcher),
+          requireStableMailboxForMissing: true,
+        })
+      ).rejects.toThrow("GMAIL_MAILBOX_OBSERVATION_UNVERIFIED");
+    }
+  );
+
+  it("requires a valid history on both profile observations", async () => {
+    const { fetcher } = fixtureFetcher({
+      profileBefore: profile(),
+      profileAfter: { ...profile(), historyId: null },
+    });
+    await expect(
+      readSteveGmailWindow({
+        ...input(fetcher),
+        requireStableMailboxForMissing: true,
+      })
+    ).rejects.toThrow("GMAIL_MAILBOX_OBSERVATION_UNVERIFIED");
+  });
+  it("refuses a positive estimate with no listed IDs but permits a filtered boundary ID", async () => {
+    const empty = fixtureFetcher({ pages: [{ resultSizeEstimate: 1 }] });
+    await expect(
+      readSteveGmailWindow({
+        ...input(empty.fetcher),
+        requireStableMailboxForMissing: true,
+      })
+    ).rejects.toThrow("GMAIL_MAILBOX_OBSERVATION_UNVERIFIED");
+    const boundary = fixtureFetcher({
+      pages: [{ messages: [{ id: "a1" }], resultSizeEstimate: 1 }],
+      messages: {
+        a1: { full: message("a1", endEpochMs), raw: { id: "a1", raw } },
+      },
+    });
+    expect(
+      await readSteveGmailWindow({
+        ...input(boundary.fetcher),
+        requireStableMailboxForMissing: true,
+      })
+    ).toEqual({ status: "missing", snapshots: [] });
+  });
+
+  it("rejects a future window before acquiring a token or calling the network", async () => {
+    const { fetcher, requests } = fixtureFetcher({});
+    let tokenCalls = 0;
+    const futureEnd = Date.now() + 60_000;
+    await expect(
+      readSteveGmailWindow({
+        ...input(fetcher),
+        startEpochMs: futureEnd - 1_000,
+        endEpochMs: futureEnd,
+        requireStableMailboxForMissing: true,
+        getAccessToken: async () => {
+          tokenCalls++;
+          return "synthetic-token-123";
+        },
+      })
+    ).rejects.toThrow("GMAIL_WINDOW_NOT_OBSERVED");
+    expect(tokenCalls).toBe(0);
+    expect(requests).toEqual([]);
+  });
+
+  it("still returns found snapshots when mailbox history changes", async () => {
+    const { fetcher } = fixtureFetcher({
+      profileBefore: { ...profile(), historyId: "11" },
+      profileAfter: { ...profile(), historyId: "12" },
+      pages: [{ messages: [{ id: "a1" }] }],
+    });
+    const result = await readSteveGmailWindow({
+      ...input(fetcher),
+      requireStableMailboxForMissing: true,
+    });
+    expect(result.status).toBe("found");
+    if (result.status !== "found") throw new Error("expected snapshot");
+    expect(result.snapshots.map((snapshot) => snapshot.rawMessage.id)).toEqual([
+      "a1",
+    ]);
+  });
   it("paginates, deduplicates, filters exact bounds, sorts, and reuses one bearer token", async () => {
     const { fetcher, requests } = fixtureFetcher({
       pages: [
@@ -304,4 +428,104 @@ describe("readSteveGmailWindow", () => {
       expect(canceled).toBe(1);
     }
   );
+});
+
+describe("fresh Gmail scan budget", () => {
+  it.each([0, -1, 1.5, 2_147_483_648, NaN, Infinity])(
+    "rejects invalid budget %s before OAuth or network",
+    async (freshScanTimeoutMs) => {
+      let tokenCalls = 0;
+      const { fetcher, requests } = fixtureFetcher({});
+      await expect(
+        readSteveGmailWindow({
+          ...input(fetcher),
+          freshScanTimeoutMs,
+          getAccessToken: async () => {
+            tokenCalls++;
+            return "synthetic-token";
+          },
+        })
+      ).rejects.toThrow(/^INVALID_GMAIL_FRESH_SCAN_BUDGET$/);
+      expect(tokenCalls).toBe(0);
+      expect(requests).toEqual([]);
+    }
+  );
+
+  it("starts the scan budget after token acquisition resolves", async () => {
+    const { fetcher } = fixtureFetcher({});
+    let releaseToken!: (token: string) => void;
+    const token = new Promise<string>((resolveToken) => {
+      releaseToken = resolveToken;
+    });
+    const scan = readSteveGmailWindow({
+      ...input(fetcher),
+      freshScanTimeoutMs: 100,
+      getAccessToken: () => token,
+    });
+    // Longer than the entire scan budget, while authentication is still pending.
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 150));
+    releaseToken("synthetic-token");
+    await expect(scan).resolves.toEqual({ status: "missing", snapshots: [] });
+  });
+
+  it("expires while a later page stalls and never reports partial results", async () => {
+    const seenSignals: AbortSignal[] = [];
+    const aborted: string[] = [];
+    const fetcher: typeof fetch = async (request, init) => {
+      const url = String(request);
+      const signal = init?.signal;
+      if (!signal) throw Error("missing signal");
+      seenSignals.push(signal);
+      if (url === `${origin}/profile`) return jsonResponse(profile());
+      if (new URL(url).searchParams.has("pageToken")) {
+        return new Promise<Response>((_resolve, reject) => {
+          const onAbort = () => {
+            aborted.push("page");
+            reject(Error("aborted"));
+          };
+          if (signal.aborted) onAbort();
+          else signal.addEventListener("abort", onAbort, { once: true });
+        });
+      }
+      return jsonResponse({ messages: [{ id: "a1" }], nextPageToken: "next" });
+    };
+    await expect(
+      readSteveGmailWindow({ ...input(fetcher), freshScanTimeoutMs: 50 })
+    ).rejects.toThrow(/^GMAIL_FRESH_SCAN_DEADLINE$/);
+    expect(aborted).toEqual(["page"]);
+    expect(seenSignals.length).toBeGreaterThanOrEqual(3);
+    expect(seenSignals.every((signal) => signal.aborted)).toBe(true);
+  });
+
+  it("expires while consuming a response body and cannot report absence", async () => {
+    let bodyAborted = false;
+    const fetcher: typeof fetch = async (request, init) => {
+      if (String(request) === `${origin}/profile`)
+        return jsonResponse(profile());
+      const signal = init?.signal;
+      if (!signal) throw Error("missing signal");
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"messages":'));
+            const onAbort = () => {
+              bodyAborted = true;
+              controller.error(Error("aborted"));
+            };
+            if (signal.aborted) onAbort();
+            else signal.addEventListener("abort", onAbort, { once: true });
+          },
+        }),
+        { headers: { "content-type": "application/json" } }
+      );
+    };
+    await expect(
+      readSteveGmailWindow({
+        ...input(fetcher),
+        freshScanTimeoutMs: 50,
+        requireStableMailboxForMissing: true,
+      })
+    ).rejects.toThrow(/^GMAIL_FRESH_SCAN_DEADLINE$/);
+    expect(bodyAborted).toBe(true);
+  });
 });

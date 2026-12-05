@@ -20,6 +20,7 @@ import {
   openSync,
   closeSync,
   readSync,
+  writeSync,
   fstatSync,
   readlinkSync,
 } from "node:fs";
@@ -97,8 +98,11 @@ export const RECOVERY_GMAIL_CAPTURE_INTERRUPTION_POINTS = [
   "admission-saved",
   "key-installed",
   "source-committed",
+  "source-committed-hard-death",
   "capture-files-written",
+  "capture-files-written-hard-death",
   "result-saved",
+  "result-saved-hard-death",
   "admission-stage-flushed",
   "admission-linked",
   "key-stage-flushed",
@@ -898,6 +902,16 @@ export function observeRecoveredGmailCaptureSourceCommit(): void {
   const scope = current();
   if (!scope) return;
   scope.assertCurrent();
+  if (scope.interruption === "source-committed-hard-death") {
+    writeSync(
+      2,
+      JSON.stringify({
+        captureError: "RECOVERY_GMAIL_SOURCE_COMMIT_HARD_DEATH",
+      }) + "\n"
+    );
+    process.kill(process.pid, "SIGKILL");
+    throw Error("RECOVERY_GMAIL_CAPTURE_HARD_DEATH_FAILED");
+  }
   if (scope.interruption === "source-committed")
     fail("RECOVERY_GMAIL_CAPTURE_TEST_INTERRUPTION");
 }
@@ -2336,6 +2350,32 @@ async function execute(
     );
   };
   const stop = (point: CaptureInterruption) => {
+    if (
+      interruption === "capture-files-written-hard-death" &&
+      point === "capture-files-written"
+    ) {
+      writeSync(
+        2,
+        JSON.stringify({
+          captureError: "RECOVERY_GMAIL_FILES_WRITTEN_HARD_DEATH",
+        }) + "\n"
+      );
+      process.kill(process.pid, "SIGKILL");
+      throw Error("RECOVERY_GMAIL_CAPTURE_HARD_DEATH_FAILED");
+    }
+    if (
+      interruption === "result-saved-hard-death" &&
+      point === "result-saved"
+    ) {
+      writeSync(
+        2,
+        JSON.stringify({
+          captureError: "RECOVERY_GMAIL_RESULT_SAVED_HARD_DEATH",
+        }) + "\n"
+      );
+      process.kill(process.pid, "SIGKILL");
+      throw Error("RECOVERY_GMAIL_CAPTURE_HARD_DEATH_FAILED");
+    }
     if (
       interruption === "expire-after-admission" &&
       point === "admission-saved"

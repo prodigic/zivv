@@ -1,7 +1,7 @@
 # Durable Gmail acquisition handoff (#30)
 
 Implemented same-host acquisition, replay, local loading and freeze contract for
-#30. Credentials, supervisor integration and portable batch recovery remain
+#30. Windows OAuth provisioning and an explicit poll are available for operator setup. Supervisor integration and full portable batch recovery remain
 unfinished. No live ledger or schedule change is authorized by this document. Keep the
 manual capture/Friday commands unchanged. Reuse `readSteveGmailWindow`,
 `captureSteveEmail`, `listRetainedSteveEmailSources` and the existing production
@@ -110,6 +110,83 @@ requirement to the manual path. Read-only partial-capture status does not repair
 writable cached replay does. This closes the local acquired-before-freeze gap,
 not the unavoidable crash interval before any complete remote result is saved.
 
+## Explicit Windows OAuth poll
+
+A Windows operator can provision the read-only Gmail OAuth grant under the
+Windows identity that will run acquisition. Obtain the OAuth desktop client and a
+refresh token for Gmail read-only using the operator's approved consent flow.
+Keep the secret values out of shell arguments, environment variables, source
+control and transcripts. Feed UTF-8 JSON containing `clientId`, optional
+`clientSecret`, and `refreshToken` through a private stdin pipe from the
+operator's secret manager to this command.
+
+```powershell
+node scripts/steve-gmail.js provision --credential-dir "C:\private\zivv-gmail"
+```
+
+Use a dedicated directory on a local Windows volume alongside the operator
+store. The command restricts that directory to the current Windows user and
+stores only DPAPI-protected values in `gmail-credentials.sqlite`. Repeating
+provisioning with identical credentials is safe. To install a different grant,
+use a new dedicated directory, prove its Gmail profile, and change the configured
+path. Retain the old file privately until recovery has been verified. Reprovision
+on replacement hardware or under another Windows identity. Keep this directory
+outside the ledger, backups, and checkout.
+
+Run `npm run build:etl` before using the script. Supply the confirmed account,
+explicit Friday edition, and the half-open mailbox observation window in canonical UTC. For
+example, this command selects a November window for an isolated run.
+
+```powershell
+node scripts/steve-gmail.js poll --credential-dir "C:\private\zivv-gmail" --operator-dir "C:\private\zivv-operator" --account "<confirmed-mailbox>" --edition "2026-11-20" --from "2026-11-20T08:00:00.000Z" --until "2026-11-23T08:00:00.000Z"
+```
+
+The poll replays pending cached batches before accessing credentials. Fresh
+reads verify the Gmail profile and use the existing signed capture handoff.
+The credential store serializes refreshes and commits a rotated refresh token before using the new access token. A competing poll reports a busy credential store for a later retry. If the OAuth provider revokes the old grant and the process stops before it can commit the replacement, provision a renewed grant in a new private directory.
+A captured batch can contain review-required receipts. Corrections continue
+through the existing explicit approval path.
+
+The supervised poll can opt into stable mailbox evidence for an empty search.
+It only searches through elapsed time, checks the same verified account before
+and after listing, and requires the mailbox history ID to match across those
+profiles. A changed cursor or an empty result with a positive size estimate
+cannot support a missing-source notice. A verified captured message remains
+usable when the mailbox changes mid-scan. This check describes the bounded Gmail
+search and does not prove completeness beyond its configured window or search
+scope. [Gmail profile history](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users/getProfile)
+and [message list pagination](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list)
+define the observations used here.
+
+For one supervised invocation, use `poll-friday` with the configured private
+credential directory, operator directory, confirmed account, expected edition,
+and start of the search window. Use a start at or before Friday midnight Pacific
+so the scan can include expected early arrivals.
+
+```powershell
+node scripts/steve-gmail.js poll-friday --credential-dir "C:\private\zivv-gmail" --operator-dir "C:\private\zivv-operator" --account "<confirmed-mailbox>" --edition "2026-11-20" --from "2026-11-19T08:00:00.000Z"
+```
+
+The command bounds the scan to the current instant and stops starting new
+captures at Monday midnight Pacific. It retries only transient provider and
+credential-lock failures, after two and eight seconds. Each attempt recalculates
+the elapsed window and uses the retained handoff first. Only a completed stable
+scan emits missing-source evidence. Captures and replay return receipt status
+for review or loading through the existing private path. After the window
+closes, use the existing explicit review path for late deliveries or pending
+private evidence. This command does not install a schedule or send a notice.
+
+Each supervised attempt gives the fresh Gmail search at most 60 seconds after
+the access token is available. That single budget covers both profile checks,
+pagination, and message bodies in addition to the existing per-request limit.
+Cached batch replay and durable capture are outside the HTTP budget. An
+expired scan reports `GMAIL_FRESH_SCAN_DEADLINE` without returning a partial
+capture or a missing-source observation. The next explicit poll can recheck
+after inspection of the failure.
+
+For process-level supervision of one explicit poll on Windows, see the
+[Windows Job runner runbook](windows-friday-job-runner.md).
+
 ## Recovery boundary still requiring implementation
 
 The current operator recovery inventory rejects the new `email-acquisition`
@@ -140,3 +217,20 @@ Full #30/#38 acceptance still requires credential setup, the installed superviso
 broader process-kill/journal-before-file/missing-mailbox drills and #106 recovery
 portability. The manual commands remain supported; no test activates a schedule,
 publishes a candidate or sends a notification.
+
+### Queue a missing-source notice from the supervised wake
+
+The private `run-friday-wake` input can include `missingSourceNotice` with
+an absolute `outboxDirectory` and a non-negative `maxEvidenceAgeMs` chosen
+by the operator. Initialize that outbox separately and keep it outside the
+shared operator store.
+
+The wake queues a missing-source notice after the Friday alert deadline
+only when the supervised mailbox scan confirms fresh absence and the loader
+finds no retained source for the exact edition. A captured, retained, stale
+or inconclusive source observation produces no missing-source notice. The
+wake reports `noticeStatus` separately. `needs-attention` indicates that
+queueing could not be verified, even when the load result is available.
+
+The wake queues the notice only. An approved operator can review the
+outcome and separately select the exact notice for delivery.

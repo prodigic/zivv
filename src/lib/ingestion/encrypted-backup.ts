@@ -1,3 +1,7 @@
+import {
+  protectForWindows,
+  runWindowsPowerShell,
+} from "./windows-current-user-protection.js";
 import { selectedGmailLoadPartialWriteProbe } from "./recovery-gmail-selected-load-executor.js";
 import {
   assertNoRecoveredGmailCapture,
@@ -209,22 +213,6 @@ export async function synchronizeEncryptedSnapshot(
       throw new Error("Encrypted backup validation failed.");
     writeDurableFile(path, bytes);
   });
-}
-
-function protectForWindows(bytes: Buffer, unprotect = false): Buffer {
-  // Secrets travel through stdin, never through command arguments or logs.
-  const operation = unprotect ? "Unprotect" : "Protect";
-  const script = `$ErrorActionPreference='Stop'; $null=[Reflection.Assembly]::LoadWithPartialName('System.Security'); $bytes=[Convert]::FromBase64String([Console]::In.ReadToEnd()); $result=[System.Security.Cryptography.ProtectedData]::${operation}($bytes,$null,[System.Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write([Convert]::ToBase64String($result))`;
-  const result = spawnSync(
-    "powershell.exe",
-    ["-NoProfile", "-NonInteractive", "-Command", script],
-    { input: bytes.toString("base64"), encoding: "utf8", windowsHide: true }
-  );
-  if (result.status !== 0)
-    throw new Error(
-      "Windows could not protect/unprotect the backup key for this user."
-    );
-  return Buffer.from(result.stdout.trim(), "base64");
 }
 
 /** Authenticate existing DPAPI/plaintext bytes without installing or changing them. */
@@ -461,11 +449,25 @@ export function inspectRecoveryInstalledFile(
 export function readRecoveryInstalledFile(
   path: string,
   stagingDirectory: string,
-  validate: (bytes: Buffer) => void
+  validate: (bytes: Buffer) => void,
+  pinnedCandidate?: RecoveryInstallationFile
 ): Buffer {
   const target = resolve(path),
     directory = resolve(stagingDirectory);
+  const assertPinned = (current: RecoveryInstallationObservation) => {
+    if (!pinnedCandidate) return;
+    const matches = (file: RecoveryInstallationFile) =>
+      file.dev === pinnedCandidate.dev && file.ino === pinnedCandidate.ino;
+    if (
+      !current.candidate ||
+      current.candidate.path !== pinnedCandidate.path ||
+      !matches(current.candidate) ||
+      (current.target && !matches(current.target))
+    )
+      throw Error("RECOVERY_INSTALLATION_FILE_CONFLICT");
+  };
   let observed = inspectRecoveryInstalledFile(target, directory);
+  assertPinned(observed);
   const value = observed.target ?? observed.candidate;
   if (!value) throw Error("UNSAFE_RECOVERY_INSTALLATION_FILE");
   validate(value.bytes);
@@ -473,6 +475,8 @@ export function readRecoveryInstalledFile(
   if (observed.candidate) validate(observed.candidate.bytes);
   const bytes = Buffer.from(value.bytes);
   if (observed.target && !observed.candidate) return bytes;
+  if (pinnedCandidate)
+    assertPinned(inspectRecoveryInstalledFile(target, directory));
   // Authentication precedes ACL changes, writable handles and adoption.
   if (observed.candidate) {
     secureOperatorDirectory(dirname(target));
@@ -536,6 +540,8 @@ export function readRecoveryInstalledFile(
     flush(stage, true);
     assertRecoveredGmailCaptureFile(target, bytes);
     assertRecoveredGmailCaptureFile(stage.path, bytes, "install");
+    if (pinnedCandidate)
+      assertPinned(inspectRecoveryInstalledFile(target, directory));
     try {
       linkSync(stage.path, target);
       flushRecoveryDirectory(dirname(target));
@@ -547,6 +553,7 @@ export function readRecoveryInstalledFile(
         throw error;
     }
     observed = inspectRecoveryInstalledFile(target, directory);
+    assertPinned(observed);
     if (!observed.target || !observed.target.bytes.equals(bytes))
       throw Error("RECOVERY_INSTALLATION_FILE_CONFLICT");
     validate(observed.target.bytes);
@@ -556,6 +563,7 @@ export function readRecoveryInstalledFile(
   if (observed.candidate) {
     const stage = observed.candidate;
     const current = inspectRecoveryInstalledFile(target, directory);
+    assertPinned(current);
     if (
       !current.target ||
       !current.target.bytes.equals(bytes) ||
@@ -574,7 +582,10 @@ export function readRecoveryInstalledFile(
     !complete.target ||
     complete.candidate ||
     complete.target.nlink !== 1 ||
-    !complete.target.bytes.equals(bytes)
+    !complete.target.bytes.equals(bytes) ||
+    (pinnedCandidate &&
+      (complete.target.dev !== pinnedCandidate.dev ||
+        complete.target.ino !== pinnedCandidate.ino))
   )
     throw Error("UNSAFE_RECOVERY_INSTALLATION_FILE");
   return bytes;
@@ -655,20 +666,8 @@ export function secureOperatorDirectory(directory: string): void {
     return;
   }
   const script =
-    "$ErrorActionPreference='Stop'; $path=$env:ZIVV_SECURE_DIRECTORY; $acl=New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true,$false); $identity=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; $rule=New-Object System.Security.AccessControl.FileSystemAccessRule($identity,'FullControl','ContainerInherit,ObjectInherit','None','Allow'); $acl.AddAccessRule($rule); [IO.Directory]::SetAccessControl($path,$acl)";
-  const result = spawnSync(
-    "powershell.exe",
-    ["-NoProfile", "-NonInteractive", "-Command", script],
-    {
-      env: { ...process.env, ZIVV_SECURE_DIRECTORY: directory },
-      encoding: "utf8",
-      windowsHide: true,
-    }
-  );
-  if (result.status !== 0)
-    throw new Error(
-      `Could not restrict the operator directory permissions: ${result.error?.message || result.stderr.trim()}`
-    );
+    "$ErrorActionPreference='Stop'; $path=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd())); $acl=New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true,$false); $identity=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; $rule=New-Object System.Security.AccessControl.FileSystemAccessRule($identity,'FullControl','ContainerInherit,ObjectInherit','None','Allow'); $acl.AddAccessRule($rule); [IO.Directory]::SetAccessControl($path,$acl)";
+  runWindowsPowerShell(script, Buffer.from(directory).toString("base64"));
 }
 
 /** Generate once; Windows keeps the working key encrypted under the current user's DPAPI. */

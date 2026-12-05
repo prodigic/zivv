@@ -29,6 +29,52 @@ subsequent resume may omit build options. Resupplying different options fails.
 An interrupted enrichment whose context has not yet been checkpointed requires
 the original options again; it cannot adopt an unbound artifact.
 
+## Rehearse the offline handoff through a real preview build
+
+From the reviewed checkout, use its supported Node and npm runtime. Run the
+opt-in rehearsal with the absolute path to the trusted npm CLI.
+
+```powershell
+npm run build:etl
+node src/test/ingestion/fixtures/friday-preview-rehearsal.mjs "$npmCli"
+```
+
+The rehearsal creates a fresh temporary checkout and a separate synthetic
+SQLite operator store, archive and encryption key. The fixture seeds configured
+venue identities from the checked-in public catalog and starts with zero shows.
+A local fixture commit uses the checked-out application and clears redirects
+whose target shows are outside the fixture. The builder installs locked public
+packages, compiles and seals the candidate for `/zivv-test/`. Separate command
+invocations inspect the retained load, freeze the edition and validate its
+preview bundle under the existing journal run ID.
+
+The test reopens the bundle and checks that its decrypted snapshot matches
+the frozen catalog, that the edition has the expected member and that the
+published cutoff is still empty. Keep the fixture and log private for review.
+A passing rehearsal covers local candidate preparation. Preview deployment,
+browser verification and scheduled Friday acceptance have their own checks.
+
+## Exercise the sealed preview in Chromium
+
+Use the private rehearsal output to supply the candidate directory and operator
+store. Copy the candidate and source identities from the successful rehearsal
+result. Use an installed Playwright Chromium.
+
+```powershell
+$env:ZIVV_RELEASE_PREVIEW_BUNDLE = $privateCandidateDirectory
+$env:ZIVV_RELEASE_PREVIEW_OPERATOR = $privateOperatorDirectory
+$env:ZIVV_RELEASE_PREVIEW_CANDIDATE = $verifiedCandidateId
+$env:ZIVV_RELEASE_PREVIEW_SOURCE = $verifiedFixtureSourceCommit
+npm run test:ingestion -- src/test/ingestion/friday-preview-browser.test.ts
+```
+
+Chromium receives the verified candidate bytes through local interception.
+Fresh and prior-cache desktop and mobile contexts must observe the exact
+candidate manifest and expected routes. Both Reddit newsletters must
+display the fixture, expose their original Markdown and pass that same text
+to the copy control. The test substitutes a private clipboard sink in the
+page. Hosted preview and production publication each retain their own checks.
+
 ## Captured inputs and trusted output
 
 Enrichment captures export configuration from the nominated Git commit, with the
