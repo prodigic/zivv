@@ -25,7 +25,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-09-08-sampa-the-great-great-american-music-hall",
-      "sourceLineNumber": 887,
+      "sourceLineNumber": 924,
       "sources": [
         {
           "canonicalUrl": null,
@@ -35,8 +35,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -48,6 +48,51 @@
       "timeBasis": "instant",
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1794017623435,
+      "venueId": 463728167,
+      "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        987188406,
+        627744172
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-09-11",
+      "dateEpochMs": 1820664000000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 987188406,
+      "id": 1209374338,
+      "isFree": false,
+      "provenanceConflicts": [],
+      "slug": "2027-09-11-windhand-the-great-american-music-hall",
+      "sourceLineNumber": 925,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:319e6caa3b0fa153",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 463728167,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1820718000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
       "venueId": 463728167,
       "venueType": "major"
     },
@@ -72,7 +117,7 @@
       "priceMin": 40,
       "provenanceConflicts": [],
       "slug": "2027-09-17-kings-of-leon-shoreline-amphitheater",
-      "sourceLineNumber": 888,
+      "sourceLineNumber": 926,
       "sources": [
         {
           "canonicalUrl": null,
@@ -82,8 +127,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1931913617,
           "session": null,
           "sourceId": "steveslist"

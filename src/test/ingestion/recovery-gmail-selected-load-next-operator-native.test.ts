@@ -1,6 +1,7 @@
 import { verifyThirdSelectedLoadCommittedRollbackContinuation } from "../../lib/ingestion/recovery-gmail-selected-load-third-committed-rollback-continuation.js";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
+import { CURRENT_STEVE_IMPORTER } from "../../lib/ingestion/steve-import-review.js";
 import { decryptLedgerSnapshot } from "../../lib/ingestion/encrypted-backup.js";
 import {
   existsSync,
@@ -592,7 +593,9 @@ async function rehearseThirdSelectedLoad(
       thirdInspection.reportSha256,
     ])
       expect(hash).toMatch(/^[a-f0-9]{64}$/);
-    expect(thirdInspection.importRunId).toMatch(/^steveslist-v6-[a-f0-9]{64}$/);
+    expect(thirdInspection.importRunId).toMatch(
+      new RegExp(`^${CURRENT_STEVE_IMPORTER}-[a-f0-9]{64}$`)
+    );
     expect(thirdInspection.runId).not.toBe(firstResult.runId);
     expect(thirdInspection.runId).not.toBe(loaded.runId);
     expect(
