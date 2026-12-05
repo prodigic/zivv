@@ -22,6 +22,7 @@ interface CityConfig {
   /** Regional newsletters need a city on every listing. */
   showCity?: boolean;
   groups?: CityConfig[];
+  weeklyShowsUrl?: string;
 }
 
 const SF_CITY: CityConfig = {
@@ -37,12 +38,14 @@ const NEARBY_CITIES: CityConfig = {
 const CITY_CONFIGS: Record<string, CityConfig> = {
   "bay-area": {
     label: "Bay Area",
+    weeklyShowsUrl: "https://list.sturgis.me/",
     match: () => true,
     showCity: true,
   },
   sf: SF_CITY,
   sfmusic: {
     label: "sfmusic",
+    weeklyShowsUrl: "https://list.sturgis.me/?region=sf",
     showCity: true,
     match: (c) => SF_CITY.match(c) || NEARBY_CITIES.match(c),
     groups: [
@@ -157,7 +160,7 @@ function sourceAttribution(
 }
 
 const INLINE_MARKDOWN_PATTERN =
-  /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|https?:\/\/[^\s]+)/g;
+  /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s]+)/g;
 
 function renderInlineMarkdown(value: string): React.ReactNode[] {
   return value
@@ -173,16 +176,17 @@ function renderInlineMarkdown(value: string): React.ReactNode[] {
       if (part.startsWith("*") && part.endsWith("*")) {
         return <em key={index}>{part.slice(1, -1)}</em>;
       }
-      if (/^https?:\/\//.test(part)) {
+      const link = part.match(/^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/);
+      if (link || /^https?:\/\//.test(part)) {
         return (
           <a
             key={index}
-            href={part}
+            href={link?.[2] ?? part}
             target="_blank"
             rel="noreferrer"
             className="text-purple-600 underline hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300"
           >
-            {part}
+            {link?.[1] ?? part}
           </a>
         );
       }
@@ -633,6 +637,18 @@ export default function NewsletterPage() {
     );
     lines.push("");
 
+    // The two Reddit digests link to the full listings instead of repeating them.
+    const sourceLine = `-- event data sourced from ${eventSourceAttribution}`;
+    if (cityConfig.weeklyShowsUrl) {
+      lines.push(
+        sourceLine,
+        "",
+        `[This week’s shows on The List](${cityConfig.weeklyShowsUrl})`,
+        ""
+      );
+      return lines.join("\n");
+    }
+
     // Section 3: All SF shows this week
     lines.push("---");
     lines.push("");
@@ -674,7 +690,7 @@ export default function NewsletterPage() {
     );
 
     lines.push("");
-    lines.push(`-- event data sourced from ${eventSourceAttribution}`);
+    lines.push(sourceLine);
     lines.push("");
 
     return lines.join("\n");
