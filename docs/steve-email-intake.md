@@ -65,7 +65,8 @@ the installation; do not bypass the directory protection.
 npm run weekly:capture-email -- --file PRIVATE_SNAPSHOT --operator-dir PRIVATE_OPERATOR_DIR --expected-edition 2026-10-16
 ```
 
-Capture defaults to evidence only. An explicit `--root CHECKOUT --through load`
+Capture defaults to evidence only when the [text archive](#text-archive) is not
+configured. An explicit `--root CHECKOUT --through load`
 continues through acquire/prepare/reconcile/load using the same receipt. The
 checkout must select the same SQLite operator directory. The supported earlier
 stops are `acquire`, `prepare` and `reconcile`. No capture flag deploys a release.
@@ -162,3 +163,35 @@ private. Portable batch recovery is still unsupported under #106; the existing
 recovery inventory refuses the new acquisition tree before archive output or
 retirement. Credentials, supervisor installation, schedule activation and full
 Friday rehearsals remain separate work.
+
+## Text archive
+
+Set `ZIVV_STEVE_ARCHIVE_DIR` to an existing, privately managed archive directory
+on the operator machine. Manual `weekly:capture-email` archives only when this
+setting is present and its exact confirmed receipt is the selected original or
+correction. The setting adds only the archive attempt; manual capture still
+stops before loading unless explicitly given `--root CHECKOUT --through load`.
+Without the setting, manual capture keeps its existing behavior. The retained
+loader independently reports a missing archive configuration. It rechecks the
+complete retained selection it used and requires that the selected receipt was
+actually attempted. Changed selection or an unattempted correction leaves the
+archive untouched.
+
+Capture and loading remain independent of the archive outcome. Check the
+`archive` status separately from the source and load results; a requested manual
+archive that needs attention makes the capture command exit with status 2 even
+if intake succeeded. Output omits private archive and audit paths. The independent
+intent and result records are in the private `steve-archive-audit-<store digest>`
+directory beside the operator store. An intent without a result, or a result
+reporting an audit-write failure, needs inspection before retrying. Earlier audit
+records are left in place; do not relocate them automatically during recovery.
+
+The archive uses retained raw evidence and the literal calendar date in the
+sender’s Date header, prefers the plain body, and removes the dashed forwarding
+footer. It refuses ambiguous sources or files, missing footers, and unrelated
+existing content. An approved correction replaces a prior date-named file in
+place only if its bytes match a known earlier receipt in the same lineage;
+otherwise the selected correction’s Date names a new file. Identical bytes are a
+successful retry. Inspect stale lock or temporary files before manual cleanup.
+The extractor can render HTML, but this does not bypass Gmail intake’s requirement
+for matching plain text. No archive action activates scheduling or publication.

@@ -121,3 +121,25 @@ yields a signed unknown observation. Future-dated coverage fails signing.
 Persist the report privately and use its exact bytes for `observationBase64`
 in the outbox input. The outbox verifies the signature and decides whether
 coverage is fresh enough to queue.
+
+## Optional verified-publication notice evidence
+
+A separate verified-release inspection prepares evidence for one success notice
+per edition. It checks the native acknowledgement at its canonical control
+ancestor, the exact candidate and its live verification, and the matching
+published cutoff and membership in the weekly ledger. The verified manifest binds the frozen weekly edition separately from the site dataset version. Current production control
+must be idle on that release. During another rollout, or after rollback or a
+newer publication, the inspector refuses to announce a stale release.
+
+The inspection returns the verified live link, exact count of additions, and
+edition-scoped deduplication key. It performs no promotion append, ledger write,
+or send. A later adapter must still attach the relevant coverage gaps and
+reconcile delivery.
+
+The optional coverage summary reads the exact retained manifest, event chunks,
+artist records and venue records listed in the verified candidate inventory.
+It counts shows without artwork, distinct artists missing a usable link or
+cited listening note, and distinct venues missing a map location. The frozen
+edition supplies membership. The summary reports counts only and ignores
+entities that appear exclusively outside that membership. Missing or changed
+artifact bytes make coverage unavailable.
