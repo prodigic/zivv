@@ -1,3 +1,17 @@
+import { readSelectedLoadEntry } from "./recovery-gmail-selected-load-physical-reader.js";
+import {
+  readSelectedLoadHistoricalPredecessor,
+  selectedLoadBackupPath,
+} from "./recovery-gmail-selected-load-historical-predecessor.js";
+import { verifySelectedNextLoadExecutionBaseline } from "./recovery-gmail-execution-baseline.js";
+import { reconstructSelectedLoadCompletionJournals } from "./recovery-gmail-selected-load-completion-intent.js";
+import { regenerateSelectedLoadCompletionPlan } from "./recovery-gmail-selected-load-completion-plan.js";
+import {
+  observeSelectedLoadCompletionIntentFile,
+  observeSelectedLoadCompletionPrefix,
+} from "./recovery-gmail-selected-load-completion-prefix.js";
+import { selectedLoadCompletionIntentFilename } from "./recovery-gmail-selected-load-paths.js";
+import { readSelectedLoadHistoryFiles } from "./recovery-gmail-selected-load-history.js";
 import { reconstructSelectedLoadIntentBaseline } from "./recovery-gmail-selected-intent-baseline.js";
 import { observeSelectedLoadIntentSuccessors } from "./recovery-gmail-selected-intent-successors.js";
 import { observeSelectedLoadPendingIntent } from "./recovery-gmail-selected-pending-intent.js";
@@ -11,9 +25,13 @@ import { observeSelectedLoadLease } from "./recovery-gmail-selected-lease-observ
 import {
   createSelectedGmailLoadEffectPlan,
   assertSelectedGmailLoadArtifact,
+  assertSelectedGmailLoadCatalog,
   selectedGmailLoadEvidence,
 } from "./recovery-gmail-selected-load-effects.js";
-import { verifySelectedLoadResumeIntent } from "./recovery-gmail-selected-resume-intent.js";
+import {
+  verifySelectedLoadResumeIntent,
+  type SelectedLoadResumeIntent,
+} from "./recovery-gmail-selected-resume-intent.js";
 import { reconstructSelectedLoadResumeJournal } from "./recovery-gmail-selected-resume-journal.js";
 import { reconstructSelectedLoadResumeInventory } from "./recovery-gmail-selected-resume-inventory.js";
 import { verifySelectedLoadExecutionBaseline } from "./recovery-gmail-execution-baseline.js";
@@ -24,7 +42,6 @@ import {
 } from "./encrypted-backup.js";
 import { ledgerDigest } from "./sqlite-store.js";
 import { parseWeeklyRunState } from "./weekly-run-state.js";
-import { lstatSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   canonicalJson,
@@ -44,7 +61,12 @@ import { validateRecoveryPreparedHostBinding } from "./recovery-host-binding.js"
 import { restoreRecoveryGmailSelectedLoadEvidence } from "./recovery-gmail-selected-load-evidence.js";
 import { proveRecoveryGmailSelectedLoadBaseline } from "./recovery-gmail-selected-load-proof.js";
 import { proveSelectedLoadJournalDelta } from "./recovery-gmail-selected-journal-delta.js";
+import { proveSelectedLoadCatalogDelta } from "./recovery-gmail-selected-catalog-delta.js";
 import { proveSelectedLoadPhysicalDelta } from "./recovery-gmail-selected-physical-delta.js";
+import {
+  observeSelectedLoadAdmissionTail,
+  type SelectedLoadAdmissionTail,
+} from "./recovery-gmail-selected-load-admission-tail.js";
 import { sha256 } from "./steve-preflight.js";
 
 export interface SelectedLoadInterruptionEvidence {
@@ -54,7 +76,8 @@ export interface SelectedLoadInterruptionEvidence {
       | "unchanged"
       | "committed"
       | "completed"
-      | "pending-intent";
+      | "pending-intent"
+      | "completion-pending";
     runId: string;
     journalSha256: string;
     inventorySha256: string;
@@ -70,6 +93,12 @@ export interface SelectedLoadInterruptionEvidence {
   physicalSnapshotSha256: string;
   executionBaseline: Buffer;
   completedResultSha256?: string;
+  completedHistoryManifestSha256?: string;
+  completionPending?: {
+    intent: ReturnType<typeof observeSelectedLoadCompletionIntentFile>;
+    plan: ReturnType<typeof regenerateSelectedLoadCompletionPlan>;
+    prefix: ReturnType<typeof observeSelectedLoadCompletionPrefix>;
+  };
   pendingIntentSha256?: string;
   raw: Buffer;
   observedEntries: RecoveryRuntimeEntry[];
@@ -90,7 +119,9 @@ export interface SelectedLoadInterruptionEvidence {
 /** Strict, read-only observation of a first-attempt commit gap. No handles,
  * key, mutation authority or resumability claim are returned. */
 export function readSelectedLoadInterruptionEvidence(
-  supplied: RecoveryGmailSelectedLoadFrameInput
+  supplied: RecoveryGmailSelectedLoadFrameInput,
+  nextAdmission?: SelectedLoadAdmissionTail,
+  nextExecutionBaseline?: Buffer
 ): SelectedLoadInterruptionEvidence {
   const wire = encodeRecoveryGmailSelectedLoadFrame(supplied),
     input = decodeRecoveryGmailSelectedLoadFrame(wire);
@@ -102,29 +133,28 @@ export function readSelectedLoadInterruptionEvidence(
       opened = openPreparedRuntimeForAdmission(runtime),
       root = resolve(runtime.destination);
     opened.assertRuntime();
-    const entries = opened.inventoryGmailSelectedLoadExecution(),
-      entriesByPath = new Map(entries.map((entry) => [entry.path, entry]));
+    const allEntries = opened.inventoryGmailSelectedLoadExecution();
+    const nextExecution = nextExecutionBaseline
+      ? verifySelectedNextLoadExecutionBaseline(
+          nextExecutionBaseline,
+          input.recoveryKey
+        )
+      : undefined;
+    if (
+      nextExecution &&
+      (!nextAdmission ||
+        nextExecution.admissionSha256 !== sha256(nextAdmission.bytes))
+    )
+      return fail();
+    const effectiveEntries = nextExecution?.entries ?? allEntries;
+    const entries = nextAdmission
+      ? observeSelectedLoadAdmissionTail(root, effectiveEntries, nextAdmission)
+          .predecessorEntries
+      : effectiveEntries;
+    const entriesByPath = new Map(entries.map((entry) => [entry.path, entry]));
     if (entriesByPath.size !== entries.length) return fail();
-    const read = (path: string, limit: number): Buffer => {
-      const entry = entriesByPath.get(path);
-      if (!entry || entry.kind !== "file" || entry.size > limit) return fail();
-      const full = join(root, path),
-        before = lstatSync(full);
-      if (!before.isFile() || before.isSymbolicLink() || before.nlink !== 1)
-        return fail();
-      const bytes = readFileSync(full),
-        after = lstatSync(full);
-      if (
-        before.dev !== after.dev ||
-        before.ino !== after.ino ||
-        before.size !== after.size ||
-        after.nlink !== 1 ||
-        bytes.length !== entry.size ||
-        sha256(bytes) !== entry.sha256
-      )
-        return fail();
-      return bytes;
-    };
+    const read = (path: string, limit: number) =>
+      readSelectedLoadEntry(root, entriesByPath.get(path), limit);
     const loadNames = entries.filter(
       (entry) =>
         entry.kind === "directory" &&
@@ -251,12 +281,26 @@ export function readSelectedLoadInterruptionEvidence(
         load + "/execution-baseline.json",
         32 * 1024 * 1024
       );
-    const catalog = readCanonicalSqliteLedgerReadOnly(
-        join(root, "operator/ledger.sqlite")
-      ),
-      journal = readWeeklyJournalRecoverySnapshotReadOnly(
-        join(root, "operator/weekly-runs.sqlite")
-      );
+    const historical = nextExecution
+      ? readSelectedLoadHistoricalPredecessor({
+          root,
+          loadPath: load,
+          admission,
+          executionBaseline,
+          nextExecution,
+          entries,
+          read,
+          key: input.recoveryKey,
+        })
+      : undefined;
+    const catalog =
+        historical?.catalog ??
+        readCanonicalSqliteLedgerReadOnly(join(root, "operator/ledger.sqlite")),
+      journal =
+        historical?.journal ??
+        readWeeklyJournalRecoverySnapshotReadOnly(
+          join(root, "operator/weekly-runs.sqlite")
+        );
     const common = {
       baseline,
       executionBaseline,
@@ -271,7 +315,7 @@ export function readSelectedLoadInterruptionEvidence(
     const key =
       "operator/" +
       (process.platform === "win32" ? "backup-key.dpapi" : "backup-key.bin");
-    const snapshot = "checkout/data/ingestion/backups/ledger.snapshot.enc";
+    const snapshot = selectedLoadBackupPath;
     const plan = createSelectedGmailLoadEffectPlan(
       opened.checkpoint,
       proof,
@@ -284,7 +328,9 @@ export function readSelectedLoadInterruptionEvidence(
     const changedFiles = {
       ...(entriesByPath.has(key) ? { key: read(key, 16384) } : {}),
       ...(entriesByPath.has(snapshot)
-        ? { snapshot: read(snapshot, 512 * 1024 * 1024) }
+        ? {
+            snapshot: historical?.snapshot ?? read(snapshot, 512 * 1024 * 1024),
+          }
         : {}),
       ...(entriesByPath.has(report)
         ? { report: read(report, 64 * 1024 * 1024) }
@@ -292,7 +338,18 @@ export function readSelectedLoadInterruptionEvidence(
     };
     const resultPath = load + "/load-result.json";
     const intentPath = load + "/resume-intent.json";
-    const hasResult = entriesByPath.has(resultPath);
+    const resultStage = resultPath + "-stage";
+    const completionPath = load + "/" + selectedLoadCompletionIntentFilename;
+    const hasCompletionIntent = entries.some((entry) =>
+      entry.path.startsWith(completionPath)
+    );
+    const resultTargetPresent = entriesByPath.has(resultPath);
+    const interruptedCompletion =
+      hasCompletionIntent &&
+      (!resultTargetPresent ||
+        entries.some((entry) => entry.path.startsWith(resultStage + "/")));
+    const hasResult = resultTargetPresent || interruptedCompletion;
+    let completionPending: SelectedLoadInterruptionEvidence["completionPending"];
     let priorJournal = journal;
     let priorEntries = entries;
     let stagedSnapshotPaths: string[] = [];
@@ -300,6 +357,7 @@ export function readSelectedLoadInterruptionEvidence(
       | { path: string; bytes: Buffer; dev: number; ino: number }
       | undefined;
     let completedResultSha256: string | undefined;
+    let completedHistoryManifestSha256: string | undefined;
     let priorSnapshot: Buffer | undefined;
     let pendingIntentSha256: string | undefined;
     let pendingSuccessorCount: number | undefined;
@@ -311,56 +369,340 @@ export function readSelectedLoadInterruptionEvidence(
       | undefined;
     let stagedChunkCount = 0;
     let stagedChunkPartial = false;
-    if (hasResult) {
-      const intent = verifySelectedLoadResumeIntent(
-        read(intentPath, 65536),
-        input.recoveryKey
-      );
-      if (
-        intent.admissionSha256 !== common.admissionSha256 ||
-        intent.executionBaselineSha256 !== sha256(executionBaseline) ||
-        intent.ledgerRevision !== ledgerDigest(catalog.ledger) ||
-        intent.generation !== catalog.generation
-      )
-        return fail();
-      const completedJournal = observeSelectedLoadCompletedJournal(
-        journal,
-        intent
-      );
-      priorJournal = reconstructSelectedLoadResumeJournal({
-        completedJournal: completedJournal.releasedJournal,
-        intent,
-        runId,
-      });
-      const execution = verifySelectedLoadExecutionBaseline(
-        executionBaseline,
-        input.recoveryKey
-      );
-      if (intent.snapshotEvidence)
-        priorSnapshot = restoreResumeSnapshot(
-          intent.snapshotEvidence,
-          intent.snapshotEvidence.chunks.map(({ index }) =>
-            read(
-              load +
-                "/resume-snapshot-" +
-                String(index).padStart(3, "0") +
-                ".bin",
-              4 * 1024 * 1024
+    const intentStage = intentPath + "-stage";
+    const restoreIntentSnapshot = (intent: SelectedLoadResumeIntent) =>
+      intent.snapshotEvidence
+        ? restoreResumeSnapshot(
+            intent.snapshotEvidence,
+            intent.snapshotEvidence.chunks.map(({ index }) =>
+              read(
+                load +
+                  "/resume-snapshot-" +
+                  String(index).padStart(3, "0") +
+                  ".bin",
+                4 * 1024 * 1024
+              )
             )
           )
-        );
-      priorEntries = reconstructSelectedLoadResumeInventory({
-        completedEntries: entries,
-        originalEntries: execution.entries,
-        preResumeSnapshot: priorSnapshot,
-        intent,
-        runId,
-        reportPath: report,
+        : undefined;
+    const assertCommittedRollback = (intent: SelectedLoadResumeIntent) => {
+      const original = proveSelectedLoadCatalogDelta({
+        ...common,
+        observedGeneration: intent.generation,
+        observedLedger: checkpoint.ledger,
       });
+      if (
+        original.disposition !== "unchanged" ||
+        original.ledgerRevision !== intent.ledgerRevision ||
+        catalog.generation !== intent.generation + 1
+      )
+        return fail();
+      assertSelectedGmailLoadCatalog(
+        plan,
+        checkpoint.ledger,
+        catalog.ledger,
+        intent.startedAtEpochMs
+      );
+    };
+    if (hasResult) {
+      const historyPrefix = load + "/history-";
+      const withHistory = entries.some((entry) =>
+        entry.path.startsWith(historyPrefix)
+      );
+      const completedEntries = entries.filter(
+        (entry) =>
+          !entry.path.startsWith(historyPrefix) &&
+          !entry.path.startsWith(completionPath)
+      );
+      const historyIdentity = {
+        runId,
+        admissionSha256: common.admissionSha256,
+        executionBaselineSha256: sha256(executionBaseline),
+        priorFamilySha256: sha256(canonicalJson([])),
+        ledgerRevision: ledgerDigest(catalog.ledger),
+        generation: catalog.generation,
+      };
+      const completion = hasCompletionIntent
+        ? observeSelectedLoadCompletionIntentFile({
+            destination: root,
+            entries,
+            identity: historyIdentity,
+            key: input.recoveryKey,
+          })
+        : undefined;
+      if (
+        completion &&
+        !interruptedCompletion &&
+        completion.state !== "settled"
+      )
+        return fail();
       const finalJournal = validateWeeklyJournalRecoverySnapshot(journal);
       const selected = finalJournal.runState.find((row) => row.id === runId);
       if (!selected) return fail();
       const state = parseWeeklyRunState(JSON.parse(selected.payload));
+      const hasResume = entries.some(
+        (entry) =>
+          entry.path === intentPath ||
+          entry.path === intentStage ||
+          entry.path.startsWith(intentStage + "/") ||
+          entry.path.startsWith(load + "/resume-")
+      );
+      const successors = hasResume
+        ? observeSelectedLoadIntentSuccessors({
+            destination: root,
+            loadPath: load,
+            entries: completedEntries,
+            initial: read(intentPath, 65536),
+            key: input.recoveryKey,
+            initialSettled: true,
+          })
+        : undefined;
+      if (
+        successors &&
+        (!successors.lastSettled ||
+          (successors.successorCount && !successors.latestV2Successor))
+      )
+        return fail();
+      let resultBytes: Buffer;
+      let history: ReturnType<typeof readSelectedLoadHistoryFiles> | undefined;
+      if (interruptedCompletion) {
+        if (!completion || !changedFiles.snapshot) return fail();
+        const regenerated = regenerateSelectedLoadCompletionPlan({
+          intent: completion.fields,
+          observedJournal: journal,
+          encryptedCatalog: changedFiles.snapshot,
+          entries,
+          runStateSha256: sha256(canonicalJson(state)),
+          reportSha256: plan.receipt.reportSha256,
+          ...(successors?.latestV2Successor
+            ? { successorSha256: successors.latestV2Successor.successorSha256 }
+            : {}),
+          key: input.recoveryKey,
+        });
+        const prefix = observeSelectedLoadCompletionPrefix({
+          destination: root,
+          runId,
+          entries,
+          files: regenerated.files,
+          result: regenerated.result,
+        });
+        if (
+          completion.state !== "settled" &&
+          (prefix.settledCount !== 0 || prefix.next?.state !== "absent")
+        )
+          return fail();
+        if (!prefix.next) return fail();
+        completionPending = { intent: completion, plan: regenerated, prefix };
+        resultBytes = regenerated.result;
+        history = {
+          manifestSha256: completion.fields.historyManifestSha256,
+          parts: {
+            encryptedCatalog: changedFiles.snapshot,
+            guardedJournal: regenerated.guardedJournal,
+            inventory: Buffer.from(canonicalJson(regenerated.inventory) + "\n"),
+          },
+          loadAllowed: false,
+        };
+      } else {
+        resultBytes = read(resultPath, 65536);
+        if (
+          completion &&
+          completion.fields.resultSha256 !== sha256(resultBytes)
+        )
+          return fail();
+        history = withHistory
+          ? readSelectedLoadHistoryFiles({
+              loadPath: load,
+              entries,
+              read,
+              identity: historyIdentity,
+              key: input.recoveryKey,
+            })
+          : undefined;
+      }
+      if (
+        completion &&
+        (!history ||
+          completion.fields.historyManifestSha256 !== history.manifestSha256)
+      )
+        return fail();
+      let historyOwner:
+        | ReturnType<
+            typeof validateWeeklyJournalRecoverySnapshot
+          >["ownership"][number]
+        | undefined;
+      let historyInventory: RecoveryRuntimeEntry[] | undefined;
+      let historyReleasedJournal: Buffer | undefined;
+      if (history) {
+        if (
+          !changedFiles.snapshot?.equals(history.parts.encryptedCatalog) ||
+          (!completionPending &&
+            entriesByPath.get(resultStage)?.kind !== "directory")
+        )
+          return fail();
+        const projected =
+          completionPending?.plan.inventory ??
+          completedEntries.filter((entry) => entry.path !== resultPath);
+        const withoutStage = projected.filter(
+          (entry) => entry.path !== resultStage
+        );
+        if (
+          history.parts.inventory.equals(
+            Buffer.from(canonicalJson(projected) + "\n")
+          )
+        )
+          historyInventory = projected;
+        else if (
+          history.parts.inventory.equals(
+            Buffer.from(canonicalJson(withoutStage) + "\n")
+          )
+        )
+          historyInventory = withoutStage;
+        else return fail();
+        const retained = validateWeeklyJournalRecoverySnapshot(
+          history.parts.guardedJournal
+        );
+        historyOwner = retained.ownership.find(
+          (row) => row.scope === "prodigic/zivv/production"
+        );
+        if (!historyOwner || historyOwner.expiresAtEpochMs <= 0) return fail();
+        const currentOwner = validateWeeklyJournalRecoverySnapshot(
+          journal
+        ).ownership.find((row) => row.scope === historyOwner!.scope);
+        if (
+          currentOwner &&
+          observeSelectedLoadLease(currentOwner.expiresAtEpochMs).status ===
+            "active"
+        )
+          throw Error("RECOVERY_GMAIL_SELECTED_LOAD_LEASE_ACTIVE");
+        const { digest: _digest, ...body } = retained;
+        const released = {
+          ...body,
+          ownership: body.ownership.map((row) =>
+            row.scope === historyOwner!.scope
+              ? { ...row, expiresAtEpochMs: 0 }
+              : row
+          ),
+        };
+        const releasedBytes = Buffer.from(
+          canonicalJson({
+            ...released,
+            digest: sha256(canonicalJson(released)),
+          }) + "\n"
+        );
+        if (
+          !releasedBytes.equals(journal) &&
+          (!history.parts.guardedJournal.equals(journal) ||
+            observeSelectedLoadLease(historyOwner.expiresAtEpochMs).status !==
+              "expired")
+        )
+          return fail();
+        historyReleasedJournal = releasedBytes;
+        if (completion) {
+          const journals = reconstructSelectedLoadCompletionJournals(
+            journal,
+            completion.fields
+          );
+          if (
+            !journals.guardedJournal.equals(history.parts.guardedJournal) ||
+            !journals.releasedJournal.equals(releasedBytes)
+          )
+            return fail();
+        }
+      }
+      let successorSha256: string | undefined;
+      let guardedJournalSha256: string | null;
+      let releasedJournal: Buffer;
+      if (
+        !hasResume &&
+        history &&
+        historyInventory &&
+        historyOwner &&
+        historyReleasedJournal
+      ) {
+        const execution = verifySelectedLoadExecutionBaseline(
+          executionBaseline,
+          input.recoveryKey
+        );
+        if (
+          historyOwner.expiresAtEpochMs < execution.startedAtEpochMs ||
+          historyOwner.expiresAtEpochMs > execution.startedAtEpochMs + 180000
+        )
+          return fail();
+        priorEntries = historyInventory;
+        priorJournal = history.parts.guardedJournal;
+        priorSnapshot = history.parts.encryptedCatalog;
+        guardedJournalSha256 = sha256(priorJournal);
+        releasedJournal = historyReleasedJournal;
+      } else {
+        const intent = verifySelectedLoadResumeIntent(
+          read(intentPath, 65536),
+          input.recoveryKey
+        );
+        if (
+          intent.admissionSha256 !== common.admissionSha256 ||
+          intent.executionBaselineSha256 !== sha256(executionBaseline)
+        )
+          return fail();
+        if (intent.version === 3) {
+          assertCommittedRollback(intent);
+        } else if (
+          intent.ledgerRevision !== ledgerDigest(catalog.ledger) ||
+          intent.generation !== catalog.generation
+        )
+          return fail();
+        if (!successors) return fail();
+        const completedSuccessors = successors;
+        const effective = completedSuccessors.latestV2Successor ?? intent;
+        const completedJournal = observeSelectedLoadCompletedJournal(
+          journal,
+          effective
+        );
+        if (
+          historyOwner &&
+          (historyOwner.owner !== effective.owner ||
+            historyOwner.fence !== effective.fence ||
+            historyOwner.expiresAtEpochMs < effective.startedAtEpochMs ||
+            historyOwner.expiresAtEpochMs > effective.deadlineEpochMs)
+        )
+          return fail();
+        guardedJournalSha256 = history
+          ? sha256(history.parts.guardedJournal)
+          : completedJournal.guardedJournalSha256;
+        releasedJournal = completedJournal.releasedJournal;
+        successorSha256 =
+          completedSuccessors.latestV2Successor?.successorSha256;
+        const preEffectiveJournal = reconstructSelectedLoadResumeJournal({
+          completedJournal: completedJournal.releasedJournal,
+          intent: effective,
+          runId,
+        });
+        priorJournal = reconstructSelectedLoadIntentBaseline({
+          observedJournal: preEffectiveJournal,
+          initial: intent,
+          latest: completedSuccessors.latestV2Successor,
+        }).baselineJournal;
+        const execution = verifySelectedLoadExecutionBaseline(
+          executionBaseline,
+          input.recoveryKey
+        );
+        priorSnapshot = restoreIntentSnapshot(intent);
+        priorEntries = reconstructSelectedLoadResumeInventory({
+          observedEntries: (
+            completionPending?.plan.inventory ?? completedEntries
+          ).filter(
+            (entry) => !completedSuccessors.successorPaths.includes(entry.path)
+          ),
+          ...(completionPending
+            ? { outcome: "completion-staging" as const }
+            : {}),
+          originalEntries: execution.entries,
+          preResumeSnapshot: priorSnapshot,
+          intent,
+          runId,
+          reportPath: report,
+        });
+      }
       const loadState = state.stages.find((stage) => stage.stage === "load");
       if (
         !loadState ||
@@ -402,7 +744,7 @@ export function readSelectedLoadInterruptionEvidence(
       )
         return fail();
       const resultProof = verifySelectedLoadResult(
-        read(resultPath, 65536),
+        resultBytes,
         input.recoveryKey,
         {
           admissionSha256: common.admissionSha256,
@@ -410,37 +752,29 @@ export function readSelectedLoadInterruptionEvidence(
           runId,
           ledgerRevision: ledgerDigest(catalog.ledger),
           generation: catalog.generation,
-          journalSha256: sha256(completedJournal.releasedJournal),
+          journalSha256: sha256(releasedJournal),
           runStateSha256: sha256(canonicalJson(state)),
           reportSha256: plan.receipt.reportSha256,
+          ...(successorSha256 ? { successorSha256 } : {}),
+          ...(history && guardedJournalSha256
+            ? {
+                historyManifestSha256: history.manifestSha256,
+                guardedJournalSha256,
+              }
+            : {}),
         }
       );
       if (
-        completedJournal.guardedJournalSha256 &&
-        completedJournal.guardedJournalSha256 !==
-          resultProof.guardedJournalSha256
+        guardedJournalSha256 &&
+        guardedJournalSha256 !== resultProof.guardedJournalSha256
       )
         return fail();
-      completedResultSha256 = resultProof.resultSha256;
+      if (!completionPending) {
+        completedResultSha256 = resultProof.resultSha256;
+        if (guardedJournalSha256)
+          completedHistoryManifestSha256 = history?.manifestSha256;
+      }
     }
-    if (
-      !hasResult &&
-      entries.some((entry) => entry.path.startsWith(load + "/resume-snapshot-"))
-    ) {
-      if (!changedFiles.snapshot) return fail();
-      const staged = observeSelectedLoadStagedSnapshot({
-        destination: root,
-        loadPath: load,
-        snapshot: changedFiles.snapshot,
-        entries,
-      });
-      priorEntries = staged.entries;
-      stagedSnapshotPaths = staged.stagedPaths;
-      stagedChunkCount = staged.completeChunks;
-      stagedChunkPartial = staged.partial;
-      incompleteSnapshotCandidate = staged.incompleteCandidate;
-    }
-    const intentStage = intentPath + "-stage";
     const hasIntentEvidence =
       !hasResult &&
       entries.some(
@@ -449,30 +783,63 @@ export function readSelectedLoadInterruptionEvidence(
           entry.path === intentStage ||
           entry.path.startsWith(intentStage + "/")
       );
-    if (hasIntentEvidence) {
+    const installed = hasIntentEvidence
+      ? inspectRecoveryInstalledFile(
+          join(root, intentPath),
+          join(root, intentStage),
+          65536
+        )
+      : undefined;
+    const initialBytes =
+      installed?.target?.bytes ?? installed?.candidate?.bytes;
+    const initial = initialBytes
+      ? verifySelectedLoadResumeIntent(initialBytes, input.recoveryKey)
+      : undefined;
+    if (hasIntentEvidence && !initial) return fail();
+    const settled = !!installed?.target && !installed.candidate;
+    const committedRollback =
+      initial?.version === 3 && catalog.generation === 2;
+    if (committedRollback) {
+      if (!settled) return fail();
+      assertCommittedRollback(initial);
+      priorSnapshot = restoreIntentSnapshot(initial);
+      if (
+        !priorSnapshot ||
+        canonicalJson(
+          decryptLedgerSnapshot(priorSnapshot, input.recoveryKey)
+        ) !== canonicalJson(checkpoint.ledger)
+      )
+        return fail();
+    }
+    const pendingSnapshot = committedRollback
+      ? priorSnapshot
+      : changedFiles.snapshot;
+    if (
+      !hasResult &&
+      entries.some((entry) => entry.path.startsWith(load + "/resume-snapshot-"))
+    ) {
+      if (!pendingSnapshot) return fail();
+      const staged = observeSelectedLoadStagedSnapshot({
+        destination: root,
+        loadPath: load,
+        snapshot: pendingSnapshot,
+        entries,
+      });
+      priorEntries = staged.entries;
+      stagedSnapshotPaths = staged.stagedPaths;
+      stagedChunkCount = staged.completeChunks;
+      stagedChunkPartial = staged.partial;
+      incompleteSnapshotCandidate = staged.incompleteCandidate;
+    }
+    if (initial && initialBytes) {
       if (stagedChunkPartial) return fail();
-      const prior = priorEntries.filter(
+      let prior = priorEntries.filter(
         (entry) =>
           entry.path !== intentPath &&
           entry.path !== intentStage &&
           !entry.path.startsWith(intentStage + "/") &&
           !entry.path.startsWith(load + "/resume-successor-")
       );
-      // Authenticate the initial installed bytes before using its hashes. The
-      // pending observer below independently closes and rechecks this family.
-      const installed = inspectRecoveryInstalledFile(
-        join(root, intentPath),
-        join(root, intentStage),
-        65536
-      );
-      const initialBytes =
-        installed.target?.bytes ?? installed.candidate?.bytes;
-      if (!initialBytes) return fail();
-      const initial = verifySelectedLoadResumeIntent(
-        initialBytes,
-        input.recoveryKey
-      );
-      const settled = !!installed.target && !installed.candidate;
       const successors = observeSelectedLoadIntentSuccessors({
         destination: root,
         loadPath: load,
@@ -487,6 +854,44 @@ export function readSelectedLoadInterruptionEvidence(
         latest: successors.latestV2Successor,
       });
       if (baselineJournal.acquired && !successors.lastSettled) return fail();
+      if (committedRollback) {
+        if (
+          !successors.lastSettled ||
+          (!baselineJournal.acquired && !successors.latestV2Successor)
+        )
+          return fail();
+        const state = validateWeeklyJournalRecoverySnapshot(journal);
+        const currentRun = state.runState.find((row) => row.id === runId);
+        if (
+          !currentRun ||
+          parseWeeklyRunState(JSON.parse(currentRun.payload)).stages[3]
+            ?.status !== "running" ||
+          state.stageArtifacts.some(
+            (item) => item.runId === runId && item.stage === "load"
+          )
+        )
+          return fail();
+        proveSelectedLoadPhysicalDelta({
+          ...common,
+          observedEntries: prior,
+          changedFiles,
+        });
+        const execution = verifySelectedLoadExecutionBaseline(
+          executionBaseline,
+          input.recoveryKey
+        );
+        prior = reconstructSelectedLoadResumeInventory({
+          observedEntries: entries.filter(
+            (entry) => !successors.successorPaths.includes(entry.path)
+          ),
+          originalEntries: execution.entries,
+          preResumeSnapshot: priorSnapshot,
+          intent: initial,
+          runId,
+          reportPath: report,
+          outcome: "committed-pending",
+        });
+      }
       const pending = observeSelectedLoadPendingIntent({
         destination: root,
         loadPath: load,
@@ -496,9 +901,11 @@ export function readSelectedLoadInterruptionEvidence(
         previousOwner: initial.previousOwner,
         admissionSha256: common.admissionSha256,
         executionBaselineSha256: sha256(executionBaseline),
-        ledgerRevision: ledgerDigest(catalog.ledger),
-        generation: catalog.generation,
-        snapshot: changedFiles.snapshot,
+        ledgerRevision: committedRollback
+          ? ledgerDigest(checkpoint.ledger)
+          : ledgerDigest(catalog.ledger),
+        generation: committedRollback ? 1 : catalog.generation,
+        snapshot: pendingSnapshot,
         key: input.recoveryKey,
       });
       if (
@@ -523,7 +930,7 @@ export function readSelectedLoadInterruptionEvidence(
       observedEntries: priorEntries,
       changedFiles: {
         ...changedFiles,
-        ...(hasResult ? { snapshot: priorSnapshot } : {}),
+        ...(hasResult || committedRollback ? { snapshot: priorSnapshot } : {}),
       },
     });
     if (
@@ -532,19 +939,20 @@ export function readSelectedLoadInterruptionEvidence(
     )
       return fail();
     const inventory = opened.inventoryGmailSelectedLoadExecution();
+    if (canonicalJson(allEntries) !== canonicalJson(inventory)) return fail();
     if (
-      canonicalJson(entries) !== canonicalJson(inventory) ||
-      canonicalJson(catalog) !==
+      !historical &&
+      (canonicalJson(catalog) !==
         canonicalJson(
           readCanonicalSqliteLedgerReadOnly(
             join(root, "operator/ledger.sqlite")
           )
         ) ||
-      !journal.equals(
-        readWeeklyJournalRecoverySnapshotReadOnly(
-          join(root, "operator/weekly-runs.sqlite")
-        )
-      )
+        !journal.equals(
+          readWeeklyJournalRecoverySnapshotReadOnly(
+            join(root, "operator/weekly-runs.sqlite")
+          )
+        ))
     )
       return fail();
     const owner = validateWeeklyJournalRecoverySnapshot(journal).ownership.find(
@@ -554,11 +962,13 @@ export function readSelectedLoadInterruptionEvidence(
     const lease = observeSelectedLoadLease(owner.expiresAtEpochMs);
     return {
       report: {
-        status: hasResult
-          ? ("completed" as const)
-          : pendingIntentSha256
-            ? ("pending-intent" as const)
-            : j.status,
+        status: completionPending
+          ? ("completion-pending" as const)
+          : hasResult
+            ? ("completed" as const)
+            : pendingIntentSha256
+              ? ("pending-intent" as const)
+              : j.status,
         runId: j.runId ?? runId,
         journalSha256:
           hasResult || pendingIntentSha256 ? sha256(journal) : j.journalSha256,
@@ -584,10 +994,14 @@ export function readSelectedLoadInterruptionEvidence(
       physicalSnapshotSha256: restored.physicalSnapshotSha256,
       executionBaseline,
       ...(completedResultSha256 ? { completedResultSha256 } : {}),
+      ...(completedHistoryManifestSha256
+        ? { completedHistoryManifestSha256 }
+        : {}),
+      ...(completionPending ? { completionPending } : {}),
       ...(pendingIntentSha256 ? { pendingIntentSha256 } : {}),
       raw,
       observedEntries: priorEntries,
-      physicalEntries: entries,
+      physicalEntries: effectiveEntries,
       ...(pendingIntent ? { pendingIntent } : {}),
       ...(pendingSuccessors ? { pendingSuccessors } : {}),
       stagedSnapshotPaths,

@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import PostalMime, { addressParser, type Header } from "postal-mime";
 import { canonicalJson } from "./sqlite-store.js";
 import { sha256 } from "./steve-preflight.js";
-import { localDateStartEpochMs } from "./weekly.js";
+import { fridayDeliveryTimes, localDateStartEpochMs } from "./weekly.js";
 import {
   secureOperatorDirectory,
   writeDurableFile,
@@ -18,6 +18,7 @@ import {
   readWeeklyJournalRecoverySnapshotReadOnly,
   validateWeeklyJournalRecoverySnapshot,
   WeeklyRunJournal,
+  type WeeklyJournalRecoverySnapshot,
   type WeeklyRunLease,
 } from "./weekly-run-journal.js";
 import { assertOperatorInstallationWritable } from "./operator-installation.js";
@@ -322,11 +323,7 @@ function edition(text: string): string {
     fail("INVALID_STEVE_EDITION");
   return date;
 }
-function mondayAfter(friday: string): number {
-  const date = new Date(friday + "T12:00:00Z");
-  date.setUTCDate(date.getUTCDate() + 3);
-  return localDateStartEpochMs(date.toISOString().slice(0, 10));
-}
+
 function parseReceipt(bytes: Buffer): SteveEmailReceipt {
   const value = JSON.parse(bytes.toString("utf8")) as SteveEmailReceipt;
   same(
@@ -525,12 +522,22 @@ function bodyReceipt(
   };
 }
 
-/** Read and validate retained Steve email source bodies without opening a journal writer. */
-export function listRetainedSteveEmailSources(input: {
+interface RetainedSteveEmailQuery {
   operatorDirectory: string;
   accountId: string;
   expectedEditionId: string;
-}): Array<{ receipt: SteveEmailReceipt; source: Buffer }> {
+}
+
+/** Read and validate retained Steve email source bodies without opening a journal writer. */
+export function listRetainedSteveEmailSources(input: RetainedSteveEmailQuery) {
+  return readRetainedSteveEmailState(input).sources;
+}
+
+/** Return validated sources and the exact journal snapshot used to read them. */
+export function readRetainedSteveEmailState(input: RetainedSteveEmailQuery): {
+  sources: Array<{ receipt: SteveEmailReceipt; source: Buffer }>;
+  snapshot: WeeklyJournalRecoverySnapshot | null;
+} {
   try {
     const operatorDirectory = resolve(input.operatorDirectory);
     if (
@@ -564,7 +571,7 @@ export function listRetainedSteveEmailSources(input: {
         (existsSync(intakeRoot) && readdirSync(intakeRoot).length > 0)
       )
         fail("PENDING_STEVE_EMAIL_INTAKE");
-      return [];
+      return { sources: [], snapshot: null };
     }
     const snapshot = validateWeeklyJournalRecoverySnapshot(
       readWeeklyJournalRecoverySnapshotReadOnly(journalPath)
@@ -711,12 +718,13 @@ export function listRetainedSteveEmailSources(input: {
           fail("PENDING_STEVE_EMAIL_INTAKE");
       }
     }
-    return result.sort(
+    result.sort(
       (left, right) =>
         left.receipt.firstObservedAtEpochMs -
           right.receipt.firstObservedAtEpochMs ||
         left.receipt.receiptId.localeCompare(right.receipt.receiptId)
     );
+    return { sources: result, snapshot };
   } catch (error) {
     if (error instanceof SteveEmailIntakeError) throw error;
     fail("PENDING_STEVE_EMAIL_INTAKE");
@@ -1049,7 +1057,7 @@ export async function captureSteveEmail(input: {
       receipt = parseReceipt(receiptBytes);
     } else {
       const admittedAt = Date.now();
-      if (admittedAt >= mondayAfter(editionId))
+      if (admittedAt >= fridayDeliveryTimes(editionId).newSourceReviewAtEpochMs)
         fail("SOURCE_WINDOW_REQUIRES_REVIEW");
       const siblings = prior.filter((r) => r.editionId === editionId);
       if (correctionOf) {

@@ -41,8 +41,15 @@ import {
   validateWeeklyJournalRecoverySnapshot,
 } from "../../lib/ingestion/weekly-run-journal.js";
 import { proveSelectedLoadJournalDelta } from "../../lib/ingestion/recovery-gmail-selected-journal-delta.js";
-vi.setConfig({ testTimeout: 900000 });
-it.each(["intent-linked", "lease-acquired"] as const)(
+vi.setConfig({ testTimeout: 1200000 });
+const interruptionPoints = [
+  "intent-linked",
+  "lease-acquired",
+  "lease-acquired-twice",
+  "successor-linked",
+  "successor-staged",
+] as const;
+it.each(interruptionPoints)(
   "observes retry worker death at %s",
   async (point) => {
     const fixture = await createRecoveryGmailCaptureRuntimeFixture({
@@ -266,7 +273,11 @@ it.each(["intent-linked", "lease-acquired"] as const)(
       }
 
       const resumedScript = `try{const m=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(framing)});const chunks=[];for await(const c of process.stdin)chunks.push(c);const result=await m.resumeRecoveredGmailSelectedLoad(f.decodeRecoveryGmailSelectedLoadFrame(Buffer.concat(chunks)));console.log(JSON.stringify(result));}catch(e){const code=e instanceof Error&&/^[A-Z0-9_]{1,80}$/.test(e.message)?e.message:"NATIVE_RESUME_ERROR";console.error(code);process.exitCode=1;}`;
-      const resume = async (killAtResult = false, killAtChunk = false) => {
+      const resume = async (
+        killAtResult = false,
+        killAtChunk = false,
+        successorPause = false
+      ) => {
         const child = spawn(
           process.execPath,
           [
@@ -282,7 +293,7 @@ it.each(["intent-linked", "lease-acquired"] as const)(
                   )
                   .replace(
                     "f.decodeRecoveryGmailSelectedLoadFrame(Buffer.concat(chunks)))",
-                    `f.decodeRecoveryGmailSelectedLoadFrame(Buffer.concat(chunks)), '${point}')`
+                    `f.decodeRecoveryGmailSelectedLoadFrame(Buffer.concat(chunks)), '${successorPause ? (point === "successor-staged" ? "successor-flushed" : "successor-linked") : point === "lease-acquired-twice" || point === "successor-linked" || point === "successor-staged" ? "lease-acquired" : point}')`
                   )
               : resumedScript,
           ],
@@ -302,9 +313,13 @@ it.each(["intent-linked", "lease-acquired"] as const)(
           if (
             killAtChunk &&
             stdout.includes(
-              point === "intent-linked"
-                ? "SELECTED_LOAD_TEST_INTENT_LINKED"
-                : "SELECTED_LOAD_TEST_LEASE_ACQUIRED"
+              successorPause
+                ? point === "successor-staged"
+                  ? "SELECTED_LOAD_TEST_SUCCESSOR_FLUSHED"
+                  : "SELECTED_LOAD_TEST_SUCCESSOR_LINKED"
+                : point === "intent-linked"
+                  ? "SELECTED_LOAD_TEST_INTENT_LINKED"
+                  : "SELECTED_LOAD_TEST_LEASE_ACQUIRED"
             ) &&
             !killed
           ) {
@@ -366,7 +381,12 @@ it.each(["intent-linked", "lease-acquired"] as const)(
         throw Error("Expected prior encrypted snapshot");
       const intentDeath = await resume(false, true);
       expect(intentDeath.killed).toBe(true);
-      if (point === "lease-acquired") {
+      if (
+        point === "lease-acquired" ||
+        point === "lease-acquired-twice" ||
+        point === "successor-linked" ||
+        point === "successor-staged"
+      ) {
         expect(intentDeath.contention).toEqual([17, 0]);
         expect(intentDeath.stdout).toContain(
           "SELECTED_LOAD_TEST_LEASE_ACQUIRED"
@@ -403,7 +423,7 @@ it.each(["intent-linked", "lease-acquired"] as const)(
         const retry = await resume();
         expect(retry.code).toBe(1);
         expect(retry.stderr).toContain(
-          "RECOVERY_GMAIL_SELECTED_LOAD_NOT_COMMITTED"
+          "RECOVERY_GMAIL_SELECTED_LOAD_LEASE_ACTIVE"
         );
         expect(
           readWeeklyJournalRecoverySnapshotReadOnly(
@@ -420,6 +440,212 @@ it.each(["intent-linked", "lease-acquired"] as const)(
             fixture.input
           ).inventoryGmailSelectedLoadExecution()
         ).toEqual(files);
+        while (Date.now() <= intent.deadlineEpochMs)
+          await new Promise((resolve) =>
+            setTimeout(
+              resolve,
+              Math.min(
+                1000,
+                Math.max(1, intent.deadlineEpochMs - Date.now() + 1)
+              )
+            )
+          );
+        if (point === "successor-linked" || point === "successor-staged") {
+          const successorDeath = await resume(false, true, true);
+          if (!successorDeath.killed)
+            console.error(
+              "SUCCESSOR_LINK_PAUSE_DIAGNOSTIC",
+              successorDeath.code,
+              successorDeath.stderr.slice(0, 1500)
+            );
+          expect(successorDeath.killed).toBe(true);
+          expect(successorDeath.contention).toEqual([17, 17]);
+          const successorPath = join(directory, "resume-successor-00001.json");
+          const candidateOnly = point === "successor-staged";
+          const stageNames = readdirSync(successorPath + "-stage");
+          expect(stageNames).toHaveLength(1);
+          const candidatePath = join(successorPath + "-stage", stageNames[0]!);
+          expect(existsSync(successorPath)).toBe(!candidateOnly);
+          expect(lstatSync(candidatePath).nlink).toBe(candidateOnly ? 1 : 2);
+          expect(inspectSelectedLoadInterruption(input)).toMatchObject({
+            status: "pending-intent",
+            pendingSuccessorCount: 1,
+            loadAllowed: false,
+            activationAllowed: false,
+          });
+          const beforeJournal = readWeeklyJournalRecoverySnapshotReadOnly(
+            join(root, "operator/weekly-runs.sqlite")
+          );
+          const beforeCatalog = readCanonicalSqliteLedgerReadOnly(
+            join(root, "operator/ledger.sqlite")
+          );
+          const beforeFiles = openPreparedRuntimeForAdmission(
+            fixture.input
+          ).inventoryGmailSelectedLoadExecution();
+          const refused = await resume();
+          expect(refused.code).toBe(1);
+          expect(refused.stderr).toContain(
+            "RECOVERY_GMAIL_SELECTED_LOAD_LEASE_ACTIVE"
+          );
+          expect(
+            readWeeklyJournalRecoverySnapshotReadOnly(
+              join(root, "operator/weekly-runs.sqlite")
+            )
+          ).toEqual(beforeJournal);
+          expect(
+            readCanonicalSqliteLedgerReadOnly(
+              join(root, "operator/ledger.sqlite")
+            )
+          ).toEqual(beforeCatalog);
+          expect(
+            openPreparedRuntimeForAdmission(
+              fixture.input
+            ).inventoryGmailSelectedLoadExecution()
+          ).toEqual(beforeFiles);
+          expect(lstatSync(candidatePath).nlink).toBe(candidateOnly ? 1 : 2);
+          const firstSuccessor = JSON.parse(
+            readFileSync(candidateOnly ? candidatePath : successorPath, "utf8")
+          ) as { deadlineEpochMs: number };
+          while (Date.now() <= firstSuccessor.deadlineEpochMs)
+            await new Promise((resolve) =>
+              setTimeout(
+                resolve,
+                Math.min(
+                  1000,
+                  Math.max(1, firstSuccessor.deadlineEpochMs - Date.now() + 1)
+                )
+              )
+            );
+          const repaired = await resume();
+          if (repaired.code !== 0)
+            console.error(
+              "SUCCESSOR_SETTLEMENT_DIAGNOSTIC",
+              repaired.stderr.slice(0, 1500)
+            );
+          expect(repaired.code).toBe(0);
+          expect(lstatSync(successorPath).nlink).toBe(1);
+          expect(readdirSync(successorPath + "-stage")).toHaveLength(0);
+          expect(
+            readCanonicalSqliteLedgerReadOnly(
+              join(root, "operator/ledger.sqlite")
+            )
+          ).toEqual(beforeCatalog);
+          const completedJournal = readWeeklyJournalRecoverySnapshotReadOnly(
+            join(root, "operator/weekly-runs.sqlite")
+          );
+          const completedFiles = openPreparedRuntimeForAdmission(
+            fixture.input
+          ).inventoryGmailSelectedLoadExecution();
+          const replay = await resume();
+          expect(replay.code).toBe(0);
+          expect(JSON.parse(replay.stdout)).toEqual(
+            JSON.parse(repaired.stdout)
+          );
+          expect(
+            readWeeklyJournalRecoverySnapshotReadOnly(
+              join(root, "operator/weekly-runs.sqlite")
+            )
+          ).toEqual(completedJournal);
+          expect(
+            openPreparedRuntimeForAdmission(
+              fixture.input
+            ).inventoryGmailSelectedLoadExecution()
+          ).toEqual(completedFiles);
+          preserve = false;
+          return;
+        }
+        if (point === "lease-acquired-twice") {
+          const successorDeath = await resume(false, true);
+          expect(successorDeath.killed).toBe(true);
+          expect(successorDeath.contention).toEqual([17, 0]);
+          const firstSuccessorPath = join(
+            directory,
+            "resume-successor-00001.json"
+          );
+          const firstSuccessorBytes = readFileSync(firstSuccessorPath);
+          const firstSuccessor = JSON.parse(
+            firstSuccessorBytes.toString("utf8")
+          ) as { deadlineEpochMs: number };
+          expect(inspectSelectedLoadInterruption(input)).toMatchObject({
+            status: "pending-intent",
+            loadAllowed: false,
+            activationAllowed: false,
+          });
+          const activeSuccessor = await resume();
+          expect(activeSuccessor.code).toBe(1);
+          expect(activeSuccessor.stderr).toContain(
+            "RECOVERY_GMAIL_SELECTED_LOAD_LEASE_ACTIVE"
+          );
+          while (Date.now() <= firstSuccessor.deadlineEpochMs)
+            await new Promise((resolve) =>
+              setTimeout(
+                resolve,
+                Math.min(
+                  1000,
+                  Math.max(1, firstSuccessor.deadlineEpochMs - Date.now() + 1)
+                )
+              )
+            );
+        }
+        const completed = await resume();
+        if (completed.code !== 0)
+          console.error(
+            "SELECTED_LOAD_SUCCESSOR_DIAGNOSTIC",
+            completed.stderr.slice(0, 1500)
+          );
+        expect(completed.code).toBe(0);
+        const successorPath = join(
+          directory,
+          point === "lease-acquired-twice"
+            ? "resume-successor-00002.json"
+            : "resume-successor-00001.json"
+        );
+        const successorBytes = readFileSync(successorPath);
+        const result = JSON.parse(
+          readFileSync(join(directory, "load-result.json"), "utf8")
+        ) as {
+          version: number;
+          successorSha256: string;
+        };
+        expect(result).toMatchObject({
+          version: 3,
+          successorSha256: sha256(successorBytes),
+          historyManifestSha256: sha256(
+            readFileSync(join(directory, "history-manifest.json"))
+          ),
+        });
+        expect(inspectSelectedLoadInterruption(input)).toMatchObject({
+          status: "completed",
+          loadAllowed: false,
+          activationAllowed: false,
+        });
+        const completedJournal = readWeeklyJournalRecoverySnapshotReadOnly(
+          join(root, "operator/weekly-runs.sqlite")
+        );
+        const completedCatalog = readCanonicalSqliteLedgerReadOnly(
+          join(root, "operator/ledger.sqlite")
+        );
+        const completedFiles = openPreparedRuntimeForAdmission(
+          fixture.input
+        ).inventoryGmailSelectedLoadExecution();
+        const replay = await resume();
+        expect(replay.code).toBe(0);
+        expect(JSON.parse(replay.stdout)).toEqual(JSON.parse(completed.stdout));
+        expect(
+          readWeeklyJournalRecoverySnapshotReadOnly(
+            join(root, "operator/weekly-runs.sqlite")
+          )
+        ).toEqual(completedJournal);
+        expect(
+          readCanonicalSqliteLedgerReadOnly(
+            join(root, "operator/ledger.sqlite")
+          )
+        ).toEqual(completedCatalog);
+        expect(
+          openPreparedRuntimeForAdmission(
+            fixture.input
+          ).inventoryGmailSelectedLoadExecution()
+        ).toEqual(completedFiles);
         preserve = false;
         return;
       }

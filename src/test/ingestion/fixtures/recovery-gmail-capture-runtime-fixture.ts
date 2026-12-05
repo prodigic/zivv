@@ -17,7 +17,17 @@ import {
 import { bootstrapLedger } from "../../../lib/ingestion/ledger.js";
 import { retireAndCaptureOperatorRecovery } from "../../../lib/ingestion/operator-recovery.js";
 import { prepareOperatorRecoveryRuntime } from "../../../lib/ingestion/recovery-runtime.js";
-import { writeSqliteLedger } from "../../../lib/ingestion/sqlite-store.js";
+import {
+  readSqliteLedgerReadOnly,
+  writeSqliteLedger,
+} from "../../../lib/ingestion/sqlite-store.js";
+import {
+  createEmptyWeeklyEditionLedger,
+  prepareWeeklyEdition,
+  markWeeklyEditionPublished,
+  serializeWeeklyEditionLedger,
+} from "../../../lib/ingestion/weekly.js";
+import { createAcknowledgedRecoveryRemoteFixture } from "./recovery-import-remote-fixture.js";
 import {
   listRetainedSteveEmailSources,
   prepareSteveEmailCapture,
@@ -40,6 +50,26 @@ export interface RecoveryGmailCaptureRuntimeFixture {
   base: string;
   prepared: boolean;
   sourceReceipts: ReturnType<typeof listRetainedSteveEmailSources>;
+  nextReady?: {
+    originalBatchId: string;
+    nextBatchId: string;
+    receipt: ReturnType<
+      typeof listRetainedSteveEmailSources
+    >[number]["receipt"];
+  };
+  thirdReady?: {
+    batchId: string;
+    receipt: ReturnType<
+      typeof listRetainedSteveEmailSources
+    >[number]["receipt"];
+  };
+  retainedOriginal?: {
+    oldRoot: string;
+    oldNpmCli: string;
+    authority: Awaited<
+      ReturnType<typeof createAcknowledgedRecoveryRemoteFixture>
+    >;
+  };
   composition?: {
     originalBatchId: string;
     priorBatchId: string;
@@ -191,13 +221,35 @@ export async function createRecoveryGmailCaptureRuntimeFixture(
   options: {
     reviewSecondMessage?: boolean;
     composedBatches?: boolean;
+    retainPublishedOriginalForPreflight?: boolean;
     invalidPendingMime?: boolean;
     withoutSelectedLoadInspector?: boolean;
     withoutSelectedLoadFraming?: boolean;
     seedAuthorityControls?: boolean;
     loadableSource?: boolean;
+    additionalReadyEdition?: boolean;
+    thirdReadyEdition?: boolean;
   } = {}
 ): Promise<RecoveryGmailCaptureRuntimeFixture> {
+  if (
+    options.retainPublishedOriginalForPreflight &&
+    (!options.composedBatches || !options.loadableSource)
+  )
+    throw new Error("Retained preflight requires composed loadable batches");
+  if (options.thirdReadyEdition && !options.additionalReadyEdition)
+    throw new Error(
+      "Third ready edition requires the additional ready edition"
+    );
+  if (
+    options.additionalReadyEdition &&
+    (options.composedBatches ||
+      options.reviewSecondMessage ||
+      options.invalidPendingMime ||
+      !options.loadableSource)
+  )
+    throw new Error(
+      "Additional ready edition requires the ordinary loadable fixture"
+    );
   if (
     options.invalidPendingMime &&
     (options.composedBatches || options.reviewSecondMessage)
@@ -392,6 +444,34 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
       );
     }
 
+    if (options.additionalReadyEdition) {
+      await captureWindow(
+        [
+          fixtureMessage(
+            "e1",
+            now - 15_000,
+            body("next edition", nextEdition.titleDate)
+          ),
+        ],
+        nextEdition.editionId,
+        []
+      );
+    }
+
+    const thirdEdition = nextFriday(
+      Date.parse(nextEdition.editionId + "T12:00:00Z") + 7 * 86_400_000
+    );
+    if (options.thirdReadyEdition) {
+      const thirdShow = new Date(showDate.getTime() + 14 * 86_400_000);
+      const thirdLine = `${thirdShow.toLocaleString("en-US", { month: "short", timeZone: "UTC" }).toLowerCase()} ${thirdShow.getUTCDate()} ${thirdShow.getUTCFullYear()} Fifth Fixture Band at Test Room, Oakland a/a $20 8pm`;
+      const thirdBody = `THE LIST\nfunk-punk-thrash-ska Upcoming shows of Interest ${thirdEdition.titleDate}\n${thirdLine}\n`;
+      await captureWindow(
+        [fixtureMessage("f1", now - 12_000, thirdBody)],
+        thirdEdition.editionId,
+        []
+      );
+    }
+
     if (options.reviewSecondMessage) {
       // Replay the authenticated saved batch through ordinary intake without a
       // correction choice. Its second body is genuinely retained for review;
@@ -430,6 +510,83 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
     const batchIds = readdirSync(batchDirectory)
       .filter((name) => /^[a-f0-9]{64}\.json$/.test(name))
       .map((name) => name.slice(0, -5));
+
+    let nextReady: RecoveryGmailCaptureRuntimeFixture["nextReady"];
+    if (options.additionalReadyEdition) {
+      const receipts = listRetainedSteveEmailSources({
+        operatorDirectory: operator,
+        accountId: account,
+        expectedEditionId: nextEdition.editionId,
+      });
+      const receipt = receipts.find(
+        (item) => item.receipt.messageId === "e1"
+      )?.receipt;
+      const batches = readAuthenticatedSteveGmailBatches({
+        operatorDirectory: operator,
+      });
+      const uniqueBatch = (id: string) => {
+        const matches = batches.filter((batch) =>
+          batch.snapshots.some((item) => item.rawMessage.id === id)
+        );
+        if (matches.length !== 1)
+          throw new Error("Missing unique ready edition batch");
+        return matches[0]!.batchId;
+      };
+      if (!receipt || receipts.length !== 1 || receipt.disposition !== "ready")
+        throw new Error("Missing next ready edition receipt");
+      nextReady = {
+        originalBatchId: uniqueBatch("a1"),
+        nextBatchId: uniqueBatch("e1"),
+        receipt,
+      };
+    }
+
+    let thirdReady: RecoveryGmailCaptureRuntimeFixture["thirdReady"];
+    if (options.thirdReadyEdition) {
+      const receipts = listRetainedSteveEmailSources({
+        operatorDirectory: operator,
+        accountId: account,
+        expectedEditionId: thirdEdition.editionId,
+      });
+      const receipt = receipts.find(
+        (item) => item.receipt.messageId === "f1"
+      )?.receipt;
+      const batches = readAuthenticatedSteveGmailBatches({
+        operatorDirectory: operator,
+      });
+      const matched = batches.filter((batch) =>
+        batch.snapshots.some((item) => item.rawMessage.id === "f1")
+      );
+      if (
+        !receipt ||
+        receipts.length !== 1 ||
+        receipt.disposition !== "ready" ||
+        receipt.editionId !== thirdEdition.editionId ||
+        receipt.editionId === nextEdition.editionId ||
+        receipt.receiptId === nextReady?.receipt.receiptId ||
+        matched.length !== 1 ||
+        matched[0]!.batchId === nextReady?.nextBatchId ||
+        matched[0]!.batchId === nextReady?.originalBatchId
+      )
+        throw new Error("Missing distinct third ready edition receipt");
+      const journal = new WeeklyRunJournal(operator);
+      try {
+        if (
+          journal
+            .listRuns("prodigic/zivv/production")
+            .some(
+              (run) =>
+                run.source.deliveryId === receipt.deliveryId &&
+                run.stages.find((stage) => stage.stage === "load")?.status ===
+                  "succeeded"
+            )
+        )
+          throw new Error("Third ready receipt was already loaded");
+      } finally {
+        journal.close();
+      }
+      thirdReady = { batchId: matched[0]!.batchId, receipt };
+    }
 
     let composition: RecoveryGmailCaptureRuntimeFixture["composition"];
     if (options.composedBatches) {
@@ -512,6 +669,26 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
       }
     }
 
+    let retainedOriginal: RecoveryGmailCaptureRuntimeFixture["retainedOriginal"];
+    if (options.retainPublishedOriginalForPreflight) {
+      const draft = prepareWeeklyEdition(createEmptyWeeklyEditionLedger(), [], {
+        editionId: "2026-10-16",
+        cutoffEpochMs: Date.parse("2026-10-16T19:00:00Z"),
+        datasetVersion: "recovery-fixture",
+      }).ledger;
+      write(
+        join(root, "data/ingestion/weekly-editions.json"),
+        serializeWeeklyEditionLedger(
+          markWeeklyEditionPublished(draft, "2026-10-16").ledger
+        )
+      );
+      const authority = await createAcknowledgedRecoveryRemoteFixture({
+        directory: join(base, "authority"),
+        ledger: readSqliteLedgerReadOnly(join(operator, "ledger.sqlite")),
+        recoveryKey,
+      });
+      retainedOriginal = { oldRoot: root, oldNpmCli: npmCli, authority };
+    }
     const out = join(base, "retired-operator.enc");
     await retireAndCaptureOperatorRecovery({ root, out, npmCli });
     const archive = readFileSync(out);
@@ -521,9 +698,11 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
     const ownedRoot = assertOwnedDirectory(base, root);
     const ownedOperator = assertOwnedDirectory(base, operator);
     const ownedTool = assertOwnedDirectory(base, tool);
-    rmSync(ownedRoot, { recursive: true, force: true });
-    rmSync(ownedOperator, { recursive: true, force: true });
-    rmSync(ownedTool, { recursive: true, force: true });
+    if (!options.retainPublishedOriginalForPreflight) {
+      rmSync(ownedRoot, { recursive: true, force: true });
+      rmSync(ownedOperator, { recursive: true, force: true });
+      rmSync(ownedTool, { recursive: true, force: true });
+    }
 
     const input: RecoveryRuntimeInput = {
       archive,
@@ -548,6 +727,9 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
         !options.withoutSelectedLoadFraming,
       sourceReceipts,
       ...(composition ? { composition } : {}),
+      ...(retainedOriginal ? { retainedOriginal } : {}),
+      ...(nextReady ? { nextReady } : {}),
+      ...(thirdReady ? { thirdReady } : {}),
       cleanup: (preserve) => cleanupFixture(base, preserve),
     };
   } catch (error) {

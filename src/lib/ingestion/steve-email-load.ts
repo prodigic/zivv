@@ -2,15 +2,23 @@ import { existsSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   listRetainedSteveEmailSources,
+  readRetainedSteveEmailState,
   type SteveEmailReceipt,
 } from "./steve-email-intake.js";
 import { sha256 } from "./steve-preflight.js";
+import {
+  archiveRetainedSteveEmails,
+  type SteveArchiveResult,
+} from "./steve-text-archive.js";
 import { projectLedgerLocation } from "./store-location.js";
 import {
   runWeeklyImport,
   type WeeklyImportProgress,
 } from "./weekly-import-runner.js";
-import type { WeeklyRunState } from "./weekly-run-state.js";
+import {
+  parseWeeklyRunState,
+  type WeeklyRunState,
+} from "./weekly-run-state.js";
 
 export type SteveEmailLoadDisposition =
   | "loaded"
@@ -28,6 +36,7 @@ export interface SteveEmailLoadEntry {
 
 export interface SteveEmailLoadResult {
   editionId: string;
+  archive?: SteveArchiveResult;
   counts: {
     ready: number;
     reviewRequired: number;
@@ -44,6 +53,7 @@ export interface LoadRetainedSteveEmailSourcesInput {
   operatorDirectory: string;
   accountId: string;
   expectedEditionId: string;
+  archiveDirectory?: string;
   onProgress?: (event: WeeklyImportProgress) => void | Promise<void>;
 }
 
@@ -101,13 +111,14 @@ function errorDisposition(errorCode: string): "blocked" | "failed" {
     : "failed";
 }
 
-/** Load retained ready receipts in receipt order through the normal weekly worker. */
-export async function loadRetainedSteveEmailSources(
-  input: LoadRetainedSteveEmailSourcesInput
-): Promise<SteveEmailLoadResult> {
+/** Resolve only the same existing operator SQLite used by the reviewed checkout. */
+export function requireConfiguredSteveEmailLoadOperator(
+  root: string,
+  operatorDirectory: string
+) {
   let location: ReturnType<typeof projectLedgerLocation>;
   try {
-    location = projectLedgerLocation(input.root);
+    location = projectLedgerLocation(root);
   } catch {
     return fail("INVALID_PROJECT_LEDGER_CONFIGURATION");
   }
@@ -117,12 +128,107 @@ export async function loadRetainedSteveEmailSources(
   let suppliedOperator: string;
   try {
     configuredOperator = realpathSync(location.directory);
-    suppliedOperator = realpathSync(resolve(input.operatorDirectory));
+    suppliedOperator = realpathSync(resolve(operatorDirectory));
   } catch {
     return fail("OPERATOR_STORE_MISMATCH");
   }
   if (configuredOperator !== suppliedOperator) fail("OPERATOR_STORE_MISMATCH");
   if (!existsSync(location.path)) fail("SHARED_SQLITE_REQUIRED");
+  return suppliedOperator;
+}
+
+export function summarizeRetainedSteveEmailLoad({
+  editionId,
+  counts,
+  archive,
+}: SteveEmailLoadResult) {
+  const needsAttention =
+    counts.reviewRequired ||
+    counts.blocked ||
+    counts.failed ||
+    counts.notProcessed;
+  return {
+    editionId,
+    status: needsAttention
+      ? ("attention-required" as const)
+      : counts.loaded
+        ? ("loaded" as const)
+        : ("no-retained-source" as const),
+    counts,
+    ...(archive
+      ? {
+          archive: {
+            status: archive.status,
+            ...(archive.reason ? { reason: archive.reason } : {}),
+          },
+        }
+      : {}),
+  };
+}
+/** Locate a journaled run for private continuation through the normal runner. */
+export function inspectRetainedSteveEmailContinuation(
+  input: Omit<
+    LoadRetainedSteveEmailSourcesInput,
+    "archiveDirectory" | "onProgress"
+  >
+) {
+  const editionId = input.expectedEditionId;
+  const operatorDirectory = requireConfiguredSteveEmailLoadOperator(
+    input.root,
+    input.operatorDirectory
+  );
+  const { sources, snapshot } = readRetainedSteveEmailState({
+    ...input,
+    operatorDirectory,
+  });
+  if (!snapshot || !sources.length)
+    return { editionId, status: "no-retained-source" as const };
+  if (sources.some(({ receipt }) => receipt.disposition !== "ready"))
+    fail("FRIDAY_CONTINUATION_SOURCE_REVIEW_REQUIRED");
+
+  const parents = new Set(sources.map(({ receipt }) => receipt.correctionOf));
+  const tips = sources.filter(({ receipt }) => !parents.has(receipt.receiptId));
+  if (tips.length !== 1) fail("FRIDAY_CONTINUATION_AMBIGUOUS_SOURCE");
+  const runs = snapshot.runState
+    .filter(({ scope }) => scope === "prodigic/zivv/production")
+    .map(({ payload }) => parseWeeklyRunState(JSON.parse(payload) as unknown))
+    .filter((state) => state.source.editionId === editionId);
+  const artifacts = new Set(
+    snapshot.stageArtifacts.map(({ runId, stage, attempt }) =>
+      [runId, stage, attempt].join("/")
+    )
+  );
+  let runId: string | undefined;
+  for (const { receipt, source } of sources) {
+    const candidates = runs.filter(
+      (state) => state.source.deliveryId === receipt.deliveryId
+    );
+    if (candidates.length > 1) fail("FRIDAY_CONTINUATION_AMBIGUOUS_RUN");
+    const [state] = candidates;
+    if (!state) return { editionId, status: "load-incomplete" as const };
+    assertSameSource(state, receipt, source);
+    const stage = loadStage(state);
+    if (stage?.status !== "succeeded")
+      return { editionId, status: "load-incomplete" as const };
+    if (
+      !artifacts.has([state.runId, "acquire", 0].join("/")) ||
+      !artifacts.has([state.runId, "load", stage.attempt].join("/"))
+    )
+      fail("FRIDAY_CONTINUATION_ARTIFACT_MISSING");
+    if (receipt.receiptId === tips[0].receipt.receiptId) runId = state.runId;
+  }
+  if (!runId) fail("FRIDAY_CONTINUATION_RUN_MISSING");
+  return { editionId, status: "continuation-found" as const, runId };
+}
+
+/** Load retained ready receipts in receipt order through the normal weekly worker. */
+export async function loadRetainedSteveEmailSources(
+  input: LoadRetainedSteveEmailSourcesInput
+): Promise<SteveEmailLoadResult> {
+  const suppliedOperator = requireConfiguredSteveEmailLoadOperator(
+    input.root,
+    input.operatorDirectory
+  );
 
   let retained: Array<{ receipt: SteveEmailReceipt; source: Buffer }>;
   try {
@@ -200,5 +306,29 @@ export async function loadRetainedSteveEmailSources(
       (entry) => entry.disposition === "not-processed"
     ).length,
   };
-  return { editionId: input.expectedEditionId, counts, entries };
+  const archive = retained.length
+    ? await archiveRetainedSteveEmails({
+        operatorDirectory: suppliedOperator,
+        accountId: input.accountId,
+        expectedEditionId: input.expectedEditionId,
+        archiveDirectory:
+          input.archiveDirectory ?? process.env.ZIVV_STEVE_ARCHIVE_DIR,
+        loadSelection: {
+          receiptIds: retained.map(({ receipt }) => receipt.receiptId),
+          attemptedReceiptIds: entries
+            .filter(
+              ({ disposition }) =>
+                disposition !== "not-processed" &&
+                disposition !== "review-required"
+            )
+            .map(({ receiptId }) => receiptId),
+        },
+      })
+    : undefined;
+  return {
+    editionId: input.expectedEditionId,
+    counts,
+    entries,
+    ...(archive ? { archive } : {}),
+  };
 }

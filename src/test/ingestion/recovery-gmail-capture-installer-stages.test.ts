@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -14,6 +15,7 @@ import { basename, join, relative, resolve, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   inspectRecoveryInstalledFile,
+  readRecoveryInstalledFile,
   installRecoveryIntent,
 } from "../../lib/ingestion/encrypted-backup.js";
 
@@ -265,5 +267,80 @@ describe("recovery Gmail capture installer stage repair", () => {
     expect(statSync(target).nlink).toBe(3);
     expect(fileIdentity(stage)).toEqual(fileIdentity(target));
     expect(fileIdentity(external)).toEqual(fileIdentity(target));
+  });
+
+  it("refuses a same-byte replacement of a pinned candidate", () => {
+    const stage = createStagePath(staging, target);
+    const original = join(base, "original-candidate");
+    writeFileSync(stage, intent, { flag: "wx", mode: 0o600 });
+    const pinned = inspectRecoveryInstalledFile(target, staging).candidate!;
+    renameSync(stage, original);
+    writeFileSync(stage, intent, { flag: "wx", mode: 0o600 });
+    const replacementIdentity = fileIdentity(stage);
+
+    expect(() =>
+      readRecoveryInstalledFile(
+        target,
+        staging,
+        (bytes) => {
+          expect(bytes).toEqual(intent);
+        },
+        pinned
+      )
+    ).toThrow();
+    expect(existsSync(target)).toBe(false);
+    expect(fileIdentity(original)).toEqual({
+      dev: pinned.dev,
+      ino: pinned.ino,
+    });
+    expect(fileIdentity(stage)).toEqual(replacementIdentity);
+    expect(readFileSync(original)).toEqual(intent);
+    expect(readFileSync(stage)).toEqual(intent);
+  });
+
+  it("refuses an independent same-byte target created during validation", () => {
+    const stage = createStagePath(staging, target);
+    writeFileSync(stage, intent, { flag: "wx", mode: 0o600 });
+    const pinned = inspectRecoveryInstalledFile(target, staging).candidate!;
+    let targetIdentity: { dev: number; ino: number } | undefined;
+
+    expect(() =>
+      readRecoveryInstalledFile(
+        target,
+        staging,
+        (bytes) => {
+          expect(bytes).toEqual(intent);
+          if (!targetIdentity) {
+            writeFileSync(target, intent, { flag: "wx", mode: 0o600 });
+            targetIdentity = fileIdentity(target);
+          }
+        },
+        pinned
+      )
+    ).toThrow();
+    expect(targetIdentity).toBeDefined();
+    expect(fileIdentity(target)).toEqual(targetIdentity);
+    expect(fileIdentity(stage)).toEqual({ dev: pinned.dev, ino: pinned.ino });
+    expect(readFileSync(target)).toEqual(intent);
+    expect(readFileSync(stage)).toEqual(intent);
+  });
+
+  it("settles an unchanged pinned candidate at its original inode", () => {
+    const stage = createStagePath(staging, target);
+    writeFileSync(stage, intent, { flag: "wx", mode: 0o600 });
+    const pinned = inspectRecoveryInstalledFile(target, staging).candidate!;
+
+    expect(
+      readRecoveryInstalledFile(
+        target,
+        staging,
+        (bytes) => {
+          expect(bytes).toEqual(intent);
+        },
+        pinned
+      )
+    ).toEqual(intent);
+    expect(fileIdentity(target)).toEqual({ dev: pinned.dev, ino: pinned.ino });
+    expect(existsSync(stage)).toBe(false);
   });
 });

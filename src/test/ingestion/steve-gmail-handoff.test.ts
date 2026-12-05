@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   captureSteveGmailWindow,
@@ -21,12 +22,23 @@ import {
   readSteveGmailHandoffStatus,
   replaySteveGmailBatch,
 } from "../../lib/ingestion/steve-gmail-handoff.js";
+import { captureSteveGmailWindowWithWindowsCredentials } from "../../lib/ingestion/steve-gmail-credential-poll.js";
+import { superviseFridayGmailPoll } from "../../lib/ingestion/steve-gmail-friday-poll.js";
+import { runRecoveryWorkerProcess } from "../../lib/ingestion/recovery-worker-process.js";
+import { withRecoveryWindowsJobRunner } from "../../lib/ingestion/recovery-windows-job-runner.js";
+import {
+  provisionWindowsGmailCredentials,
+  withWindowsGmailCredentials,
+} from "../../lib/ingestion/windows-gmail-credentials.js";
 import { loadBackupKey } from "../../lib/ingestion/encrypted-backup.js";
 import { canonicalJson } from "../../lib/ingestion/sqlite-store.js";
 import { sha256 } from "../../lib/ingestion/steve-preflight.js";
 import { bootstrapLedger } from "../../lib/ingestion/ledger.js";
 import { writeSqliteLedger } from "../../lib/ingestion/sqlite-store.js";
-import { loadRetainedSteveEmailSources } from "../../lib/ingestion/steve-email-load.js";
+import {
+  inspectRetainedSteveEmailContinuation,
+  loadRetainedSteveEmailSources,
+} from "../../lib/ingestion/steve-email-load.js";
 import { readSqliteLedger } from "../../lib/ingestion/sqlite-store.js";
 import { runWeeklyImport } from "../../lib/ingestion/weekly-import-runner.js";
 
@@ -93,6 +105,14 @@ function fixture() {
 
 function requireKey(operatorDirectory: string) {
   loadBackupKey(operatorDirectory, true);
+}
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 
 function fakeFetcher(
@@ -247,6 +267,337 @@ describe("durable Steve Gmail handoff", () => {
     expect(existsSync(capturePath)).toBe(true);
   });
 
+  it.skipIf(process.platform !== "win32")(
+    "uses the provisioned Gmail refresh grant and refuses a different profile",
+    async () => {
+      const { root, operatorDirectory } = fixture();
+      const credentialDirectory = join(root, "credentials");
+      provisionWindowsGmailCredentials(credentialDirectory, {
+        clientId: "synthetic-oauth-client",
+        refreshToken: "synthetic-refresh-token",
+      });
+      const selected = input(operatorDirectory, [message("a1")]);
+      const calls: string[] = [];
+      const firstExchange = deferred();
+      const allowRotation = deferred();
+      const fetcher = vi.fn(
+        async (request: RequestInfo | URL, init?: RequestInit) => {
+          const url = new URL(String(request));
+          calls.push(url.pathname);
+          if (url.hostname === "oauth2.googleapis.com") {
+            expect(init?.method).toBe("POST");
+            const sent = new URLSearchParams(String(init?.body)).get(
+              "refresh_token"
+            );
+            if (sent === "synthetic-refresh-token") {
+              firstExchange.resolve();
+              await allowRotation.promise;
+            } else {
+              expect(sent).toBe("synthetic-rotated-token");
+            }
+            return Response.json({
+              token_type: "Bearer",
+              expires_in: 3600,
+              access_token: "synthetic-access-token",
+              refresh_token: "synthetic-rotated-token",
+            });
+          }
+          expect(new Headers(init?.headers).get("authorization")).toBe(
+            "Bearer synthetic-access-token"
+          );
+          if (url.pathname.endsWith("/profile"))
+            await withWindowsGmailCredentials(
+              credentialDirectory,
+              async (grant) => {
+                expect(grant.refreshToken).toBe("synthetic-rotated-token");
+              }
+            );
+          return selected.fetcher(request);
+        }
+      );
+      const poll = { ...selected, credentialDirectory, fetcher };
+      const firstPoll = captureSteveGmailWindowWithWindowsCredentials(poll);
+      const reached = await Promise.race([
+        firstExchange.promise.then(() => true),
+        firstPoll.then(() => false),
+      ]);
+      expect(reached).toBe(true);
+      try {
+        await expect(
+          captureSteveGmailWindowWithWindowsCredentials(poll)
+        ).rejects.toThrow("GMAIL_CREDENTIAL_STORAGE_BUSY");
+        expect(calls).toEqual(["/token"]);
+      } finally {
+        allowRotation.resolve();
+      }
+      const result = await firstPoll;
+      expect(result).toMatchObject({
+        status: "captured",
+        replayed: false,
+        messageCount: 1,
+        receipts: [{ disposition: "ready" }],
+      });
+      expect(calls[0]).toBe("/token");
+      expect(calls.filter((path) => path.endsWith("/profile"))).toHaveLength(2);
+      expect(JSON.stringify(result)).not.toContain("synthetic-refresh-token");
+      expect(JSON.stringify(result)).not.toContain("synthetic-access-token");
+
+      calls.length = 0;
+      await expect(
+        captureSteveGmailWindowWithWindowsCredentials({
+          ...selected,
+          credentialDirectory,
+          expectedAccountId: "wrong-profile@fixture.invalid",
+          fetcher,
+        })
+      ).rejects.toThrow("GMAIL_ACCOUNT_MISMATCH");
+      expect(calls).toEqual(["/token", "/gmail/v1/users/me/profile"]);
+      expect(
+        readAuthenticatedSteveGmailBatches({ operatorDirectory })
+      ).toHaveLength(1);
+    }
+  );
+
+  it("replays cached intake before opening an absent credential store", async () => {
+    const { root, operatorDirectory } = fixture();
+    const selected = input(operatorDirectory, [message("a1")]);
+    const first = await captureSteveGmailWindow(selected);
+    const capturePath = join(
+      operatorDirectory,
+      "email-intake",
+      sha256(accountId),
+      "messages",
+      sha256("a1"),
+      "capture.json"
+    );
+    unlinkSync(capturePath);
+    const fetcher = vi.fn(async () => {
+      throw Error("UNEXPECTED_REMOTE_POLL");
+    });
+    const result = await captureSteveGmailWindowWithWindowsCredentials({
+      ...selected,
+      credentialDirectory: join(root, "missing-credentials"),
+      fetcher,
+    });
+    expect(result).toMatchObject({
+      status: "captured",
+      replayed: true,
+      batchIds: first.batchIds,
+      receipts: first.receipts,
+    });
+    expect(existsSync(capturePath)).toBe(true);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("replays a retained signed batch after a missed wake before the Monday cutoff", async () => {
+    const { root, operatorDirectory } = fixture();
+    const fridayMidnight = Date.parse("2026-10-16T07:00:00.000Z");
+    const mondayMidnight = Date.parse("2026-10-19T07:00:00.000Z");
+    const selected = {
+      ...input(operatorDirectory, [message("a1")]),
+      startEpochMs: fridayMidnight,
+      endEpochMs: observedAt + 1,
+    };
+    const first = await captureSteveGmailWindow(selected);
+    expect(first.status).toBe("captured");
+    const batchPath = join(
+      operatorDirectory,
+      "email-acquisition",
+      "batches",
+      `${first.batchIds[0]}.json`
+    );
+    const batchBytes = readFileSync(batchPath);
+    const capturePath = join(
+      operatorDirectory,
+      "email-intake",
+      sha256(accountId),
+      "messages",
+      sha256("a1"),
+      "capture.json"
+    );
+    unlinkSync(capturePath);
+    const credentialDirectory = join(root, "missing-credentials");
+    const fetcher = vi.fn(async () => {
+      throw Error("UNEXPECTED_REMOTE_POLL");
+    });
+    const wake = observedAt + 60_000;
+    vi.mocked(Date.now).mockReturnValue(wake);
+    const capture = vi.fn(
+      (window: {
+        startEpochMs: number;
+        endEpochMs: number;
+        requireStableMailboxForMissing: true;
+      }) =>
+        captureSteveGmailWindowWithWindowsCredentials({
+          operatorDirectory,
+          credentialDirectory,
+          expectedAccountId: accountId,
+          expectedEditionId: editionId,
+          fetcher,
+          ...window,
+        })
+    );
+    const pollInput = { editionId, scanStartsAtEpochMs: fridayMidnight };
+    const wait = vi.fn(async (_delay: number) => {});
+    const resumed = await superviseFridayGmailPoll(pollInput, {
+      clock: () => wake,
+      wait,
+      capture,
+    });
+    expect(resumed).toEqual({
+      status: "captured",
+      editionId,
+      attempts: 1,
+      batch: { ...first, replayed: true },
+    });
+    expect(capture).toHaveBeenCalledExactlyOnceWith({
+      startEpochMs: fridayMidnight,
+      endEpochMs: wake + 1,
+      requireStableMailboxForMissing: true,
+    });
+    expect(existsSync(capturePath)).toBe(true);
+    expect(existsSync(credentialDirectory)).toBe(false);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(wait).not.toHaveBeenCalled();
+    expect(readFileSync(batchPath)).toEqual(batchBytes);
+    capture.mockClear();
+    expect(
+      await superviseFridayGmailPoll(pollInput, {
+        clock: () => mondayMidnight,
+        wait,
+        capture,
+      })
+    ).toEqual({
+      status: "closed-for-review",
+      editionId,
+      reviewAtEpochMs: mondayMidnight,
+    });
+    expect(capture).not.toHaveBeenCalled();
+    expect(readFileSync(batchPath)).toEqual(batchBytes);
+  });
+  it.skipIf(process.platform !== "win32")(
+    "replays a signed pending batch in a fresh Windows job worker after a missed wake",
+    async () => {
+      const { root, operatorDirectory } = fixture();
+      const start = Date.parse("2026-10-16T07:00:00.000Z");
+      const cutoff = Date.parse("2026-10-19T07:00:00.000Z");
+      const first = await captureSteveGmailWindow({
+        ...input(operatorDirectory, [message("a1")]),
+        startEpochMs: start,
+        endEpochMs: observedAt + 1,
+      });
+      expect(first.status).toBe("captured");
+      const batchPath = join(
+        operatorDirectory,
+        "email-acquisition",
+        "batches",
+        `${first.batchIds[0]}.json`
+      );
+      const batchBytes = readFileSync(batchPath);
+      const capturePath = join(
+        operatorDirectory,
+        "email-intake",
+        sha256(accountId),
+        "messages",
+        sha256("a1"),
+        "capture.json"
+      );
+      unlinkSync(capturePath);
+      const credentialDirectory = join(root, "missing-credentials");
+      const supervisorUrl = pathToFileURL(
+        resolve("dist/lib/ingestion/steve-gmail-friday-poll.js")
+      ).href;
+      const captureUrl = pathToFileURL(
+        resolve("dist/lib/ingestion/steve-gmail-credential-poll.js")
+      ).href;
+      const worker = `
+      const chunks = []; let size = 0;
+      for await (const chunk of process.stdin) { size += chunk.length; if (size > 16384) throw Error('FRAME_TOO_LARGE'); chunks.push(chunk); }
+      const frame = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const { superviseFridayGmailPoll } = await import(${JSON.stringify(supervisorUrl)});
+      const { captureSteveGmailWindowWithWindowsCredentials } = await import(${JSON.stringify(captureUrl)});
+      Date.now = () => frame.now;
+      let calls = 0;
+      const result = await superviseFridayGmailPoll({ editionId: frame.editionId, scanStartsAtEpochMs: frame.start }, {
+        clock: () => frame.now,
+        wait: async () => { throw Error('UNEXPECTED_WAIT'); },
+        capture: (window) => { calls++; return captureSteveGmailWindowWithWindowsCredentials({
+          operatorDirectory: frame.operatorDirectory, credentialDirectory: frame.credentialDirectory,
+          expectedAccountId: frame.accountId, expectedEditionId: frame.editionId,
+          fetcher: async () => { throw Error('UNEXPECTED_REMOTE_POLL'); }, ...window,
+        }); },
+      });
+      process.stdout.write(JSON.stringify({ result, calls }));
+    `;
+      const env: NodeJS.ProcessEnv = {};
+      for (const name of [
+        "SystemRoot",
+        "WINDIR",
+        "PATH",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "APPDATA",
+      ]) {
+        if (process.env[name] !== undefined) env[name] = process.env[name];
+      }
+      const frame = {
+        operatorDirectory,
+        credentialDirectory,
+        accountId,
+        editionId,
+        start,
+      };
+      await withRecoveryWindowsJobRunner(async (jobRunner) => {
+        const runWorker = async (now: number) => {
+          const result = await runRecoveryWorkerProcess({
+            cwd: resolve("."),
+            env,
+            nodeArgs: ["--input-type=module", "-e", worker],
+            input: Buffer.from(JSON.stringify({ ...frame, now })),
+            deadlineMs: 60_000,
+            jobRunner,
+          });
+          expect(result.status).toBe("exited");
+          if (result.status !== "exited")
+            throw Error("SYNTHETIC_WORKER_NOT_EXITED");
+          expect(result.code).toBe(0);
+          expect(result.signal).toBeNull();
+          expect(result.stderr.toString()).toBe("");
+          return JSON.parse(result.stdout.toString()) as {
+            result: unknown;
+            calls: number;
+          };
+        };
+        const wake = await runWorker(observedAt + 60_000);
+        expect(wake).toEqual({
+          calls: 1,
+          result: {
+            status: "captured",
+            editionId,
+            attempts: 1,
+            batch: { ...first, replayed: true },
+          },
+        });
+        expect(existsSync(capturePath)).toBe(true);
+        expect(readFileSync(batchPath)).toEqual(batchBytes);
+        expect(existsSync(credentialDirectory)).toBe(false);
+        const monday = await runWorker(cutoff);
+        expect(monday).toEqual({
+          calls: 0,
+          result: {
+            status: "closed-for-review",
+            editionId,
+            reviewAtEpochMs: cutoff,
+          },
+        });
+        expect(readFileSync(batchPath)).toEqual(batchBytes);
+        expect(existsSync(credentialDirectory)).toBe(false);
+      });
+    },
+    180_000
+  );
   it("continues polling after a completed capture-only batch", async () => {
     const { operatorDirectory } = fixture();
     const first = await captureSteveGmailWindow(
@@ -277,6 +628,19 @@ describe("durable Steve Gmail handoff", () => {
       messageCount: 0,
       receipts: [],
     });
+    expect(existsSync(operatorDirectory)).toBe(false);
+  });
+
+  it("refuses to treat a handoff with unverified mailbox history as strict absence", async () => {
+    const root = mkdtempSync(join(tmpdir(), "zivv-gmail-empty-"));
+    roots.push(root);
+    const operatorDirectory = join(root, "operator");
+    await expect(
+      captureSteveGmailWindow({
+        ...input(operatorDirectory, []),
+        requireStableMailboxForMissing: true,
+      })
+    ).rejects.toThrow("GMAIL_MAILBOX_OBSERVATION_UNVERIFIED");
     expect(existsSync(operatorDirectory)).toBe(false);
   });
 
@@ -581,6 +945,14 @@ describe("durable Steve Gmail handoff", () => {
       expectedEditionId: editionId,
     });
     expect(loaded.counts).toMatchObject({ loaded: 1, reviewRequired: 1 });
+    const inspect = () =>
+      inspectRetainedSteveEmailContinuation({
+        root: checkout,
+        operatorDirectory,
+        accountId,
+        expectedEditionId: editionId,
+      });
+    expect(inspect).toThrow("FRIDAY_CONTINUATION_SOURCE_REVIEW_REQUIRED");
     const runId = loaded.entries.find(
       (entry) => entry.disposition === "loaded"
     )!.runId!;
@@ -605,6 +977,7 @@ describe("durable Steve Gmail handoff", () => {
       expectedEditionId: editionId,
       correctionOfByMessageId: { b2: parent.receiptId },
     });
+    expect(inspect()).toEqual({ editionId, status: "load-incomplete" });
     const complete = await loadRetainedSteveEmailSources({
       root: checkout,
       operatorDirectory,
@@ -612,6 +985,13 @@ describe("durable Steve Gmail handoff", () => {
       expectedEditionId: editionId,
     });
     expect(complete.counts.loaded, JSON.stringify(complete)).toBe(2);
+    const correction = complete.entries.find((entry) => entry.runId !== runId);
+    expect(correction?.runId).toMatch(/^[a-f0-9]{64}$/);
+    expect(inspect()).toEqual({
+      editionId,
+      status: "continuation-found",
+      runId: correction?.runId,
+    });
     const frozen = await freeze();
     expect(frozen.runId).toBe(runId);
     expect(

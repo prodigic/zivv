@@ -1,5 +1,8 @@
+import { readSelectedLoadHistoryFiles } from "../../lib/ingestion/recovery-gmail-selected-load-history.js";
 import { observeSelectedLoadCompletedJournal } from "../../lib/ingestion/recovery-gmail-selected-completed-journal.js";
 import { createHmac } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { prepareSelectedLoadIntentSuccessor } from "../../lib/ingestion/recovery-gmail-selected-successor-preparation.js";
 import {
   canonicalJson,
   ledgerDigest,
@@ -12,6 +15,7 @@ import { verifySelectedLoadResult } from "../../lib/ingestion/recovery-gmail-sel
 import { inspectSelectedLoadInterruption } from "../../lib/ingestion/recovery-gmail-selected-load-interruption-inspection.js";
 import { openPreparedRuntimeForAdmission } from "../../lib/ingestion/recovery-runtime.js";
 import { proveSelectedLoadPhysicalDelta } from "../../lib/ingestion/recovery-gmail-selected-physical-delta.js";
+import { selectedLoadCompletionIntentFilename } from "../../lib/ingestion/recovery-gmail-selected-load-paths.js";
 import { sha256 } from "../../lib/ingestion/steve-preflight.js";
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -21,6 +25,7 @@ import {
   unlinkSync,
   readdirSync,
   lstatSync,
+  mkdirSync,
 } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -472,8 +477,33 @@ it("replays a durable result after a retry worker dies before lease release", as
       readFileSync(join(directory, "execution-baseline.json")),
       fixture.input.recoveryKey
     );
+    const history = readSelectedLoadHistoryFiles({
+      loadPath: "recovery-gmail-load/" + installed.runId,
+      entries: completedEntries,
+      read: (path) => readFileSync(join(root, path)),
+      identity: {
+        runId: installed.runId,
+        admissionSha256: installed.admissionSha256,
+        executionBaselineSha256: sha256(
+          readFileSync(join(directory, "execution-baseline.json"))
+        ),
+        priorFamilySha256: sha256(canonicalJson([])),
+        ledgerRevision: ledgerDigest(ledger),
+        generation: 2,
+      },
+      key: fixture.input.recoveryKey,
+    });
+    const loadPath = "recovery-gmail-load/" + installed.runId;
+    const completionPath =
+      loadPath + "/" + selectedLoadCompletionIntentFilename;
     const reconstructedEntries = reconstructSelectedLoadResumeInventory({
-      completedEntries,
+      observedEntries: completedEntries.filter(
+        (entry) =>
+          !entry.path.startsWith(loadPath + "/history-") &&
+          entry.path !== completionPath &&
+          entry.path !== completionPath + "-stage" &&
+          !entry.path.startsWith(completionPath + "-stage/")
+      ),
       originalEntries: executionEvidence.entries,
       preResumeSnapshot: changedFiles.snapshot,
       intent: verifiedIntent,
@@ -503,7 +533,9 @@ it("replays a durable result after a retry worker dies before lease release", as
     const resultBytes = readFileSync(join(directory, "load-result.json"));
     const resultValue = JSON.parse(resultBytes.toString("utf8")) as {
       reportSha256: string;
+      version: number;
     };
+    expect(resultValue.version).toBe(3);
     const finalJournalBytes = readWeeklyJournalRecoverySnapshotReadOnly(
       join(root, "operator/weekly-runs.sqlite")
     );
@@ -531,6 +563,8 @@ it("replays a durable result after a retry worker dies before lease release", as
         journalSha256: sha256(completedObservation.releasedJournal),
         runStateSha256: sha256(canonicalJson(finalState)),
         reportSha256: resultValue.reportSha256,
+        historyManifestSha256: history.manifestSha256,
+        guardedJournalSha256: sha256(history.parts.guardedJournal),
       })
     ).toMatchObject({
       status: "authenticated",
@@ -576,6 +610,90 @@ it("replays a durable result after a retry worker dies before lease release", as
     } finally {
       writeFileSync(join(directory, "load-result.json"), resultBytes);
     }
+    expect(
+      readCanonicalSqliteLedgerReadOnly(join(root, "operator/ledger.sqlite"))
+    ).toEqual(finalCatalog);
+
+    // Synthetic signed successor: exercise the completed inspector without
+    // claiming that a successor installation or retry writer exists.
+    const successor = prepareSelectedLoadIntentSuccessor({
+      initial: intentBytes,
+      successors: [],
+      observedJournal: journal,
+      key: fixture.input.recoveryKey,
+      nowEpochMs: Math.max(Date.now(), verifiedIntent.deadlineEpochMs),
+    });
+    const successorPath = join(directory, "resume-successor-00001.json");
+    mkdirSync(successorPath + "-stage");
+    writeFileSync(successorPath, successor.bytes, { flag: "wx" });
+    const journalDb = new DatabaseSync(
+      join(root, "operator/weekly-runs.sqlite")
+    );
+    try {
+      const updated = journalDb
+        .prepare(
+          "UPDATE ownership SET expires_at = 0 WHERE scope = ? AND owner = ? AND fence = ?"
+        )
+        .run(
+          "prodigic/zivv/production",
+          verifiedIntent.owner,
+          verifiedIntent.fence
+        );
+      expect(Number(updated.changes)).toBe(1);
+    } finally {
+      journalDb.close();
+    }
+    const successorJournal = readWeeklyJournalRecoverySnapshotReadOnly(
+      join(root, "operator/weekly-runs.sqlite")
+    );
+    const { signature: _oldSignature, ...originalResult } = JSON.parse(
+      resultBytes.toString("utf8")
+    ) as Record<string, unknown>;
+    const { historyManifestSha256: _historyManifestSha256, ...legacyResult } =
+      originalResult;
+    const successorResultBody = {
+      ...legacyResult,
+      version: 2,
+      journalSha256: sha256(successorJournal),
+      guardedJournalSha256: sha256(successorJournal),
+      successorSha256: successor.successorSha256,
+    };
+    const successorResult = Buffer.from(
+      canonicalJson({
+        ...successorResultBody,
+        signature: createHmac("sha256", fixture.input.recoveryKey)
+          .update("zivv-selected-load-result/v2\0")
+          .update(canonicalJson(successorResultBody))
+          .digest("hex"),
+      }) + "\n"
+    );
+    const resultPath = join(directory, "load-result.json");
+    writeFileSync(resultPath, successorResult);
+    // A legacy result cannot downgrade a load with an installed v3 history family.
+    expect(() => inspectSelectedLoadInterruption(input)).toThrow();
+    const beforeInspection = readWeeklyJournalRecoverySnapshotReadOnly(
+      join(root, "operator/weekly-runs.sqlite")
+    );
+    writeFileSync(resultPath, resultBytes);
+    try {
+      expect(() => inspectSelectedLoadInterruption(input)).toThrow();
+    } finally {
+      writeFileSync(resultPath, successorResult);
+    }
+    const alteredSuccessor = Buffer.from(successor.bytes);
+    alteredSuccessor[alteredSuccessor.length - 2] =
+      alteredSuccessor[alteredSuccessor.length - 2]! ^ 1;
+    writeFileSync(successorPath, alteredSuccessor);
+    try {
+      expect(() => inspectSelectedLoadInterruption(input)).toThrow();
+    } finally {
+      writeFileSync(successorPath, successor.bytes);
+    }
+    expect(
+      readWeeklyJournalRecoverySnapshotReadOnly(
+        join(root, "operator/weekly-runs.sqlite")
+      )
+    ).toEqual(beforeInspection);
     expect(
       readCanonicalSqliteLedgerReadOnly(join(root, "operator/ledger.sqlite"))
     ).toEqual(finalCatalog);

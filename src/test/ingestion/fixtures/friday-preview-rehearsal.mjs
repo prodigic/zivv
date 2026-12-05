@@ -1,0 +1,357 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { readPublishableCandidate } from "../../../../dist/lib/ingestion/reviewed-candidate.js";
+import {
+  decryptLedgerSnapshot,
+  encryptLedgerSnapshot,
+  loadBackupKey,
+} from "../../../../dist/lib/ingestion/encrypted-backup.js";
+import { bootstrapLedger } from "../../../../dist/lib/ingestion/ledger.js";
+import { captureExportConfiguration } from "../../../../dist/lib/ingestion/export-configuration.js";
+import { capturedExportCatalog } from "../../../../dist/lib/ingestion/export-catalog.js";
+import {
+  canonicalJson,
+  ledgerDigest,
+  readCanonicalSqliteLedgerReadOnly,
+  writeSqliteLedger,
+} from "../../../../dist/lib/ingestion/sqlite-store.js";
+import { captureSteveEmail } from "../../../../dist/lib/ingestion/steve-email-intake.js";
+import { loadRetainedSteveEmailSources } from "../../../../dist/lib/ingestion/steve-email-load.js";
+import {
+  readWeeklyJournalRecoverySnapshotReadOnly,
+  validateWeeklyJournalRecoverySnapshot,
+} from "../../../../dist/lib/ingestion/weekly-run-journal.js";
+import { createEmptyWeeklyEditionLedger } from "../../../../dist/lib/ingestion/weekly.js";
+
+const sourceRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+const [npmCli, ...extra] = process.argv.slice(2);
+assert(
+  npmCli && isAbsolute(npmCli) && !extra.length,
+  "Supply the absolute npm-cli.js path"
+);
+const inherited = new Set([
+  "PATH",
+  "SYSTEMROOT",
+  "COMSPEC",
+  "TEMP",
+  "TMP",
+  "HOME",
+  "USERPROFILE",
+  "LOCALAPPDATA",
+]);
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) =>
+    inherited.has(key.toUpperCase())
+  )
+);
+const work = mkdtempSync(
+  join(realpathSync(tmpdir()), "zivv-friday-preview-rehearsal-")
+);
+console.error("Private rehearsal directory " + work);
+const root = join(work, "checkout");
+const operatorDirectory = join(work, "operator");
+const archiveDirectory = join(work, "archive");
+const git = (cwd, ...args) =>
+  execFileSync(
+    "git",
+    ["-c", "core.hooksPath=" + join(work, "hooks"), ...args],
+    {
+      cwd,
+      env,
+      encoding: "utf8",
+      windowsHide: true,
+    }
+  ).trim();
+const applicationParent = git(sourceRoot, "rev-parse", "HEAD");
+git(
+  sourceRoot,
+  "clone",
+  "--shared",
+  "--no-checkout",
+  "--no-tags",
+  sourceRoot,
+  root
+);
+git(
+  root,
+  "remote",
+  "set-url",
+  "origin",
+  "https://github.com/prodigic/zivv.git"
+);
+git(root, "checkout", "--quiet", "--detach", applicationParent);
+assert.equal(git(root, "rev-parse", "HEAD"), applicationParent);
+const redirectsPath = "data/event-slug-redirects.json";
+writeFileSync(join(root, redirectsPath), "[]\n");
+git(root, "add", "--", redirectsPath);
+git(
+  root,
+  "-c",
+  "user.name=Friday Preview Rehearsal",
+  "-c",
+  "user.email=fixture@example.invalid",
+  "commit",
+  "--quiet",
+  "-m",
+  "Scope redirect configuration to the synthetic preview catalog"
+);
+const sourceCommit = git(root, "rev-parse", "HEAD");
+assert.equal(
+  git(root, "diff", "--name-only", applicationParent, sourceCommit),
+  redirectsPath
+);
+
+const weeklyPath = join(root, "data/ingestion/weekly-editions.json");
+writeFileSync(
+  weeklyPath,
+  canonicalJson(createEmptyWeeklyEditionLedger()) + "\n"
+);
+mkdirSync(operatorDirectory);
+mkdirSync(archiveDirectory);
+process.env.ZIVV_LEDGER_HOME = operatorDirectory;
+const cliEnv = {
+  ...env,
+  ZIVV_LEDGER_HOME: operatorDirectory,
+  ZIVV_STEVE_ARCHIVE_DIR: archiveDirectory,
+  ZIVV_CONTROLLED_PUBLISHING: "disabled",
+};
+const key = loadBackupKey(operatorDirectory, true);
+const ledgerPath = join(operatorDirectory, "ledger.sqlite");
+const venues = JSON.parse(
+  readFileSync(join(root, "public/data/venues.json"), "utf8")
+).map((venue) => ({
+  ...venue,
+  upcomingEventCount: 0,
+  totalEventCount: 0,
+  upcomingEvents: [],
+}));
+const initial = bootstrapLedger({ events: [], artists: [], venues }, 1000);
+capturedExportCatalog(initial, captureExportConfiguration(root));
+await writeSqliteLedger(ledgerPath, initial, true);
+const backupDirectory = join(root, "data/ingestion/backups");
+mkdirSync(backupDirectory, { recursive: true });
+writeFileSync(
+  join(backupDirectory, "ledger.snapshot.enc"),
+  encryptLedgerSnapshot(initial, key)
+);
+
+const accountId = "synthetic-account@fixture.invalid";
+const editionId = "2026-10-16";
+const observedAt = Date.parse("2026-10-16T17:05:00Z");
+const cutoff = Date.parse("2026-10-16T18:00:00Z");
+const body = Buffer.from(
+  "THE LIST\r\nfunk-punk-thrash-ska Upcoming shows of Interest October 16, 2026\r\n" +
+    "oct 23 fri Fixture Band at Test Room, Oakland a/a $20 8pm\r\n---\r\n" +
+    "Please feel free to forward The List on to your friends.\r\n"
+);
+const headers = [
+  { name: "From", value: "Steve Fixture <skoepke@stevelist.com>" },
+  { name: "Sender", value: "noreply@sp.eocampaign1.com" },
+  { name: "Date", value: "Fri, 16 Oct 2026 10:00:00 -0700" },
+  { name: "Subject", value: "Steve's List 10/16/2026" },
+  { name: "Message-ID", value: "<a1@fixture.invalid>" },
+  {
+    name: "Authentication-Results",
+    value:
+      "mx.google.com; dkim=pass header.i=@sp.eocampaign1.com; spf=pass smtp.mailfrom=bounce@sp.eocampaign1.com",
+  },
+  {
+    name: "DKIM-Signature",
+    value:
+      "v=1; a=rsa-sha256; d=sp.eocampaign1.com; s=fixture; h=from:sender:subject:date; bh=c3ludGhldGlj; b=c3ludGhldGlj",
+  },
+  { name: "MIME-Version", value: "1.0" },
+  { name: "Content-Type", value: "text/plain; charset=UTF-8" },
+  { name: "Content-Transfer-Encoding", value: "7bit" },
+];
+const raw = Buffer.concat([
+  Buffer.from(
+    headers.map(({ name, value }) => name + ": " + value).join("\r\n") +
+      "\r\n\r\n"
+  ),
+  body,
+]);
+const now = Date.now;
+try {
+  Date.now = () => observedAt;
+  const captured = await captureSteveEmail({
+    operatorDirectory,
+    accountId,
+    expectedEditionId: editionId,
+    observedAtEpochMs: observedAt,
+    rawMessage: { id: "a1", raw: raw.toString("base64url") },
+    fullMessage: {
+      id: "a1",
+      internal_date: String(observedAt - 300_000),
+      payload: {
+        mime_type: "text/plain",
+        filename: "",
+        headers,
+        body: {
+          size: body.length,
+          base64_url_content: body.toString("base64url"),
+        },
+      },
+    },
+  });
+  assert.equal(captured.disposition, "ready");
+  const load = await loadRetainedSteveEmailSources({
+    root,
+    operatorDirectory,
+    accountId,
+    expectedEditionId: editionId,
+    archiveDirectory,
+  });
+  assert.equal(
+    load.counts.loaded,
+    1,
+    JSON.stringify(
+      load.entries.map(({ disposition, errorCode }) => ({
+        disposition,
+        errorCode,
+      }))
+    )
+  );
+  assert.equal(load.archive?.status, "created");
+} finally {
+  Date.now = now;
+}
+
+function nodeCli(script, args, input) {
+  return JSON.parse(
+    execFileSync(
+      process.execPath,
+      [join(sourceRoot, "scripts", script), ...args],
+      {
+        input,
+        env: cliEnv,
+        cwd: root,
+        encoding: "utf8",
+        windowsHide: true,
+        stdio: ["pipe", "pipe", "inherit"],
+      }
+    )
+  );
+}
+const handoff = nodeCli(
+  "steve-gmail.js",
+  ["inspect-loaded-friday", "--root", root],
+  JSON.stringify({
+    operatorDirectory,
+    expectedAccountId: accountId,
+    expectedEditionId: editionId,
+  })
+);
+assert.equal(handoff.status, "continuation-found");
+assert.equal(handoff.editionId, editionId);
+assert.match(handoff.runId, /^[a-f0-9]{64}$/);
+const resume = ["--root", root, "--run-id", handoff.runId];
+const frozen = nodeCli("run-weekly-import.js", [
+  ...resume,
+  "--through",
+  "freeze",
+  "--freeze-cutoff",
+  new Date(cutoff).toISOString(),
+]);
+assert.equal(frozen.runId, handoff.runId);
+assert.equal(
+  frozen.stages.find((item) => item.stage === "freeze")?.status,
+  "succeeded"
+);
+const frozenWeekly = JSON.parse(readFileSync(weeklyPath, "utf8"));
+assert.equal(frozenWeekly.publishedCutoffEpochMs, null);
+assert.equal(frozenWeekly.editions.length, 1);
+assert.equal(frozenWeekly.editions[0].eventIds.length, 1);
+const loadedLedger = readCanonicalSqliteLedgerReadOnly(ledgerPath).ledger;
+assert.equal(loadedLedger.runs.length, 1);
+
+const build = nodeCli("run-weekly-import.js", [
+  ...resume,
+  "--through",
+  "validate",
+  "--source-commit",
+  sourceCommit,
+  "--purpose",
+  "preview",
+  "--base",
+  "/zivv-test/",
+  "--npm-cli",
+  npmCli,
+]);
+assert.equal(build.runId, handoff.runId);
+assert.deepEqual(
+  build.stages.slice(0, 8).map(({ status }) => status),
+  Array(8).fill("succeeded")
+);
+assert.deepEqual(
+  build.stages.slice(8).map(({ status }) => status),
+  Array(3).fill("pending")
+);
+const snapshot = validateWeeklyJournalRecoverySnapshot(
+  readWeeklyJournalRecoverySnapshotReadOnly(
+    join(operatorDirectory, "weekly-runs.sqlite")
+  )
+);
+assert.equal(snapshot.runState.length, 1);
+const state = JSON.parse(snapshot.runState[0].payload);
+const { candidateId } = state.stages.find(
+  ({ stage }) => stage === "validate"
+).evidence;
+const exportStage = state.stages.find(({ stage }) => stage === "export");
+const intent = snapshot.stageArtifacts.find(
+  ({ stage, attempt }) => stage === "export" && attempt === exportStage.attempt
+);
+const { workDirectory } = JSON.parse(
+  Buffer.from(intent.bytes, "base64").toString("utf8")
+);
+const directories = readdirSync(workDirectory).filter((entry) =>
+  entry.startsWith("candidate-")
+);
+assert.equal(directories.length, 1);
+const bundle = await readPublishableCandidate({
+  directory: join(workDirectory, directories[0]),
+  recoveryKey: key,
+  expectedCandidateId: candidateId,
+  expectedSourceCommit: sourceCommit,
+  purpose: "preview",
+  basePath: "/zivv-test/",
+});
+assert.equal(bundle.candidate.editionId, editionId);
+assert.equal(bundle.candidate.cutoffEpochMs, cutoff);
+const revision = state.stages.find(({ stage }) => stage === "freeze").evidence
+  .ledgerRevision;
+assert.equal(bundle.candidate.ledgerRevision, revision);
+assert.equal(
+  ledgerDigest(decryptLedgerSnapshot(bundle.snapshot, key)),
+  revision
+);
+assert.deepEqual(
+  readCanonicalSqliteLedgerReadOnly(ledgerPath).ledger,
+  loadedLedger
+);
+assert.deepEqual(JSON.parse(readFileSync(weeklyPath, "utf8")), frozenWeekly);
+console.log(
+  JSON.stringify({
+    sourceCommit,
+    applicationParent,
+    editionId,
+    runId: handoff.runId,
+    candidateId,
+    manifestSha256: bundle.candidate.manifestSha256,
+    ledgerRevision: revision,
+    snapshotSha256: bundle.candidate.snapshotSha256,
+    publicFiles: bundle.publicFiles.size,
+    publishedCutoffEpochMs: frozenWeekly.publishedCutoffEpochMs,
+  })
+);

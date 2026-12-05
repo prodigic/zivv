@@ -1,7 +1,10 @@
 import {
+  hasGuardedNextSelectedLoadAcquisition,
   hasSelectedGmailLoadExecution,
   completeSelectedGmailLoad,
   hasPendingSelectedLoadResume,
+  selectedGmailLoadAllowsRollbackReplay,
+  selectedGmailLoadTestAfterEffect,
   verifySelectedLoadResumeBarrier,
 } from "./recovery-gmail-selected-load-executor.js";
 import { weeklyRunRulesDigest } from "./weekly-run-context.js";
@@ -236,14 +239,13 @@ export async function runWeeklyImport(input: {
   let lease: ReturnType<WeeklyRunJournal["acquire"]> | undefined;
   let state: WeeklyRunState;
   try {
-    lease = journal.acquire(
-      "prodigic/zivv/production",
-      input.leaseTtlMs ?? 120000
-    );
+    const ttl = input.leaseTtlMs ?? 120000;
+    lease = hasGuardedNextSelectedLoadAcquisition()
+      ? await journal.acquireSelectedLoadRetry("prodigic/zivv/production", ttl)
+      : journal.acquire("prodigic/zivv/production", ttl);
     let owned = lease;
     if (hasPendingSelectedLoadResume())
       await journal.guardOperation(owned, verifySelectedLoadResumeBarrier);
-    const ttl = input.leaseTtlMs ?? 120000;
     let renewalAt = Date.now() + Math.floor(ttl / 3);
     if (source) {
       if (source.importObservedAtEpochMs > Date.now())
@@ -568,7 +570,8 @@ export async function runWeeklyImport(input: {
             } else {
               const reviewed = await reviewedArtifact();
               let result;
-              if (recovering) result = await committedImport();
+              if (recovering && !selectedGmailLoadAllowsRollbackReplay())
+                result = await committedImport();
               else
                 result = await journal.guardOperation(owned, async () => {
                   try {
@@ -684,7 +687,10 @@ export async function runWeeklyImport(input: {
           }
           // Observers run outside the effect catch: interruption leaves running
           // evidence, which the next owner must inspect rather than blindly retry.
-          if (completedEffect) await notify(stage, "effect-committed");
+          if (completedEffect) {
+            selectedGmailLoadTestAfterEffect(stage);
+            await notify(stage, "effect-committed");
+          }
           verifyContext();
           journal.writeArtifact(state.runId, stage, bytes!, owned);
           await notify(stage, "artifact-saved");
