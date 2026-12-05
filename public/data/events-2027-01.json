@@ -25,7 +25,7 @@
       "priceMin": 87,
       "provenanceConflicts": [],
       "slug": "2027-01-01-illenium-the-civic-auditorium",
-      "sourceLineNumber": 355,
+      "sourceLineNumber": 324,
       "sources": [
         {
           "canonicalUrl": null,
@@ -35,8 +35,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1648637995,
           "session": null,
           "sourceId": "steveslist"
@@ -71,7 +71,7 @@
       "priceMin": 20.39,
       "provenanceConflicts": [],
       "slug": "2027-01-01-mike-dillon-and-punkadelic-the-ivy-room",
-      "sourceLineNumber": 354,
+      "sourceLineNumber": 323,
       "sources": [
         {
           "canonicalUrl": null,
@@ -81,8 +81,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -116,7 +116,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-02-four-tet-pier-48",
-      "sourceLineNumber": 358,
+      "sourceLineNumber": 328,
       "sources": [
         {
           "canonicalUrl": null,
@@ -126,8 +126,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 2134454631,
           "session": null,
           "sourceId": "steveslist"
@@ -162,7 +162,7 @@
       "priceMin": 39.68,
       "provenanceConflicts": [],
       "slug": "2027-01-02-shaheri-the-independent",
-      "sourceLineNumber": 356,
+      "sourceLineNumber": 325,
       "sources": [
         {
           "canonicalUrl": null,
@@ -172,8 +172,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -208,7 +208,7 @@
       "priceMin": 40,
       "provenanceConflicts": [],
       "slug": "2027-01-02-the-dirty-dozen-brass-band-the-chapel",
-      "sourceLineNumber": 357,
+      "sourceLineNumber": 326,
       "sources": [
         {
           "canonicalUrl": null,
@@ -218,8 +218,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -233,6 +233,56 @@
       "updatedAtEpochMs": 1795221288328,
       "venueId": 680116887,
       "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1974107502,
+        629142433,
+        544875943,
+        506542070,
+        1925021397
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-02",
+      "dateEpochMs": 1798891200000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 1974107502,
+      "id": 486301834,
+      "isFree": false,
+      "priceMax": 17.7,
+      "priceMin": 15,
+      "provenanceConflicts": [],
+      "slug": "2027-01-02-greyhound-the-great-american-music-hall",
+      "sourceLineNumber": 327,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:05020534d5d63691",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 463728167,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1798947000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 463728167,
+      "venueType": "diy"
     },
     {
       "addedDateProvenance": "legacy-batch",
@@ -301,7 +351,7 @@
         }
       ],
       "slug": "2027-01-03-lord-huron-the-fox-theater",
-      "sourceLineNumber": 359,
+      "sourceLineNumber": 329,
       "sources": [
         {
           "canonicalUrl": null,
@@ -311,8 +361,8 @@
           "firstSeenAtEpochMs": 1788566700000,
           "firstSeenRunId": "steveslist-v2-ff083fa277163b7c1c14d780f4d4986e14a22b8485c03915d669cf83b93b1bd8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 631118593,
           "session": null,
           "sourceId": "steveslist"
@@ -349,7 +399,7 @@
       "priceMin": 25,
       "provenanceConflicts": [],
       "slug": "2027-01-03-big-sandy-his-fly-rite-boys-the-ivy-room",
-      "sourceLineNumber": 360,
+      "sourceLineNumber": 330,
       "sources": [
         {
           "canonicalUrl": null,
@@ -359,8 +409,8 @@
           "firstSeenAtEpochMs": 1795824264896,
           "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -399,7 +449,7 @@
       "priceMin": 31.44,
       "provenanceConflicts": [],
       "slug": "2027-01-06-sab-star-the-independent",
-      "sourceLineNumber": 361,
+      "sourceLineNumber": 331,
       "sources": [
         {
           "canonicalUrl": null,
@@ -409,8 +459,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -445,7 +495,7 @@
       "priceMin": 28.86,
       "provenanceConflicts": [],
       "slug": "2027-01-07-top-chefs-the-independent",
-      "sourceLineNumber": 365,
+      "sourceLineNumber": 335,
       "sources": [
         {
           "canonicalUrl": null,
@@ -455,8 +505,8 @@
           "firstSeenAtEpochMs": 1790381132084,
           "firstSeenRunId": "steveslist-v2-fc127bf4aa8b39becb09f32b5bb15b3ac152f5fc9f7eb72c3582c430675b287f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -491,7 +541,7 @@
       "priceMin": 39.38,
       "provenanceConflicts": [],
       "slug": "2027-01-07-chris-simpson-playing-the-songs-of-mineral-the-rickshaw-stop",
-      "sourceLineNumber": 363,
+      "sourceLineNumber": 333,
       "sources": [
         {
           "canonicalUrl": null,
@@ -501,8 +551,8 @@
           "firstSeenAtEpochMs": 1791595464839,
           "firstSeenRunId": "steveslist-v4-9836108df422f7b83ed8fbc02f1c52416fdd94a67503c0c51d1dd5d758fccc8f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 31041890,
           "session": null,
           "sourceId": "steveslist"
@@ -535,20 +585,31 @@
       "headlinerArtistId": 859944037,
       "id": 1329779416,
       "isFree": false,
-      "provenanceConflicts": [],
+      "notes": "The Loved Ones record release",
+      "provenanceConflicts": [
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": "undefined",
+          "field": "notes",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": "The Loved Ones record release",
+          "reason": "source-update"
+        }
+      ],
       "slug": "2027-01-07-the-loved-ones-record-release-the-chapel",
-      "sourceLineNumber": 364,
+      "sourceLineNumber": 334,
       "sources": [
         {
           "canonicalUrl": null,
-          "contentHash": "fnv1a64:0c84e93c4320ff19",
+          "contentHash": "fnv1a64:ab999d57bfedf546",
           "evidence": null,
           "externalEventId": null,
           "firstSeenAtEpochMs": 1791595464839,
           "firstSeenRunId": "steveslist-v4-9836108df422f7b83ed8fbc02f1c52416fdd94a67503c0c51d1dd5d758fccc8f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -559,7 +620,7 @@
       "tags": [],
       "timeBasis": "instant",
       "timezone": "America/Los_Angeles",
-      "updatedAtEpochMs": 1791595464839,
+      "updatedAtEpochMs": 1796430585815,
       "venueId": 680116887,
       "venueType": "club",
       "poster": {
@@ -592,7 +653,7 @@
       "priceMin": 10,
       "provenanceConflicts": [],
       "slug": "2027-01-07-chiara-and-the-cobras-the-ivy-room",
-      "sourceLineNumber": 362,
+      "sourceLineNumber": 332,
       "sources": [
         {
           "canonicalUrl": null,
@@ -602,8 +663,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -658,7 +719,7 @@
         }
       ],
       "slug": "2027-01-08-com-truise-the-independent",
-      "sourceLineNumber": 369,
+      "sourceLineNumber": 339,
       "sources": [
         {
           "canonicalUrl": null,
@@ -668,8 +729,8 @@
           "firstSeenAtEpochMs": 1790381132084,
           "firstSeenRunId": "steveslist-v2-fc127bf4aa8b39becb09f32b5bb15b3ac152f5fc9f7eb72c3582c430675b287f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -713,7 +774,7 @@
       "priceMin": 25,
       "provenanceConflicts": [],
       "slug": "2027-01-08-western-standard-time-ska-orchestra-the-chapel",
-      "sourceLineNumber": 368,
+      "sourceLineNumber": 338,
       "sources": [
         {
           "canonicalUrl": null,
@@ -723,8 +784,8 @@
           "firstSeenAtEpochMs": 1789172046956,
           "firstSeenRunId": "steveslist-v2-72eb54f290fa4257fec91a9aecf159e52fa9a8eef90433c80b660a3c6af21698",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -767,7 +828,7 @@
       "priceMin": 15.24,
       "provenanceConflicts": [],
       "slug": "2027-01-08-the-back-pages-the-ivy-room",
-      "sourceLineNumber": 366,
+      "sourceLineNumber": 336,
       "sources": [
         {
           "canonicalUrl": null,
@@ -777,8 +838,8 @@
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -798,7 +859,9 @@
       "ageRestriction": "21+",
       "announcedAtEpochMs": null,
       "artistIds": [
-        137503289
+        137503289,
+        686962906,
+        1873115456
       ],
       "createdAtEpochMs": 1794618360551,
       "date": "2027-01-08",
@@ -809,22 +872,56 @@
       "headlinerArtistId": 137503289,
       "id": 430819965,
       "isFree": false,
-      "priceMax": 18,
-      "priceMin": 15,
-      "provenanceConflicts": [],
+      "priceMax": 15,
+      "priceMin": 13,
+      "provenanceConflicts": [
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": [
+            137503289
+          ],
+          "field": "artistIds",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": [
+            137503289,
+            686962906,
+            1873115456
+          ],
+          "reason": "source-update"
+        },
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": 18,
+          "field": "priceMax",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": 15,
+          "reason": "source-update"
+        },
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": 15,
+          "field": "priceMin",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": 13,
+          "reason": "source-update"
+        }
+      ],
       "slug": "2027-01-08-perennial-thee-stork-club",
-      "sourceLineNumber": 367,
+      "sourceLineNumber": 337,
       "sources": [
         {
           "canonicalUrl": null,
-          "contentHash": "fnv1a64:45f702e812244ce0",
+          "contentHash": "fnv1a64:5acf9fa02e296c28",
           "evidence": null,
           "externalEventId": null,
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 873142532,
           "session": null,
           "sourceId": "steveslist"
@@ -835,7 +932,7 @@
       "tags": [],
       "timeBasis": "instant",
       "timezone": "America/Los_Angeles",
-      "updatedAtEpochMs": 1794618360551,
+      "updatedAtEpochMs": 1796430585815,
       "venueId": 873142532,
       "venueType": "club"
     },
@@ -861,7 +958,7 @@
       "isFree": true,
       "provenanceConflicts": [],
       "slug": "2027-01-08-the-civic-joy-fucks-the-kilowatt",
-      "sourceLineNumber": 370,
+      "sourceLineNumber": 340,
       "sources": [
         {
           "canonicalUrl": null,
@@ -871,8 +968,8 @@
           "firstSeenAtEpochMs": 1795824264896,
           "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1433810567,
           "session": null,
           "sourceId": "steveslist"
@@ -958,7 +1055,7 @@
         }
       ],
       "slug": "2027-01-09-anna-von-hausswolff-the-great-american-music-hall",
-      "sourceLineNumber": 374,
+      "sourceLineNumber": 345,
       "sources": [
         {
           "canonicalUrl": null,
@@ -968,8 +1065,8 @@
           "firstSeenAtEpochMs": 1790381132084,
           "firstSeenRunId": "steveslist-v2-fc127bf4aa8b39becb09f32b5bb15b3ac152f5fc9f7eb72c3582c430675b287f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -1013,7 +1110,7 @@
       "priceMin": 32,
       "provenanceConflicts": [],
       "slug": "2027-01-09-swirlies-the-chapel",
-      "sourceLineNumber": 373,
+      "sourceLineNumber": 344,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1023,8 +1120,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -1064,7 +1161,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-09-super-greens-the-rickshaw-stop",
-      "sourceLineNumber": 375,
+      "sourceLineNumber": 346,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1074,8 +1171,8 @@
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 31041890,
           "session": null,
           "sourceId": "steveslist"
@@ -1112,7 +1209,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-09-dopethrone-the-ritz",
-      "sourceLineNumber": 377,
+      "sourceLineNumber": 348,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1122,8 +1219,8 @@
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1253820046,
           "session": null,
           "sourceId": "steveslist"
@@ -1182,7 +1279,7 @@
         }
       ],
       "slug": "2027-01-09-hellbound-pound-revolution-cafe",
-      "sourceLineNumber": 371,
+      "sourceLineNumber": 341,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1192,8 +1289,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1241927296,
           "session": null,
           "sourceId": "steveslist"
@@ -1230,7 +1327,7 @@
       "priceMin": 34.01,
       "provenanceConflicts": [],
       "slug": "2027-01-09-scott-pemberton-the-independent",
-      "sourceLineNumber": 376,
+      "sourceLineNumber": 347,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1240,8 +1337,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -1277,7 +1374,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-09-shoplifters-united-tribute-the-ivy-room",
-      "sourceLineNumber": 372,
+      "sourceLineNumber": 343,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1287,8 +1384,8 @@
           "firstSeenAtEpochMs": 1795824264896,
           "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -1302,6 +1399,55 @@
       "updatedAtEpochMs": 1795824264896,
       "venueId": 1689618485,
       "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        981512063,
+        1932566481,
+        629128781,
+        1605073060
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-09",
+      "dateEpochMs": 1799496000000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 981512063,
+      "id": 887616876,
+      "isFree": false,
+      "priceMax": 15,
+      "priceMin": 15,
+      "provenanceConflicts": [],
+      "slug": "2027-01-09-sweat-stay-gold-deli",
+      "sourceLineNumber": 342,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:c24c2a3b74f328d7",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 1217828948,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1799550000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 1217828948,
+      "venueType": "diy"
     },
     {
       "addedDateProvenance": "observed",
@@ -1325,7 +1471,7 @@
       "priceMin": 25,
       "provenanceConflicts": [],
       "slug": "2027-01-10-nora-brown-the-chapel",
-      "sourceLineNumber": 379,
+      "sourceLineNumber": 350,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1335,8 +1481,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -1379,7 +1525,7 @@
       "priceMin": 27,
       "provenanceConflicts": [],
       "slug": "2027-01-10-mustard-plug-the-ivy-room",
-      "sourceLineNumber": 378,
+      "sourceLineNumber": 349,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1389,8 +1535,8 @@
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -1423,7 +1569,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-10-willy-porter-hopmonk",
-      "sourceLineNumber": 380,
+      "sourceLineNumber": 351,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1433,8 +1579,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1811398338,
           "session": null,
           "sourceId": "steveslist"
@@ -1469,7 +1615,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-11-wonho-the-fillmore",
-      "sourceLineNumber": 381,
+      "sourceLineNumber": 352,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1479,8 +1625,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1136597428,
           "session": null,
           "sourceId": "steveslist"
@@ -1517,7 +1663,7 @@
       "priceMin": 94.15,
       "provenanceConflicts": [],
       "slug": "2027-01-12-cake-the-fox-theater",
-      "sourceLineNumber": 382,
+      "sourceLineNumber": 353,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1527,8 +1673,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 631118593,
           "session": null,
           "sourceId": "steveslist"
@@ -1627,7 +1773,7 @@
         }
       ],
       "slug": "2027-01-13-the-briefs-the-ivy-room",
-      "sourceLineNumber": 384,
+      "sourceLineNumber": 355,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1637,8 +1783,8 @@
           "firstSeenAtEpochMs": 1792198061662,
           "firstSeenRunId": "steveslist-v5-20ebe38d804852bf813b2e6608ab407fb00af5d2edd2d1c6b51bff6fe67e640a",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -1673,7 +1819,7 @@
       "priceMin": 60.4,
       "provenanceConflicts": [],
       "slug": "2027-01-13-aj-mclean-august-hall",
-      "sourceLineNumber": 385,
+      "sourceLineNumber": 356,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1683,8 +1829,8 @@
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 811075932,
           "session": null,
           "sourceId": "steveslist"
@@ -1721,7 +1867,7 @@
       "priceMin": 94.15,
       "provenanceConflicts": [],
       "slug": "2027-01-13-cake-the-fox-theater",
-      "sourceLineNumber": 383,
+      "sourceLineNumber": 354,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1731,8 +1877,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 631118593,
           "session": null,
           "sourceId": "steveslist"
@@ -1768,7 +1914,7 @@
       "priceMin": 66.97,
       "provenanceConflicts": [],
       "slug": "2027-01-13-karl-densons-afrosonic-the-independent",
-      "sourceLineNumber": 386,
+      "sourceLineNumber": 357,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1778,8 +1924,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -1814,7 +1960,7 @@
       "priceMin": 39.5,
       "provenanceConflicts": [],
       "slug": "2027-01-14-lsd-and-the-search-for-god-the-great-american-music-hall",
-      "sourceLineNumber": 388,
+      "sourceLineNumber": 359,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1824,8 +1970,8 @@
           "firstSeenAtEpochMs": 1789777368000,
           "firstSeenRunId": "steveslist-v2-5d62e19ea17d8d9e9ae241866b063176a68d55992281b3c8f3f1f97e4910cbf9",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -1867,7 +2013,7 @@
       "priceMin": 36.15,
       "provenanceConflicts": [],
       "slug": "2027-01-14-peter-antoniou-the-uptown-theater",
-      "sourceLineNumber": 390,
+      "sourceLineNumber": 361,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1877,8 +2023,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1711400117,
           "session": null,
           "sourceId": "steveslist"
@@ -1898,7 +2044,7 @@
       "ageRestriction": "21+",
       "announcedAtEpochMs": null,
       "artistIds": [
-        520815559,
+        2115984600,
         1443236096,
         1652880344,
         119087997
@@ -1909,25 +2055,54 @@
       "firstImportRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
       "firstImportedBy": "steveslist",
       "firstObservedAtEpochMs": 1792803818000,
-      "headlinerArtistId": 520815559,
+      "headlinerArtistId": 2115984600,
       "id": 488138961,
       "isFree": false,
       "priceMax": 59.61,
       "priceMin": 59.61,
-      "provenanceConflicts": [],
+      "provenanceConflicts": [
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": [
+            520815559,
+            1443236096,
+            1652880344,
+            119087997
+          ],
+          "field": "artistIds",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": [
+            2115984600,
+            1443236096,
+            1652880344,
+            119087997
+          ],
+          "reason": "source-update"
+        },
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": 520815559,
+          "field": "headlinerArtistId",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": 2115984600,
+          "reason": "source-update"
+        }
+      ],
       "slug": "2027-01-14-sisterm-nancy-moes-alley",
-      "sourceLineNumber": 392,
+      "sourceLineNumber": 363,
       "sources": [
         {
           "canonicalUrl": null,
-          "contentHash": "fnv1a64:178212083dd0948f",
+          "contentHash": "fnv1a64:d331e4157ce8121d",
           "evidence": null,
           "externalEventId": null,
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1002839764,
           "session": null,
           "sourceId": "steveslist"
@@ -1938,7 +2113,7 @@
       "tags": [],
       "timeBasis": "instant",
       "timezone": "America/Los_Angeles",
-      "updatedAtEpochMs": 1792803818000,
+      "updatedAtEpochMs": 1796430585815,
       "venueId": 1002839764,
       "venueType": "club"
     },
@@ -1981,7 +2156,7 @@
         }
       ],
       "slug": "2027-01-14-the-briefs-the-ritz",
-      "sourceLineNumber": 391,
+      "sourceLineNumber": 362,
       "sources": [
         {
           "canonicalUrl": null,
@@ -1991,8 +2166,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1253820046,
           "session": null,
           "sourceId": "steveslist"
@@ -2029,7 +2204,7 @@
       "priceMin": 12,
       "provenanceConflicts": [],
       "slug": "2027-01-14-three-towers-thee-stork-club",
-      "sourceLineNumber": 387,
+      "sourceLineNumber": 358,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2039,8 +2214,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 873142532,
           "session": null,
           "sourceId": "steveslist"
@@ -2078,7 +2253,7 @@
       "priceMin": 31.44,
       "provenanceConflicts": [],
       "slug": "2027-01-14-mayday-mae-the-independent",
-      "sourceLineNumber": 389,
+      "sourceLineNumber": 360,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2088,8 +2263,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -2145,7 +2320,7 @@
         }
       ],
       "slug": "2027-01-15-book-of-love-the-chapel",
-      "sourceLineNumber": 396,
+      "sourceLineNumber": 367,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2155,8 +2330,8 @@
           "firstSeenAtEpochMs": 1790381132084,
           "firstSeenRunId": "steveslist-v2-fc127bf4aa8b39becb09f32b5bb15b3ac152f5fc9f7eb72c3582c430675b287f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -2200,7 +2375,7 @@
       "priceMin": 64.75,
       "provenanceConflicts": [],
       "slug": "2027-01-15-sts9-the-castro",
-      "sourceLineNumber": 400,
+      "sourceLineNumber": 372,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2210,8 +2385,8 @@
           "firstSeenAtEpochMs": 1788566700000,
           "firstSeenRunId": "steveslist-v2-ff083fa277163b7c1c14d780f4d4986e14a22b8485c03915d669cf83b93b1bd8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1383208152,
           "session": null,
           "sourceId": "steveslist"
@@ -2253,7 +2428,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-15-seb-lowe-rickshaw-stop",
-      "sourceLineNumber": 397,
+      "sourceLineNumber": 368,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2263,8 +2438,8 @@
           "firstSeenAtEpochMs": 1790381132084,
           "firstSeenRunId": "steveslist-v2-fc127bf4aa8b39becb09f32b5bb15b3ac152f5fc9f7eb72c3582c430675b287f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 31041890,
           "session": null,
           "sourceId": "steveslist"
@@ -2300,7 +2475,7 @@
       "priceMin": 50.49,
       "provenanceConflicts": [],
       "slug": "2027-01-15-sister-nancy-the-independent",
-      "sourceLineNumber": 401,
+      "sourceLineNumber": 373,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2310,8 +2485,8 @@
           "firstSeenAtEpochMs": 1790381132084,
           "firstSeenRunId": "steveslist-v2-fc127bf4aa8b39becb09f32b5bb15b3ac152f5fc9f7eb72c3582c430675b287f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -2350,7 +2525,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-15-mph-the-regency-ballroom",
-      "sourceLineNumber": 399,
+      "sourceLineNumber": 371,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2360,8 +2535,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 2133080253,
           "session": null,
           "sourceId": "steveslist"
@@ -2403,7 +2578,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-15-the-first-church-of-the-sacred-silversexual-great-american-music-hall",
-      "sourceLineNumber": 398,
+      "sourceLineNumber": 369,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2413,8 +2588,8 @@
           "firstSeenAtEpochMs": 1791595464839,
           "firstSeenRunId": "steveslist-v4-9836108df422f7b83ed8fbc02f1c52416fdd94a67503c0c51d1dd5d758fccc8f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -2453,7 +2628,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-15-lowdown-brass-band-the-knot-club",
-      "sourceLineNumber": 393,
+      "sourceLineNumber": 364,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2463,8 +2638,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 747776193,
           "session": null,
           "sourceId": "steveslist"
@@ -2497,7 +2672,7 @@
       "notes": "seated",
       "provenanceConflicts": [],
       "slug": "2027-01-15-grace-and-mamrie-comedy-this-might-get-weird-the-cornerstone",
-      "sourceLineNumber": 394,
+      "sourceLineNumber": 365,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2507,8 +2682,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1393740940,
           "session": null,
           "sourceId": "steveslist"
@@ -2545,7 +2720,7 @@
       "priceMin": 47.22,
       "provenanceConflicts": [],
       "slug": "2027-01-15-pepper-the-uc-theater",
-      "sourceLineNumber": 395,
+      "sourceLineNumber": 366,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2555,8 +2730,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 2093769319,
           "session": null,
           "sourceId": "steveslist"
@@ -2569,6 +2744,102 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1794618360551,
       "venueId": 2093769319,
+      "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        682176949,
+        611291055,
+        2006081619,
+        1113049907
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-15",
+      "dateEpochMs": 1800014400000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 682176949,
+      "id": 1028134357,
+      "isFree": false,
+      "priceMax": 15,
+      "priceMin": 15,
+      "provenanceConflicts": [],
+      "slug": "2027-01-15-bongfather-neck-of-the-woods",
+      "sourceLineNumber": 370,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:ce1b9190cf5a3761",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 1557090037,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1800070200000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 1557090037,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1223646006
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-15",
+      "dateEpochMs": 1800014400000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 1223646006,
+      "id": 774854223,
+      "isFree": false,
+      "notes": "$13.43 12 and under",
+      "priceMax": 25.9,
+      "priceMin": 25.9,
+      "provenanceConflicts": [],
+      "slug": "2027-01-15-phoenix-pro-wrestling-phoenix-theater",
+      "sourceLineNumber": 374,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:d92a563b2a91dfd0",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 1375571612,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1800072000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 1375571612,
       "venueType": "major"
     },
     {
@@ -2641,7 +2912,7 @@
         }
       ],
       "slug": "2027-01-16-book-of-love-the-chapel",
-      "sourceLineNumber": 407,
+      "sourceLineNumber": 381,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2651,8 +2922,8 @@
           "firstSeenAtEpochMs": 1790381132084,
           "firstSeenRunId": "steveslist-v2-fc127bf4aa8b39becb09f32b5bb15b3ac152f5fc9f7eb72c3582c430675b287f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -2696,7 +2967,7 @@
       "priceMin": 64.75,
       "provenanceConflicts": [],
       "slug": "2027-01-16-sts9-the-castro",
-      "sourceLineNumber": 409,
+      "sourceLineNumber": 384,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2706,8 +2977,8 @@
           "firstSeenAtEpochMs": 1788566700000,
           "firstSeenRunId": "steveslist-v2-ff083fa277163b7c1c14d780f4d4986e14a22b8485c03915d669cf83b93b1bd8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1383208152,
           "session": null,
           "sourceId": "steveslist"
@@ -2741,7 +3012,7 @@
       "notes": "fully seated",
       "provenanceConflicts": [],
       "slug": "2027-01-16-arturo-vaca-the-cornerstone",
-      "sourceLineNumber": 403,
+      "sourceLineNumber": 376,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2751,8 +3022,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1393740940,
           "session": null,
           "sourceId": "steveslist"
@@ -2788,7 +3059,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-16-the-first-church-of-the-sacred-silversexual-great-american-music-hall",
-      "sourceLineNumber": 408,
+      "sourceLineNumber": 382,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2798,8 +3069,8 @@
           "firstSeenAtEpochMs": 1791595464839,
           "firstSeenRunId": "steveslist-v4-9836108df422f7b83ed8fbc02f1c52416fdd94a67503c0c51d1dd5d758fccc8f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -2838,7 +3109,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-16-tapers-choice-the-independent",
-      "sourceLineNumber": 410,
+      "sourceLineNumber": 385,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2848,8 +3119,8 @@
           "firstSeenAtEpochMs": 1792198061662,
           "firstSeenRunId": "steveslist-v5-20ebe38d804852bf813b2e6608ab407fb00af5d2edd2d1c6b51bff6fe67e640a",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -2884,7 +3155,7 @@
       "priceMin": 25.73,
       "provenanceConflicts": [],
       "slug": "2027-01-16-red-not-chili-peppers-the-ritz",
-      "sourceLineNumber": 412,
+      "sourceLineNumber": 387,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2894,8 +3165,8 @@
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1253820046,
           "session": null,
           "sourceId": "steveslist"
@@ -2931,7 +3202,7 @@
       "priceMin": 50,
       "provenanceConflicts": [],
       "slug": "2027-01-16-greensky-bluegrass-the-fox-theater",
-      "sourceLineNumber": 404,
+      "sourceLineNumber": 377,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2941,8 +3212,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 631118593,
           "session": null,
           "sourceId": "steveslist"
@@ -2989,7 +3260,7 @@
         }
       ],
       "slug": "2027-01-16-van-goat-the-ivy-room",
-      "sourceLineNumber": 405,
+      "sourceLineNumber": 379,
       "sources": [
         {
           "canonicalUrl": null,
@@ -2999,8 +3270,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -3022,7 +3293,8 @@
       "artistIds": [
         1957817734,
         153483807,
-        382157884
+        382157884,
+        2100200891
       ],
       "createdAtEpochMs": 1794618360551,
       "date": "2027-01-16",
@@ -3051,32 +3323,59 @@
             382157884
           ],
           "reason": "source-update"
+        },
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": [
+            1957817734,
+            153483807,
+            382157884
+          ],
+          "field": "artistIds",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": [
+            1957817734,
+            153483807,
+            382157884,
+            2100200891
+          ],
+          "reason": "source-update"
+        },
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": 1800158400000,
+          "field": "startTimeEpochMs",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": 1800156600000,
+          "reason": "source-update"
         }
       ],
       "slug": "2027-01-16-dread-spire-thee-stork-club",
-      "sourceLineNumber": 406,
+      "sourceLineNumber": 380,
       "sources": [
         {
           "canonicalUrl": null,
-          "contentHash": "fnv1a64:67fab48bfe137c98",
+          "contentHash": "fnv1a64:379721a10cefa057",
           "evidence": null,
           "externalEventId": null,
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 873142532,
           "session": null,
           "sourceId": "steveslist"
         }
       ],
-      "startTimeEpochMs": 1800158400000,
+      "startTimeEpochMs": 1800156600000,
       "status": "confirmed",
       "tags": [],
       "timeBasis": "instant",
       "timezone": "America/Los_Angeles",
-      "updatedAtEpochMs": 1795824264896,
+      "updatedAtEpochMs": 1796430585815,
       "venueId": 873142532,
       "venueType": "club"
     },
@@ -3100,7 +3399,7 @@
       "priceMin": 25,
       "provenanceConflicts": [],
       "slug": "2027-01-16-amigo-world-guitar-show-marin-exhibit-hall",
-      "sourceLineNumber": 411,
+      "sourceLineNumber": 386,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3110,8 +3409,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 649025789,
           "session": null,
           "sourceId": "steveslist"
@@ -3133,7 +3432,8 @@
       "artistIds": [
         79928992,
         2021872015,
-        476924381
+        476924381,
+        1356997900
       ],
       "createdAtEpochMs": 1795824264896,
       "date": "2027-01-16",
@@ -3144,20 +3444,39 @@
       "headlinerArtistId": 79928992,
       "id": 964375828,
       "isFree": false,
-      "provenanceConflicts": [],
+      "provenanceConflicts": [
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": [
+            79928992,
+            2021872015,
+            476924381
+          ],
+          "field": "artistIds",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": [
+            79928992,
+            2021872015,
+            476924381,
+            1356997900
+          ],
+          "reason": "source-update"
+        }
+      ],
       "slug": "2027-01-16-addalemon-924-gilman-street",
-      "sourceLineNumber": 402,
+      "sourceLineNumber": 375,
       "sources": [
         {
           "canonicalUrl": null,
-          "contentHash": "fnv1a64:b40c0c9b2a09c779",
+          "contentHash": "fnv1a64:dc0ea4ee53561960",
           "evidence": null,
           "externalEventId": null,
           "firstSeenAtEpochMs": 1795824264896,
           "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 888749966,
           "session": null,
           "sourceId": "steveslist"
@@ -3168,9 +3487,104 @@
       "tags": [],
       "timeBasis": "instant",
       "timezone": "America/Los_Angeles",
-      "updatedAtEpochMs": 1795824264896,
+      "updatedAtEpochMs": 1796430585815,
       "venueId": 888749966,
       "venueType": "diy"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1520007631,
+        549423659,
+        982115196
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-16",
+      "dateEpochMs": 1800100800000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 1520007631,
+      "id": 1165478389,
+      "isFree": false,
+      "priceMax": 15,
+      "priceMin": 15,
+      "provenanceConflicts": [],
+      "slug": "2027-01-16-side-tangent-up-the-creek-records",
+      "sourceLineNumber": 378,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:81b9d711b7875d88",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 733225744,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1800151200000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 733225744,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        586409913
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-16",
+      "dateEpochMs": 1800100800000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 586409913,
+      "id": 493529502,
+      "isFree": false,
+      "notes": "under 21 plus $5",
+      "priceMax": 28.08,
+      "priceMin": 28.08,
+      "provenanceConflicts": [],
+      "slug": "2027-01-16-la-reezy-the-brick-and-mortar",
+      "sourceLineNumber": 383,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:7492707d0f622cd3",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 1719765223,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1800162000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 1719765223,
+      "venueType": "club"
     },
     {
       "addedDateProvenance": "observed",
@@ -3239,7 +3653,7 @@
         }
       ],
       "slug": "2027-01-17-sts9-rave-spell-set-the-independent",
-      "sourceLineNumber": 421,
+      "sourceLineNumber": 397,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3249,8 +3663,8 @@
           "firstSeenAtEpochMs": 1788566700000,
           "firstSeenRunId": "steveslist-v2-ff083fa277163b7c1c14d780f4d4986e14a22b8485c03915d669cf83b93b1bd8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -3331,7 +3745,7 @@
       "priceMin": 43.5,
       "provenanceConflicts": [],
       "slug": "2027-01-17-dogs-in-a-pile-the-fillmore",
-      "sourceLineNumber": 418,
+      "sourceLineNumber": 394,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3341,8 +3755,8 @@
           "firstSeenAtEpochMs": 1792198061662,
           "firstSeenRunId": "steveslist-v5-20ebe38d804852bf813b2e6608ab407fb00af5d2edd2d1c6b51bff6fe67e640a",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1136597428,
           "session": null,
           "sourceId": "steveslist"
@@ -3376,7 +3790,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-17-greensky-bluegrass-the-fox-theater",
-      "sourceLineNumber": 416,
+      "sourceLineNumber": 391,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3386,8 +3800,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 631118593,
           "session": null,
           "sourceId": "steveslist"
@@ -3435,7 +3849,7 @@
         }
       ],
       "slug": "2027-01-17-the-rock-and-roll-playhouse-play-music-for-kids-the-cornerstone",
-      "sourceLineNumber": 414,
+      "sourceLineNumber": 389,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3445,8 +3859,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1393740940,
           "session": null,
           "sourceId": "steveslist"
@@ -3481,7 +3895,7 @@
       "priceMin": 29.84,
       "provenanceConflicts": [],
       "slug": "2027-01-17-zoso-tribute-the-cornerstone",
-      "sourceLineNumber": 415,
+      "sourceLineNumber": 390,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3491,8 +3905,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1393740940,
           "session": null,
           "sourceId": "steveslist"
@@ -3529,7 +3943,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-17-andres-miguel-cervantes-the-ivy-room",
-      "sourceLineNumber": 417,
+      "sourceLineNumber": 393,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3539,8 +3953,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -3577,7 +3991,7 @@
       "priceMin": 45,
       "provenanceConflicts": [],
       "slug": "2027-01-17-thomas-lennon-friends-great-american-music-hall",
-      "sourceLineNumber": 419,
+      "sourceLineNumber": 395,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3587,8 +4001,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -3627,7 +4041,7 @@
       "priceMin": 15,
       "provenanceConflicts": [],
       "slug": "2027-01-17-field-of-flames-924-gilman-street",
-      "sourceLineNumber": 413,
+      "sourceLineNumber": 388,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3637,8 +4051,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 888749966,
           "session": null,
           "sourceId": "steveslist"
@@ -3671,7 +4085,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-17-george-michael-the-castro",
-      "sourceLineNumber": 420,
+      "sourceLineNumber": 396,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3681,8 +4095,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1383208152,
           "session": null,
           "sourceId": "steveslist"
@@ -3717,7 +4131,7 @@
       "priceMin": 25,
       "provenanceConflicts": [],
       "slug": "2027-01-17-amigo-world-guitar-show-marin-exhibit-hall",
-      "sourceLineNumber": 422,
+      "sourceLineNumber": 398,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3727,8 +4141,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 649025789,
           "session": null,
           "sourceId": "steveslist"
@@ -3742,6 +4156,54 @@
       "updatedAtEpochMs": 1795221288328,
       "venueId": 649025789,
       "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        892207966,
+        1114772948,
+        549423659
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-17",
+      "dateEpochMs": 1800187200000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 892207966,
+      "id": 1039501318,
+      "isFree": false,
+      "provenanceConflicts": [],
+      "slug": "2027-01-17-jenny-woo-the-ivy-room",
+      "sourceLineNumber": 392,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:06d18652d1f6c366",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 1689618485,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1800219600000,
+      "status": "confirmed",
+      "tags": [
+        "matinee"
+      ],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 1689618485,
+      "venueType": "club"
     },
     {
       "addedDateProvenance": "observed",
@@ -3763,7 +4225,7 @@
       "priceMin": 29.79,
       "provenanceConflicts": [],
       "slug": "2027-01-18-tara-clerkin-trio-the-rickshaw-stop",
-      "sourceLineNumber": 423,
+      "sourceLineNumber": 399,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3773,8 +4235,8 @@
           "firstSeenAtEpochMs": 1791595464839,
           "firstSeenRunId": "steveslist-v4-9836108df422f7b83ed8fbc02f1c52416fdd94a67503c0c51d1dd5d758fccc8f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 31041890,
           "session": null,
           "sourceId": "steveslist"
@@ -3809,7 +4271,7 @@
       "priceMin": 23.5,
       "provenanceConflicts": [],
       "slug": "2027-01-19-true-widow-the-great-american-music-hall",
-      "sourceLineNumber": 424,
+      "sourceLineNumber": 400,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3819,8 +4281,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -3861,7 +4323,7 @@
       "priceMin": 55,
       "provenanceConflicts": [],
       "slug": "2027-01-20-dj-meredith-marks-the-castro",
-      "sourceLineNumber": 1236,
+      "sourceLineNumber": 403,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3871,8 +4333,8 @@
           "firstSeenAtEpochMs": 1789777368000,
           "firstSeenRunId": "steveslist-v2-5d62e19ea17d8d9e9ae241866b063176a68d55992281b3c8f3f1f97e4910cbf9",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1789777368000,
-          "lastSeenRunId": "steveslist-v2-5d62e19ea17d8d9e9ae241866b063176a68d55992281b3c8f3f1f97e4910cbf9",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1383208152,
           "session": null,
           "sourceId": "steveslist"
@@ -3976,7 +4438,7 @@
       "priceMin": 15,
       "provenanceConflicts": [],
       "slug": "2027-01-20-bow-and-arrow-thee-stork-club",
-      "sourceLineNumber": 425,
+      "sourceLineNumber": 401,
       "sources": [
         {
           "canonicalUrl": null,
@@ -3986,8 +4448,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 873142532,
           "session": null,
           "sourceId": "steveslist"
@@ -4020,7 +4482,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-20-josh-conway-the-independent",
-      "sourceLineNumber": 427,
+      "sourceLineNumber": 404,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4030,8 +4492,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -4045,6 +4507,56 @@
       "updatedAtEpochMs": 1795221288328,
       "venueId": 515101024,
       "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1736946086,
+        945937142,
+        1759837870,
+        1110322710,
+        1984024218
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-20",
+      "dateEpochMs": 1800446400000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 1736946086,
+      "id": 839433591,
+      "isFree": false,
+      "priceMax": 15,
+      "priceMin": 15,
+      "provenanceConflicts": [],
+      "slug": "2027-01-20-eternal-form-the-natural-batting-cage",
+      "sourceLineNumber": 402,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:4fe01179d7de88bb",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 623175657,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1800500400000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 623175657,
+      "venueType": "diy"
     },
     {
       "addedDateProvenance": "legacy-batch",
@@ -4087,7 +4599,7 @@
         }
       ],
       "slug": "2027-01-21-beth-hart-uptown-theater",
-      "sourceLineNumber": 433,
+      "sourceLineNumber": 410,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4097,8 +4609,8 @@
           "firstSeenAtEpochMs": 1790381132084,
           "firstSeenRunId": "steveslist-v2-fc127bf4aa8b39becb09f32b5bb15b3ac152f5fc9f7eb72c3582c430675b287f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1711400117,
           "session": null,
           "sourceId": "steveslist"
@@ -4133,7 +4645,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-21-alleycvt-the-warfield",
-      "sourceLineNumber": 429,
+      "sourceLineNumber": 406,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4143,8 +4655,8 @@
           "firstSeenAtEpochMs": 1792198061662,
           "firstSeenRunId": "steveslist-v5-20ebe38d804852bf813b2e6608ab407fb00af5d2edd2d1c6b51bff6fe67e640a",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1531618194,
           "session": null,
           "sourceId": "steveslist"
@@ -4225,7 +4737,7 @@
       "priceMin": 15,
       "provenanceConflicts": [],
       "slug": "2027-01-21-local-news-legend-924-gilman-street",
-      "sourceLineNumber": 428,
+      "sourceLineNumber": 405,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4235,8 +4747,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 888749966,
           "session": null,
           "sourceId": "steveslist"
@@ -4271,7 +4783,7 @@
       "priceMin": 35,
       "provenanceConflicts": [],
       "slug": "2027-01-21-jenny-yang-great-american-music-hall",
-      "sourceLineNumber": 430,
+      "sourceLineNumber": 407,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4281,8 +4793,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -4320,7 +4832,7 @@
       "priceMin": 10,
       "provenanceConflicts": [],
       "slug": "2027-01-21-heartless-folk-the-eagle",
-      "sourceLineNumber": 431,
+      "sourceLineNumber": 408,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4330,8 +4842,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 321425008,
           "session": null,
           "sourceId": "steveslist"
@@ -4366,7 +4878,7 @@
       "priceMin": 39.68,
       "provenanceConflicts": [],
       "slug": "2027-01-21-the-stinkfoot-orchestra-the-independent",
-      "sourceLineNumber": 432,
+      "sourceLineNumber": 409,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4376,8 +4888,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -4411,7 +4923,7 @@
       "notes": "under 16 with adult",
       "provenanceConflicts": [],
       "slug": "2027-01-22-our-house-tribute-the-uptown-theater",
-      "sourceLineNumber": 441,
+      "sourceLineNumber": 418,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4421,8 +4933,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1711400117,
           "session": null,
           "sourceId": "steveslist"
@@ -4457,7 +4969,7 @@
       "priceMin": 56.25,
       "provenanceConflicts": [],
       "slug": "2027-01-22-fakemink-the-fox-theater",
-      "sourceLineNumber": 435,
+      "sourceLineNumber": 412,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4467,8 +4979,8 @@
           "firstSeenAtEpochMs": 1791595464839,
           "firstSeenRunId": "steveslist-v4-9836108df422f7b83ed8fbc02f1c52416fdd94a67503c0c51d1dd5d758fccc8f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 631118593,
           "session": null,
           "sourceId": "steveslist"
@@ -4501,7 +5013,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-22-fruition-the-chapel",
-      "sourceLineNumber": 438,
+      "sourceLineNumber": 415,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4511,8 +5023,8 @@
           "firstSeenAtEpochMs": 1791595464839,
           "firstSeenRunId": "steveslist-v4-9836108df422f7b83ed8fbc02f1c52416fdd94a67503c0c51d1dd5d758fccc8f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -4551,7 +5063,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-22-swimming-paul-regency-ballroom",
-      "sourceLineNumber": 439,
+      "sourceLineNumber": 416,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4561,8 +5073,8 @@
           "firstSeenAtEpochMs": 1792198061662,
           "firstSeenRunId": "steveslist-v5-20ebe38d804852bf813b2e6608ab407fb00af5d2edd2d1c6b51bff6fe67e640a",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 2133080253,
           "session": null,
           "sourceId": "steveslist"
@@ -4600,7 +5112,7 @@
       "priceMin": 21.42,
       "provenanceConflicts": [],
       "slug": "2027-01-22-jumpstarteded-plowhardws-the-ivy-roomm",
-      "sourceLineNumber": 436,
+      "sourceLineNumber": 413,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4610,8 +5122,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1030994212,
           "session": null,
           "sourceId": "steveslist"
@@ -4631,8 +5143,8 @@
       "ageRestriction": "21+",
       "announcedAtEpochMs": null,
       "artistIds": [
-        1426779604,
         1258008020,
+        1426779604,
         716226196
       ],
       "createdAtEpochMs": 1794618360551,
@@ -4641,25 +5153,52 @@
       "firstImportRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
       "firstImportedBy": "steveslist",
       "firstObservedAtEpochMs": 1794618360551,
-      "headlinerArtistId": 1426779604,
+      "headlinerArtistId": 1258008020,
       "id": 1448337752,
       "isFree": false,
       "priceMax": 18,
       "priceMin": 15,
-      "provenanceConflicts": [],
+      "provenanceConflicts": [
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": [
+            1426779604,
+            1258008020,
+            716226196
+          ],
+          "field": "artistIds",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": [
+            1258008020,
+            1426779604,
+            716226196
+          ],
+          "reason": "source-update"
+        },
+        {
+          "detectedAtEpochMs": 1796430585815,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": 1426779604,
+          "field": "headlinerArtistId",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": 1258008020,
+          "reason": "source-update"
+        }
+      ],
       "slug": "2027-01-22-frightwig-thee-stork-club",
-      "sourceLineNumber": 437,
+      "sourceLineNumber": 414,
       "sources": [
         {
           "canonicalUrl": null,
-          "contentHash": "fnv1a64:16d6221c6020ad65",
+          "contentHash": "fnv1a64:703a65752298ced8",
           "evidence": null,
           "externalEventId": null,
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 873142532,
           "session": null,
           "sourceId": "steveslist"
@@ -4670,7 +5209,7 @@
       "tags": [],
       "timeBasis": "instant",
       "timezone": "America/Los_Angeles",
-      "updatedAtEpochMs": 1794618360551,
+      "updatedAtEpochMs": 1796430585815,
       "venueId": 873142532,
       "venueType": "club"
     },
@@ -4694,7 +5233,7 @@
       "priceMin": 44.83,
       "provenanceConflicts": [],
       "slug": "2027-01-22-the-brothers-comatose-the-independent",
-      "sourceLineNumber": 440,
+      "sourceLineNumber": 417,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4704,8 +5243,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -4742,7 +5281,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-22-charger-record-release-gilman-brewery",
-      "sourceLineNumber": 434,
+      "sourceLineNumber": 411,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4752,8 +5291,8 @@
           "firstSeenAtEpochMs": 1795824264896,
           "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1616042092,
           "session": null,
           "sourceId": "steveslist"
@@ -4807,7 +5346,7 @@
         }
       ],
       "slug": "2027-01-23-pete-floyd-tribute-the-chapel",
-      "sourceLineNumber": 445,
+      "sourceLineNumber": 422,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4817,8 +5356,8 @@
           "firstSeenAtEpochMs": 1790381132084,
           "firstSeenRunId": "steveslist-v2-fc127bf4aa8b39becb09f32b5bb15b3ac152f5fc9f7eb72c3582c430675b287f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -4851,7 +5390,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-23-don-carlos-the-cornerstone",
-      "sourceLineNumber": 443,
+      "sourceLineNumber": 420,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4861,8 +5400,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1393740940,
           "session": null,
           "sourceId": "steveslist"
@@ -4897,7 +5436,7 @@
       "priceMin": 26.94,
       "provenanceConflicts": [],
       "slug": "2027-01-23-late-for-the-train-hopmonk",
-      "sourceLineNumber": 451,
+      "sourceLineNumber": 428,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4907,8 +5446,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 183693907,
           "session": null,
           "sourceId": "steveslist"
@@ -4941,7 +5480,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-23-fruition-felton-music-hall",
-      "sourceLineNumber": 453,
+      "sourceLineNumber": 430,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4951,8 +5490,8 @@
           "firstSeenAtEpochMs": 1791595464839,
           "firstSeenRunId": "steveslist-v4-9836108df422f7b83ed8fbc02f1c52416fdd94a67503c0c51d1dd5d758fccc8f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 992774973,
           "session": null,
           "sourceId": "steveslist"
@@ -4986,7 +5525,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-23-portugal-the-man-the-castro",
-      "sourceLineNumber": 446,
+      "sourceLineNumber": 423,
       "sources": [
         {
           "canonicalUrl": null,
@@ -4996,8 +5535,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1383208152,
           "session": null,
           "sourceId": "steveslist"
@@ -5152,7 +5691,7 @@
         }
       ],
       "slug": "2027-01-23-tape-b-the-civic-auditorium",
-      "sourceLineNumber": 449,
+      "sourceLineNumber": 426,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5162,8 +5701,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1648637995,
           "session": null,
           "sourceId": "steveslist"
@@ -5198,7 +5737,7 @@
       "priceMin": 30.87,
       "provenanceConflicts": [],
       "slug": "2027-01-23-koo-koo-the-cornerstone",
-      "sourceLineNumber": 442,
+      "sourceLineNumber": 419,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5208,8 +5747,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1393740940,
           "session": null,
           "sourceId": "steveslist"
@@ -5250,7 +5789,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-23-chaos-fiction-the-ivy-room",
-      "sourceLineNumber": 444,
+      "sourceLineNumber": 421,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5260,8 +5799,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -5294,7 +5833,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-23-paco-versailles-the-fillmore",
-      "sourceLineNumber": 447,
+      "sourceLineNumber": 424,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5304,8 +5843,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1136597428,
           "session": null,
           "sourceId": "steveslist"
@@ -5341,7 +5880,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-23-juicebox-tribute-the-ritz",
-      "sourceLineNumber": 452,
+      "sourceLineNumber": 429,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5351,8 +5890,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1253820046,
           "session": null,
           "sourceId": "steveslist"
@@ -5387,7 +5926,7 @@
       "priceMin": 44.83,
       "provenanceConflicts": [],
       "slug": "2027-01-23-the-brothers-comatose-the-independent",
-      "sourceLineNumber": 448,
+      "sourceLineNumber": 425,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5397,8 +5936,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -5435,7 +5974,7 @@
       "priceMin": 25.9,
       "provenanceConflicts": [],
       "slug": "2027-01-23-teenage-bottlerocket-the-phoenix-theater",
-      "sourceLineNumber": 450,
+      "sourceLineNumber": 427,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5445,8 +5984,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1375571612,
           "session": null,
           "sourceId": "steveslist"
@@ -5614,7 +6153,7 @@
         }
       ],
       "slug": "2027-01-24-tesseract-the-fillmore",
-      "sourceLineNumber": 457,
+      "sourceLineNumber": 434,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5624,8 +6163,8 @@
           "firstSeenAtEpochMs": 1791595464839,
           "firstSeenRunId": "steveslist-v4-9836108df422f7b83ed8fbc02f1c52416fdd94a67503c0c51d1dd5d758fccc8f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1136597428,
           "session": null,
           "sourceId": "steveslist"
@@ -5662,7 +6201,7 @@
       "priceMin": 18.33,
       "provenanceConflicts": [],
       "slug": "2027-01-24-gold-band-the-ivy-room",
-      "sourceLineNumber": 455,
+      "sourceLineNumber": 432,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5672,8 +6211,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -5711,7 +6250,7 @@
       "priceMin": 12,
       "provenanceConflicts": [],
       "slug": "2027-01-24-malaphor-thee-stork-club",
-      "sourceLineNumber": 456,
+      "sourceLineNumber": 433,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5721,8 +6260,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 873142532,
           "session": null,
           "sourceId": "steveslist"
@@ -5757,7 +6296,7 @@
       "priceMin": 15,
       "provenanceConflicts": [],
       "slug": "2027-01-24-sherane-924-gilman-street",
-      "sourceLineNumber": 454,
+      "sourceLineNumber": 431,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5767,8 +6306,8 @@
           "firstSeenAtEpochMs": 1795824264896,
           "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 888749966,
           "session": null,
           "sourceId": "steveslist"
@@ -5807,7 +6346,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-24-hirax-the-dna-lounge",
-      "sourceLineNumber": 458,
+      "sourceLineNumber": 435,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5817,8 +6356,8 @@
           "firstSeenAtEpochMs": 1795824264896,
           "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 405307007,
           "session": null,
           "sourceId": "steveslist"
@@ -5898,7 +6437,7 @@
       "priceMin": 39.8,
       "provenanceConflicts": [],
       "slug": "2027-01-25-bad-suns-august-hall",
-      "sourceLineNumber": 459,
+      "sourceLineNumber": 436,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5908,8 +6447,8 @@
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 811075932,
           "session": null,
           "sourceId": "steveslist"
@@ -5973,7 +6512,7 @@
         }
       ],
       "slug": "2027-01-25-bebel-gilberto-bimbos-365-club",
-      "sourceLineNumber": 460,
+      "sourceLineNumber": 437,
       "sources": [
         {
           "canonicalUrl": null,
@@ -5983,8 +6522,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 697962111,
           "session": null,
           "sourceId": "steveslist"
@@ -6052,7 +6591,7 @@
         }
       ],
       "slug": "2027-01-26-bad-suns-august-hall",
-      "sourceLineNumber": 462,
+      "sourceLineNumber": 439,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6062,8 +6601,8 @@
           "firstSeenAtEpochMs": 1789777368000,
           "firstSeenRunId": "steveslist-v2-5d62e19ea17d8d9e9ae241866b063176a68d55992281b3c8f3f1f97e4910cbf9",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 811075932,
           "session": null,
           "sourceId": "steveslist"
@@ -6101,7 +6640,7 @@
       "priceMin": 28.3,
       "provenanceConflicts": [],
       "slug": "2027-01-26-youth-fountain-cafe-du-nord",
-      "sourceLineNumber": 463,
+      "sourceLineNumber": 440,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6111,8 +6650,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1550837691,
           "session": null,
           "sourceId": "steveslist"
@@ -6147,7 +6686,7 @@
       "priceMin": 34.01,
       "provenanceConflicts": [],
       "slug": "2027-01-26-the-flatliners-the-independent",
-      "sourceLineNumber": 464,
+      "sourceLineNumber": 441,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6157,8 +6696,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -6193,7 +6732,7 @@
       "priceMin": 18,
       "provenanceConflicts": [],
       "slug": "2027-01-26-death-valley-girls-thee-stork-club",
-      "sourceLineNumber": 461,
+      "sourceLineNumber": 438,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6203,8 +6742,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 873142532,
           "session": null,
           "sourceId": "steveslist"
@@ -6258,7 +6797,7 @@
         }
       ],
       "slug": "2027-01-27-ibeyi-the-fillmore",
-      "sourceLineNumber": 465,
+      "sourceLineNumber": 443,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6268,8 +6807,8 @@
           "firstSeenAtEpochMs": 1790381132084,
           "firstSeenRunId": "steveslist-v2-fc127bf4aa8b39becb09f32b5bb15b3ac152f5fc9f7eb72c3582c430675b287f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1136597428,
           "session": null,
           "sourceId": "steveslist"
@@ -6305,7 +6844,7 @@
       "priceMin": 37.82,
       "provenanceConflicts": [],
       "slug": "2027-01-27-satsang-hopmonk",
-      "sourceLineNumber": 468,
+      "sourceLineNumber": 446,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6315,8 +6854,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1811398338,
           "session": null,
           "sourceId": "steveslist"
@@ -6371,7 +6910,7 @@
         }
       ],
       "slug": "2027-01-27-youth-fountain-the-catalyst",
-      "sourceLineNumber": 469,
+      "sourceLineNumber": 447,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6381,8 +6920,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1080825327,
           "session": null,
           "sourceId": "steveslist"
@@ -6417,7 +6956,7 @@
       "priceMin": 31.44,
       "provenanceConflicts": [],
       "slug": "2027-01-27-mollie-elizabeth-the-independent",
-      "sourceLineNumber": 466,
+      "sourceLineNumber": 444,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6427,8 +6966,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -6463,7 +7002,7 @@
       "priceMin": 28.3,
       "provenanceConflicts": [],
       "slug": "2027-01-27-jon-bryant-cafe-du-nord",
-      "sourceLineNumber": 467,
+      "sourceLineNumber": 445,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6473,8 +7012,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1550837691,
           "session": null,
           "sourceId": "steveslist"
@@ -6487,6 +7026,50 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1795221288328,
       "venueId": 1550837691,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        473972084,
+        1637942730
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-27",
+      "dateEpochMs": 1801051200000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 473972084,
+      "id": 1346422325,
+      "isFree": false,
+      "provenanceConflicts": [],
+      "slug": "2027-01-27-vetiver-the-freight",
+      "sourceLineNumber": 442,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:39d4258a9c9330c9",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 1917914969,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 1917914969,
       "venueType": "club"
     },
     {
@@ -6528,7 +7111,7 @@
         }
       ],
       "slug": "2027-01-28-the-california-honeydrops-the-fillmore",
-      "sourceLineNumber": 472,
+      "sourceLineNumber": 451,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6538,8 +7121,8 @@
           "firstSeenAtEpochMs": 1788566700000,
           "firstSeenRunId": "steveslist-v2-ff083fa277163b7c1c14d780f4d4986e14a22b8485c03915d669cf83b93b1bd8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1136597428,
           "session": null,
           "sourceId": "steveslist"
@@ -6578,7 +7161,7 @@
       "priceMin": 36.01,
       "provenanceConflicts": [],
       "slug": "2027-01-28-laurie-lewis-hopmonk",
-      "sourceLineNumber": 476,
+      "sourceLineNumber": 455,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6588,8 +7171,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1811398338,
           "session": null,
           "sourceId": "steveslist"
@@ -6699,7 +7282,7 @@
         }
       ],
       "slug": "2027-01-28-fifteen-jeff-rickshaw-stop",
-      "sourceLineNumber": 471,
+      "sourceLineNumber": 450,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6709,8 +7292,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 31041890,
           "session": null,
           "sourceId": "steveslist"
@@ -6749,7 +7332,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-28-trha-924-gilman-street",
-      "sourceLineNumber": 470,
+      "sourceLineNumber": 448,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6759,8 +7342,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 888749966,
           "session": null,
           "sourceId": "steveslist"
@@ -6796,7 +7379,7 @@
       "priceMin": 34.01,
       "provenanceConflicts": [],
       "slug": "2027-01-28-city-of-the-sun-the-independent",
-      "sourceLineNumber": 473,
+      "sourceLineNumber": 452,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6806,8 +7389,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -6842,7 +7425,7 @@
       "priceMin": 40,
       "provenanceConflicts": [],
       "slug": "2027-01-28-demi-adejuyigbe-comedian-the-great-american-music-hall",
-      "sourceLineNumber": 474,
+      "sourceLineNumber": 453,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6852,8 +7435,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -6888,7 +7471,7 @@
       "priceMin": 33,
       "provenanceConflicts": [],
       "slug": "2027-01-28-ty-segall-the-chapel",
-      "sourceLineNumber": 475,
+      "sourceLineNumber": 454,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6898,8 +7481,8 @@
           "firstSeenAtEpochMs": 1795824264896,
           "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -6912,6 +7495,54 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1795824264896,
       "venueId": 680116887,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        97586113,
+        349885143,
+        1493716938
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-28",
+      "dateEpochMs": 1801137600000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 97586113,
+      "id": 1558166273,
+      "isFree": false,
+      "priceMax": 15,
+      "priceMin": 12,
+      "provenanceConflicts": [],
+      "slug": "2027-01-28-sophia-shen-thee-stork-club",
+      "sourceLineNumber": 449,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:c091cd93d86aab2e",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 873142532,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1801195200000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 873142532,
       "venueType": "club"
     },
     {
@@ -6954,7 +7585,7 @@
         }
       ],
       "slug": "2027-01-29-the-california-honeydrops-the-fillmore",
-      "sourceLineNumber": 478,
+      "sourceLineNumber": 457,
       "sources": [
         {
           "canonicalUrl": null,
@@ -6964,8 +7595,8 @@
           "firstSeenAtEpochMs": 1788566700000,
           "firstSeenRunId": "steveslist-v2-ff083fa277163b7c1c14d780f4d4986e14a22b8485c03915d669cf83b93b1bd8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1136597428,
           "session": null,
           "sourceId": "steveslist"
@@ -6999,7 +7630,7 @@
       "notes": "under 16 with adult",
       "provenanceConflicts": [],
       "slug": "2027-01-29-pete-holmes-the-uptown-theater",
-      "sourceLineNumber": 482,
+      "sourceLineNumber": 461,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7009,8 +7640,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1711400117,
           "session": null,
           "sourceId": "steveslist"
@@ -7045,7 +7676,7 @@
       "priceMin": 33,
       "provenanceConflicts": [],
       "slug": "2027-01-29-ty-segall-the-chapel",
-      "sourceLineNumber": 479,
+      "sourceLineNumber": 458,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7055,8 +7686,8 @@
           "firstSeenAtEpochMs": 1792198061662,
           "firstSeenRunId": "steveslist-v5-20ebe38d804852bf813b2e6608ab407fb00af5d2edd2d1c6b51bff6fe67e640a",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -7092,7 +7723,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-29-fifteen-rickshaw-stop",
-      "sourceLineNumber": 477,
+      "sourceLineNumber": 456,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7102,8 +7733,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 31041890,
           "session": null,
           "sourceId": "steveslist"
@@ -7139,7 +7770,7 @@
       "priceMin": 41.74,
       "provenanceConflicts": [],
       "slug": "2027-01-29-jim-e-brown-the-independent",
-      "sourceLineNumber": 480,
+      "sourceLineNumber": 459,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7149,8 +7780,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -7185,7 +7816,7 @@
       "priceMin": 36.4,
       "provenanceConflicts": [],
       "slug": "2027-01-29-super-diamond-bimbos-365-club",
-      "sourceLineNumber": 481,
+      "sourceLineNumber": 460,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7195,8 +7826,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 697962111,
           "session": null,
           "sourceId": "steveslist"
@@ -7250,7 +7881,7 @@
         }
       ],
       "slug": "2027-01-30-the-california-honeydrops-the-fillmore",
-      "sourceLineNumber": 485,
+      "sourceLineNumber": 465,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7260,8 +7891,8 @@
           "firstSeenAtEpochMs": 1788566700000,
           "firstSeenRunId": "steveslist-v2-ff083fa277163b7c1c14d780f4d4986e14a22b8485c03915d669cf83b93b1bd8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1136597428,
           "session": null,
           "sourceId": "steveslist"
@@ -7294,7 +7925,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-30-madds-buckley-the-cornerstone",
-      "sourceLineNumber": 483,
+      "sourceLineNumber": 463,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7304,8 +7935,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1393740940,
           "session": null,
           "sourceId": "steveslist"
@@ -7338,7 +7969,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-30-keller-williams-moes-alley",
-      "sourceLineNumber": 491,
+      "sourceLineNumber": 471,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7348,8 +7979,8 @@
           "firstSeenAtEpochMs": 1791595464839,
           "firstSeenRunId": "steveslist-v4-9836108df422f7b83ed8fbc02f1c52416fdd94a67503c0c51d1dd5d758fccc8f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1002839764,
           "session": null,
           "sourceId": "steveslist"
@@ -7384,7 +8015,7 @@
       "priceMin": 33,
       "provenanceConflicts": [],
       "slug": "2027-01-30-ty-segall-the-chapel",
-      "sourceLineNumber": 486,
+      "sourceLineNumber": 466,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7394,8 +8025,8 @@
           "firstSeenAtEpochMs": 1792198061662,
           "firstSeenRunId": "steveslist-v5-20ebe38d804852bf813b2e6608ab407fb00af5d2edd2d1c6b51bff6fe67e640a",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 680116887,
           "session": null,
           "sourceId": "steveslist"
@@ -7431,7 +8062,7 @@
       "priceMin": 60.1,
       "provenanceConflicts": [],
       "slug": "2027-01-30-stamptown-the-castro",
-      "sourceLineNumber": 488,
+      "sourceLineNumber": 468,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7441,8 +8072,8 @@
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1383208152,
           "session": null,
           "sourceId": "steveslist"
@@ -7478,7 +8109,7 @@
       "priceMin": 15,
       "provenanceConflicts": [],
       "slug": "2027-01-30-joe-peters-slow-train-up-the-creek-records",
-      "sourceLineNumber": 484,
+      "sourceLineNumber": 464,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7488,8 +8119,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 733225744,
           "session": null,
           "sourceId": "steveslist"
@@ -7525,7 +8156,7 @@
       "priceMin": 45,
       "provenanceConflicts": [],
       "slug": "2027-01-30-the-red-room-orchestra-play-the-works-of-david-lynch-the-great-american-music-hall",
-      "sourceLineNumber": 487,
+      "sourceLineNumber": 467,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7535,8 +8166,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -7570,7 +8201,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-01-30-37-houses-hotel-utah",
-      "sourceLineNumber": 489,
+      "sourceLineNumber": 469,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7580,8 +8211,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1558756676,
           "session": null,
           "sourceId": "steveslist"
@@ -7662,7 +8293,7 @@
       "priceMin": 22.5,
       "provenanceConflicts": [],
       "slug": "2027-01-30-invisible-son-tribute-the-empress-theater",
-      "sourceLineNumber": 490,
+      "sourceLineNumber": 470,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7672,8 +8303,8 @@
           "firstSeenAtEpochMs": 1795824264896,
           "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 968714901,
           "session": null,
           "sourceId": "steveslist"
@@ -7687,6 +8318,56 @@
       "updatedAtEpochMs": 1795824264896,
       "venueId": 968714901,
       "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1220202303,
+        2119816966,
+        1809662094,
+        1890936987,
+        1594520580
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-30",
+      "dateEpochMs": 1801310400000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 1220202303,
+      "id": 1402535363,
+      "isFree": false,
+      "priceMax": 15,
+      "priceMin": 12,
+      "provenanceConflicts": [],
+      "slug": "2027-01-30-lucrecia-924-gilman-street",
+      "sourceLineNumber": 462,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:11f6ebaa5d51ba56",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 888749966,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1801362600000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 888749966,
+      "venueType": "diy"
     },
     {
       "addedDateProvenance": "observed",
@@ -7708,7 +8389,7 @@
       "priceMin": 24.72,
       "provenanceConflicts": [],
       "slug": "2027-01-31-elephant-stone-kilowatt",
-      "sourceLineNumber": 493,
+      "sourceLineNumber": 474,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7718,8 +8399,8 @@
           "firstSeenAtEpochMs": 1789777368000,
           "firstSeenRunId": "steveslist-v2-5d62e19ea17d8d9e9ae241866b063176a68d55992281b3c8f3f1f97e4910cbf9",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1433810567,
           "session": null,
           "sourceId": "steveslist"
@@ -7761,7 +8442,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-01-31-shake-it-booty-band-the-ivy-room",
-      "sourceLineNumber": 492,
+      "sourceLineNumber": 473,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7771,8 +8452,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 1689618485,
           "session": null,
           "sourceId": "steveslist"
@@ -7809,7 +8490,7 @@
       "priceMin": 34.01,
       "provenanceConflicts": [],
       "slug": "2027-01-31-winona-fghter-the-indpendent",
-      "sourceLineNumber": 494,
+      "sourceLineNumber": 475,
       "sources": [
         {
           "canonicalUrl": null,
@@ -7819,8 +8500,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1795824264896,
-          "lastSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -7833,6 +8514,55 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1794017623435,
       "venueId": 515101024,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1083917249,
+        2022370531,
+        465680477,
+        1277221292
+      ],
+      "createdAtEpochMs": 1796430585815,
+      "date": "2027-01-31",
+      "dateEpochMs": 1801396800000,
+      "firstImportRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1796430585815,
+      "headlinerArtistId": 1083917249,
+      "id": 948367770,
+      "isFree": false,
+      "priceMax": 15,
+      "priceMin": 12,
+      "provenanceConflicts": [],
+      "slug": "2027-01-31-mismiths-924-gilman-street",
+      "sourceLineNumber": 472,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:ca76b064f79bbb33",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1796430585815,
+          "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1796430585815,
+          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "originalVenueId": 888749966,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1801450800000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1796430585815,
+      "venueId": 888749966,
       "venueType": "club"
     }
   ]
