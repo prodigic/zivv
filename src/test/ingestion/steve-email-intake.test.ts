@@ -29,7 +29,10 @@ import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { freezeWeeklyImport } from "../../lib/ingestion/weekly-edition-freeze.js";
 import { bootstrapLedger } from "../../lib/ingestion/ledger.js";
-import { canonicalJson } from "../../lib/ingestion/sqlite-store.js";
+import {
+  canonicalJson,
+  writeSqliteLedger,
+} from "../../lib/ingestion/sqlite-store.js";
 
 // Each native Windows capture invokes the ACL helper several times; parallel
 // integration suites can legitimately exceed Vitest's default five seconds.
@@ -1027,7 +1030,12 @@ describe("private Steve email acquisition", () => {
         "--expected-edition",
         "2026-10-16",
       ],
-      { encoding: "utf8", windowsHide: true, timeout: 10000 }
+      {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 10000,
+        env: { ...process.env, ZIVV_STEVE_ARCHIVE_DIR: undefined },
+      }
     );
     expect(result.error).toBeUndefined();
     expect(result.status, result.stderr).toBe(0);
@@ -1038,8 +1046,123 @@ describe("private Steve email acquisition", () => {
       firstObservedAtEpochMs: observedAt,
     });
     expect(output).not.toHaveProperty("runId");
+    expect(output).not.toHaveProperty("archive");
     expect(result.stdout).not.toContain("Synthetic Artist");
     expect(openJournal(operatorDirectory).listRuns(scope)).toEqual([]);
+  });
+
+  it("archives only the selected manual capture receipt without gating an explicit worker", async () => {
+    const { root, operatorDirectory } = fixture();
+    const archiveDirectory = join(root, "archive");
+    const snapshot = join(root, "snapshot.json");
+    const clock = join(root, "clock.mjs");
+    const archiveFile = join(archiveDirectory, "2026-10-16.txt");
+    const footer =
+      "-----\nPlease feel free to forward The List on to your friends.\n";
+    const originalText = plain;
+    const correctedText = plain.replace(
+      "Synthetic Artist",
+      "Synthetic Correction"
+    );
+    mkdirSync(archiveDirectory);
+    writeFileSync(clock, `Date.now = () => ${observedAt};\n`);
+
+    function run(
+      id: string,
+      text: string,
+      correctionOf?: string,
+      checkout?: string
+    ) {
+      const args = input(
+        operatorDirectory,
+        message({ id, text: text + footer })
+      );
+      writeFileSync(
+        snapshot,
+        JSON.stringify({
+          accountId: args.accountId,
+          rawMessage: args.rawMessage,
+          fullMessage: args.fullMessage,
+          observedAtEpochMs: args.observedAtEpochMs,
+        })
+      );
+      return spawnSync(
+        process.execPath,
+        [
+          "--import",
+          pathToFileURL(clock).href,
+          resolve("scripts/capture-steve-email.js"),
+          "--file",
+          snapshot,
+          "--operator-dir",
+          operatorDirectory,
+          "--expected-edition",
+          "2026-10-16",
+          ...(correctionOf ? ["--correction-of", correctionOf] : []),
+          ...(checkout ? ["--root", checkout, "--through", "acquire"] : []),
+        ],
+        {
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 10000,
+          env: {
+            ...process.env,
+            ZIVV_LEDGER_HOME: operatorDirectory,
+            ZIVV_STEVE_ARCHIVE_DIR: archiveDirectory,
+          },
+        }
+      );
+    }
+
+    const original = run("a1", originalText);
+    expect(original.status, original.stderr).toBe(0);
+    const report = JSON.parse(original.stdout);
+    expect(report.archive).toEqual({ status: "created" });
+    expect(readFileSync(archiveFile, "utf8")).toBe(originalText);
+
+    const corrected = run("a2", correctedText, report.receiptId);
+    expect(corrected.status, corrected.stderr).toBe(0);
+    expect(JSON.parse(corrected.stdout).archive).toEqual({
+      status: "correction-replaced",
+    });
+    expect(readFileSync(archiveFile, "utf8")).toBe(correctedText);
+
+    const stale = run("a1", originalText);
+    expect(stale.status, stale.stderr).toBe(2);
+    expect(JSON.parse(stale.stdout).archive).toEqual({
+      status: "needs-attention",
+      reason: "ARCHIVE_SOURCE_SELECTION_CHANGED",
+    });
+    expect(readFileSync(archiveFile, "utf8")).toBe(correctedText);
+    expect(stale.stdout).not.toContain("Synthetic Correction");
+    expect(openJournal(operatorDirectory).listRuns(scope)).toEqual([]);
+
+    const checkout = join(root, "checkout");
+    mkdirSync(join(checkout, "data/ingestion"), { recursive: true });
+    writeFileSync(
+      join(checkout, "data/ingestion/store.json"),
+      canonicalJson({ schemaVersion: 1, backend: "sqlite", namespace: "zivv" })
+    );
+    await writeSqliteLedger(
+      join(operatorDirectory, "ledger.sqlite"),
+      bootstrapLedger({ events: [], artists: [], venues: [] }, 1000),
+      true
+    );
+    const explicitWorker = run("a1", originalText, undefined, checkout);
+    expect(explicitWorker.status, explicitWorker.stderr).toBe(2);
+    const workerReport = JSON.parse(explicitWorker.stdout);
+    expect(workerReport).toMatchObject({
+      runId: expect.any(String),
+      archive: {
+        status: "needs-attention",
+        reason: "ARCHIVE_SOURCE_SELECTION_CHANGED",
+      },
+      stages: expect.arrayContaining([
+        expect.objectContaining({ stage: "acquire", status: "succeeded" }),
+        expect.objectContaining({ stage: "load", status: "pending" }),
+      ]),
+    });
+    expect(readFileSync(archiveFile, "utf8")).toBe(correctedText);
   });
 
   it.each([

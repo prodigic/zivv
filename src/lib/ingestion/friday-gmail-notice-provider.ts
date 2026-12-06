@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import type { FridayNotice } from "./friday-notice-outbox.js";
 import { writeFridayRunAttentionNotice } from "./friday-run-attention.js";
-import type { FridayNoticeProvider } from "./friday-notice-dispatch.js";
+import type {
+  FridayNoticeProvider,
+  FridayPublicationDeliveryNotice,
+} from "./friday-notice-dispatch.js";
+import { PROMOTION_DESTINATIONS } from "./promotion-control.js";
+import { canonicalJson } from "./sqlite-store.js";
 import { assertSteveGmailAccount } from "./steve-gmail-projection.js";
 
 const api = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -39,6 +44,7 @@ function mailbox(value: string): string {
   if (
     typeof value !== "string" ||
     value.length > 254 ||
+    value.trim() !== value ||
     !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(value)
   )
     return fail("GMAIL_NOTICE_CONFIGURATION_INVALID");
@@ -126,18 +132,101 @@ function noticeMessage(notice: Readonly<FridayNotice>) {
   };
 }
 
-/** Use separate, explicitly configured send and Sent-read authority. */
-export function createFridayGmailNoticeProvider({
-  expectedAccountId,
-  recipient,
-  getAccessToken,
-  fetcher,
-}: GmailNoticeOptions): FridayNoticeProvider<object> {
+function publicationMessage(notice: Readonly<FridayPublicationDeliveryNotice>) {
+  const failure = "GMAIL_NOTICE_CONFIGURATION_INVALID";
+  const { coverage } = notice;
+  if (
+    notice.status !== "verified-release" ||
+    notice.editionId.length !== 10 ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(notice.editionId) ||
+    notice.key !== `friday/${notice.editionId}/published` ||
+    notice.liveUrl !== PROMOTION_DESTINATIONS.production.liveUrl ||
+    ![
+      notice.candidateId,
+      notice.verificationReceiptId,
+      notice.acknowledgementId,
+      notice.releaseId,
+    ].every(
+      (id) =>
+        typeof id === "string" && id.length === 64 && /^[a-f0-9]{64}$/.test(id)
+    ) ||
+    !coverage ||
+    ![
+      notice.addedEventCount,
+      coverage.distinctArtists,
+      coverage.distinctVenues,
+      coverage.missingShowArtwork,
+      coverage.artistsWithoutLinks,
+      coverage.artistsWithoutReviews,
+      coverage.venuesWithoutMapLocation,
+    ].every((value) => Number.isSafeInteger(value) && value >= 0) ||
+    coverage.missingShowArtwork > notice.addedEventCount ||
+    coverage.artistsWithoutLinks > coverage.distinctArtists ||
+    coverage.artistsWithoutReviews > coverage.distinctArtists ||
+    coverage.venuesWithoutMapLocation > coverage.distinctVenues
+  )
+    return fail(failure);
+  return {
+    subject: `Zivv Friday ${notice.editionId}: verified publication`,
+    body: [
+      `The ${notice.editionId} edition is published and verified.`,
+      `Live release ${notice.liveUrl}`,
+      `Added shows ${notice.addedEventCount}`,
+      `Shows without artwork ${coverage.missingShowArtwork} of ${notice.addedEventCount}`,
+      `Artists without a link ${coverage.artistsWithoutLinks} of ${coverage.distinctArtists}`,
+      `Artists without a cited review ${coverage.artistsWithoutReviews} of ${coverage.distinctArtists}`,
+      `Venues without a map location ${coverage.venuesWithoutMapLocation} of ${coverage.distinctVenues}`,
+    ].join("\r\n"),
+  };
+}
+
+function verifyPublicationBody(
+  payload: Record<string, unknown>,
+  expected: string
+): void {
+  if (
+    payload.mimeType !== "text/plain" ||
+    (payload.parts !== undefined &&
+      (!Array.isArray(payload.parts) || payload.parts.length !== 0))
+  )
+    return fail("GMAIL_NOTICE_SENT_RECEIPT_UNVERIFIED");
+  const part = record(payload.body);
+  const data = part.data;
+  if (
+    part.attachmentId !== undefined ||
+    typeof data !== "string" ||
+    data.length > 4096 ||
+    !/^[A-Za-z0-9_-]+={0,2}$/.test(data)
+  )
+    return fail("GMAIL_NOTICE_SENT_RECEIPT_UNVERIFIED");
+  const bytes = Buffer.from(data, "base64url");
+  const canonical = bytes.toString("base64url");
+  const padding = "=".repeat((4 - (canonical.length % 4)) % 4);
+  if (
+    bytes.length !== part.size ||
+    (data !== canonical && data !== canonical + padding)
+  )
+    return fail("GMAIL_NOTICE_SENT_RECEIPT_UNVERIFIED");
+  const readback = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  const normalized = readback.replace(/\r\n/g, "\n");
+  const text = expected.replace(/\r\n/g, "\n");
+  if (normalized !== text && normalized !== text + "\n")
+    return fail("GMAIL_NOTICE_SENT_RECEIPT_UNVERIFIED");
+}
+
+function createGmailNoticeProvider<Notice extends { key: string }>(
+  { expectedAccountId, recipient, getAccessToken, fetcher }: GmailNoticeOptions,
+  render: (notice: Readonly<Notice>) => { subject: string; body: string },
+  bindContent: boolean
+): FridayNoticeProvider<object, Notice> {
   const sender = mailbox(expectedAccountId);
   const to = mailbox(recipient);
   if (typeof getAccessToken !== "function" || typeof fetcher !== "function")
     return fail("GMAIL_NOTICE_CONFIGURATION_INVALID");
-  const pending = new WeakMap<object, { token: string; key: string }>();
+  const pending = new WeakMap<
+    object,
+    { token: string; key: string; contentSha256: string }
+  >();
   const domain = sender.slice(sender.lastIndexOf("@") + 1).toLowerCase();
 
   async function request(path: string, token: string, raw?: string) {
@@ -168,24 +257,40 @@ export function createFridayGmailNoticeProvider({
     return token;
   }
 
-  function envelope(claim: {
-    notice: Readonly<FridayNotice>;
-    attemptId: string;
-  }) {
-    const { subject, body } = noticeMessage(claim.notice);
-    const marker = hash(`${claim.notice.key}\0${claim.attemptId}`);
+  function contentDigest(
+    notice: Readonly<Notice>,
+    subject: string,
+    body: string
+  ): string {
+    return hash(
+      bindContent
+        ? canonicalJson({ notice, subject, body })
+        : JSON.stringify([subject, body])
+    );
+  }
+
+  function envelope(claim: { notice: Readonly<Notice>; attemptId: string }) {
+    const { subject, body } = render(claim.notice);
+    const contentSha256 = contentDigest(claim.notice, subject, body);
+    const identity = claim.notice.key + "\0" + claim.attemptId;
+    const marker = hash(
+      bindContent ? identity + "\0" + contentSha256 : identity
+    );
     const messageId = `<zivv-friday-${marker}@${domain}>`;
-    return { marker, messageId, subject, body };
+    return { marker, messageId, subject, body, contentSha256 };
   }
 
   async function verifySent(
-    claim: { notice: Readonly<FridayNotice>; attemptId: string },
+    claim: { notice: Readonly<Notice>; attemptId: string },
     id: string,
     token: string
   ) {
-    const { marker, messageId, subject } = envelope(claim);
-    const params = new URLSearchParams({ format: "metadata" });
-    for (const name of receiptHeaders) params.append("metadataHeaders", name);
+    const { marker, messageId, subject, body } = envelope(claim);
+    const params = new URLSearchParams({
+      format: bindContent ? "full" : "metadata",
+    });
+    if (!bindContent)
+      for (const name of receiptHeaders) params.append("metadataHeaders", name);
     const value = await request(`/messages/${id}?${params}`, token);
     if (
       value.id !== id ||
@@ -193,7 +298,8 @@ export function createFridayGmailNoticeProvider({
       !value.labelIds.includes("SENT")
     )
       return fail("GMAIL_NOTICE_SENT_RECEIPT_UNVERIFIED");
-    const list = record(value.payload).headers;
+    const payload = record(value.payload);
+    const list = payload.headers;
     if (!Array.isArray(list) || list.length > 128)
       return fail("GMAIL_NOTICE_SENT_RECEIPT_UNVERIFIED");
     const headers = new Map<string, string>();
@@ -218,6 +324,7 @@ export function createFridayGmailNoticeProvider({
       headers.get("x-zivv-notice") !== marker
     )
       return fail("GMAIL_NOTICE_SENT_RECEIPT_UNVERIFIED");
+    if (bindContent) verifyPublicationBody(payload, body);
     return {
       key: claim.notice.key,
       attemptId: claim.attemptId,
@@ -235,10 +342,11 @@ export function createFridayGmailNoticeProvider({
 
   return {
     async prepare(notice) {
-      noticeMessage(notice);
+      const { subject, body } = render(notice);
       const prepared = Object.freeze({});
       pending.set(prepared, {
         key: notice.key,
+        contentSha256: contentDigest(notice, subject, body),
         token: await authenticatedToken(),
       });
       return prepared;
@@ -246,9 +354,14 @@ export function createFridayGmailNoticeProvider({
     async send(prepared, claim) {
       const saved = pending.get(prepared);
       pending.delete(prepared);
-      if (!saved || saved.key !== claim.notice.key)
+      const { marker, messageId, subject, body, contentSha256 } =
+        envelope(claim);
+      if (
+        !saved ||
+        saved.key !== claim.notice.key ||
+        saved.contentSha256 !== contentSha256
+      )
         return fail("GMAIL_NOTICE_PREPARATION_UNVERIFIED");
-      const { marker, messageId, subject, body } = envelope(claim);
       const raw = Buffer.from(
         [
           `From: ${sender}`,
@@ -295,4 +408,16 @@ export function createFridayGmailNoticeProvider({
       return verifySent(claim, providerId(record(entries[0]).id), token);
     },
   };
+}
+
+/** Use a separate, explicitly configured sender for Friday operator alerts. */
+export function createFridayGmailNoticeProvider(options: GmailNoticeOptions) {
+  return createGmailNoticeProvider(options, noticeMessage, false);
+}
+
+/** Bind the immutable success message content into its Sent lookup identity. */
+export function createFridayGmailPublicationNoticeProvider(
+  options: GmailNoticeOptions
+) {
+  return createGmailNoticeProvider(options, publicationMessage, true);
 }

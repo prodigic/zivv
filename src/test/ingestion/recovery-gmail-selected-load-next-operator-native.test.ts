@@ -37,6 +37,7 @@ import {
 import {
   runOperatorRecoveryGmailThirdSelectedLoadInstallation,
   runOperatorRecoveryGmailThirdSelectedLoadExecution,
+  runOperatorRecoveryGmailThirdStartInstallation,
 } from "../../lib/ingestion/recovery-gmail-selected-load-launcher.js";
 import { inspectThirdSelectedLoadCompletion } from "../../lib/ingestion/recovery-gmail-selected-load-third-completion.js";
 import {
@@ -47,6 +48,11 @@ import { verifyThirdSelectedLoadRetrySuccessor } from "../../lib/ingestion/recov
 import { verifyThirdSelectedLoadRollbackNextFence } from "../../lib/ingestion/recovery-gmail-selected-load-third-rollback-next-fence.js";
 import { verifyThirdSelectedLoadBackupNextFence } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-next-fence.js";
 import { verifyThirdSelectedLoadBackupContinuation } from "../../lib/ingestion/recovery-gmail-selected-load-third-backup-continuation.js";
+import {
+  readSettledSelectedLoadHistory,
+  selectedLoadBackupPath,
+} from "../../lib/ingestion/recovery-gmail-selected-load-historical-predecessor.js";
+import { readSelectedLoadEntry } from "../../lib/ingestion/recovery-gmail-selected-load-physical-reader.js";
 import { readNextSelectedLoadCompletionEvidence } from "../../lib/ingestion/recovery-gmail-selected-load-next-replay.js";
 import {
   prepareThirdSelectedLoadExecutionBaseline,
@@ -547,6 +553,79 @@ async function rehearseThirdSelectedLoad(
     expect(completed.report.lease.status).toBe("released");
     const digest = (value: string | Buffer) =>
       createHash("sha256").update(value).digest("hex");
+    if (scenario === "complete") {
+      const identity = {
+        runId: completed.report.runId,
+        admissionSha256: completed.report.admissionSha256,
+        executionBaselineSha256:
+          completed.completionIdentity!.executionBaselineSha256,
+        priorFamilySha256: completed.completionIdentity!.priorFamilySha256,
+        ledgerRevision: completed.report.ledgerRevision,
+        generation: completed.report.generation,
+      };
+      // The live backup may already belong to a later generation. History must
+      // reconstruct without consulting it, while reading every retained entry
+      // through the stable physical reader.
+      const historyEntries = completed.physicalEntries.filter(
+        (entry) => entry.path !== selectedLoadBackupPath
+      );
+      const entryMap = new Map(
+        historyEntries.map((entry) => [entry.path, entry])
+      );
+      const read = (path: string, limit: number) =>
+        readSelectedLoadEntry(root, entryMap.get(path), limit);
+      const historyInput = {
+        root,
+        entries: historyEntries,
+        read,
+        key: fixture.input.recoveryKey,
+        identity,
+      };
+      const history = readSettledSelectedLoadHistory(historyInput);
+      expect(history.catalog).toEqual(catalog);
+      expect(history.journal).toEqual(journal);
+      expect(history.snapshot).toEqual(
+        readFileSync(join(root, selectedLoadBackupPath))
+      );
+      expect(history.resultSha256).toBe(completed.report.resultSha256);
+      expect(history.historyManifestSha256).toBe(
+        completed.completionIdentity!.historyManifestSha256
+      );
+      expect(history.loadAllowed).toBe(false);
+      expect(() =>
+        readSettledSelectedLoadHistory({
+          ...historyInput,
+          identity: { ...identity, ledgerRevision: "f".repeat(64) },
+        })
+      ).toThrow();
+      const resultPath = `recovery-gmail-load/${identity.runId}/load-result.json`;
+      const missingResultEntries = historyEntries.filter(
+        (entry) => entry.path !== resultPath
+      );
+      expect(() =>
+        readSettledSelectedLoadHistory({
+          ...historyInput,
+          entries: missingResultEntries,
+        })
+      ).toThrow();
+      const historyPath = historyEntries.find(
+        (entry) =>
+          entry.kind === "file" &&
+          entry.path.startsWith(
+            `recovery-gmail-load/${identity.runId}/history-`
+          )
+      )!.path;
+      expect(() =>
+        readSettledSelectedLoadHistory({
+          ...historyInput,
+          read: (path, limit) => {
+            const value = read(path, limit);
+            if (path === historyPath) value[0] ^= 1;
+            return value;
+          },
+        })
+      ).toThrow();
+    }
     const expectedPrefix = digest(
       canonicalJson({
         domain: "zivv-recovery-gmail-selected-load-prefix/v1",
@@ -619,6 +698,83 @@ async function rehearseThirdSelectedLoad(
         thirdSelector
       )
     ).toThrow("INVALID_THIRD_RECOVERY_GMAIL_SELECTED_LOAD_INSPECTION");
+    if (scenario === "complete") {
+      const thirdSelectorFile = join(fixture.base, "third-selector.json");
+      const thirdAdmissionFile = join(fixture.base, "third-admission.json");
+      writeFileSync(thirdSelectorFile, canonicalJson(thirdSelector) + "\n", {
+        flag: "wx",
+        mode: 0o600,
+      });
+      const thirdArgs = [
+        ...withAdmission,
+        "--third-selector-file",
+        thirdSelectorFile,
+      ];
+      expect(success("inspect-third-selected-load", thirdArgs)).toEqual({
+        ...thirdInspection,
+        command: "inspect-third-selected-load",
+      });
+      const unsafeThirdAdmission = join(root, "unsafe-third-admission.json");
+      for (const output of [unsafeThirdAdmission, admissionFile]) {
+        const refusal = run("prepare-third-selected-load", [
+          ...thirdArgs,
+          "--third-admission-file",
+          output,
+        ]);
+        expect(refusal.status).toBe(1);
+        expect(refusal.stdout).toBe("");
+        expect(readFileSync(admissionFile)).toEqual(bytes);
+        expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(catalog);
+        expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+          journal
+        );
+      }
+      expect(existsSync(unsafeThirdAdmission)).toBe(false);
+      const unexpected = run("inspect-third-selected-load", [
+        ...thirdArgs,
+        "--third-admission-file",
+        thirdAdmissionFile,
+      ]);
+      expect(unexpected.status).toBe(1);
+      expect(unexpected.stdout).toBe("");
+      expect(existsSync(thirdAdmissionFile)).toBe(false);
+      const thirdPrepareArgs = [
+        ...thirdArgs,
+        "--third-admission-file",
+        thirdAdmissionFile,
+      ];
+      const thirdPrepared = success(
+        "prepare-third-selected-load",
+        thirdPrepareArgs
+      );
+      const cliAdmission = readFileSync(thirdAdmissionFile);
+      const cliBody = authenticateRecoveryGmailThirdSelectedLoadAdmission(
+        family,
+        thirdSelector,
+        cliAdmission
+      );
+      expect(thirdPrepared).toEqual({
+        command: "prepare-third-selected-load",
+        status: "third-load-admission-prepared",
+        runId: thirdInspection.runId,
+        completedPrefixSha256: thirdInspection.completedPrefixSha256,
+        admissionSha256: digest(cliAdmission),
+        activationAllowed: false,
+        captureAllowed: false,
+        loadAllowed: false,
+        freezeAllowed: false,
+      });
+      expect(cliBody.runId).toBe(thirdInspection.runId);
+      expect(success("prepare-third-selected-load", thirdPrepareArgs)).toEqual(
+        thirdPrepared
+      );
+      expect(readFileSync(thirdAdmissionFile)).toEqual(cliAdmission);
+      expect(readFileSync(admissionFile)).toEqual(bytes);
+      expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(catalog);
+      expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+        journal
+      );
+    }
     const admittedAt = Date.now();
     const thirdAdmission = createRecoveryGmailThirdSelectedLoadAdmission(
       family,
@@ -1239,14 +1395,90 @@ async function rehearseThirdSelectedLoad(
     unlinkSync(baselinePath);
     rmdirSync(baselineStage);
     expect(observe().presence).toBe("absent");
-    expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(catalog);
-    expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
-      journal
-    );
-    expect(readFileSync(installerBackupPath)).toEqual(backupBeforeThirdInstall);
-    expect(readFileSync(resultFile)).toEqual(resultBytes);
-    expect(readFileSync(admissionFile)).toEqual(bytes);
+    if (scenario === "complete") {
+      const installStart = {
+        input: installInput,
+        executionBaseline: startBytes,
+      };
+      const installedStart = {
+        status: "third-load-start-installed",
+        runId: thirdInspection.runId,
+        executionBaselineSha256: digest(startBytes),
+        activationAllowed: false,
+        captureAllowed: false,
+        loadAllowed: false,
+        freezeAllowed: false,
+      };
+      const startFile = join(fixture.base, "third-start-detached.json");
+      const startArgs = [
+        ...withAdmission,
+        "--third-selector-file",
+        thirdSelectorFile,
+        "--third-admission-file",
+        thirdAdmissionFile,
+        "--third-execution-baseline-file",
+        startFile,
+      ];
+      const detached = success("prepare-third-selected-load-start", startArgs);
+      expect(detached).toMatchObject({
+        status: "third-load-start-prepared",
+        runId: thirdInspection.runId,
+        loadAllowed: false,
+      });
+      expect(success("prepare-third-selected-load-start", startArgs)).toEqual(
+        detached
+      );
+      expect(observe().presence).toBe("absent");
+      const exactStartFile = join(fixture.base, "third-start-exact.json");
+      writeFileSync(exactStartFile, startBytes);
+      const exactStartArgs = [...startArgs.slice(0, -1), exactStartFile];
+      expect(
+        success("install-third-selected-load-start", exactStartArgs)
+      ).toEqual({
+        ...installedStart,
+        command: "install-third-selected-load-start",
+      });
+      expect(observe().presence).toBe("installed");
+      expect(
+        await runOperatorRecoveryGmailThirdStartInstallation(installStart)
+      ).toEqual(installedStart);
+      const identity = lstatSync(baselinePath);
+      renameSync(baselinePath, baselineCandidate);
+      expect(observe().presence).toBe("staging");
+      expect(
+        await runOperatorRecoveryGmailThirdStartInstallation(installStart)
+      ).toEqual(installedStart);
+      expect(lstatSync(baselinePath).ino).toBe(identity.ino);
+      expect(existsSync(baselineCandidate)).toBe(false);
+      linkSync(baselinePath, baselineCandidate);
+      expect(lstatSync(baselinePath).nlink).toBe(2);
+      expect(
+        await runOperatorRecoveryGmailThirdStartInstallation(installStart)
+      ).toEqual(installedStart);
+      expect(lstatSync(baselinePath).nlink).toBe(1);
+      expect(lstatSync(baselinePath).ino).toBe(identity.ino);
+      await expect(
+        runOperatorRecoveryGmailThirdStartInstallation({
+          input: installInput,
+          executionBaseline: alteredCatalogBaseline,
+        })
+      ).rejects.toThrow();
+      expect(readFileSync(baselinePath)).toEqual(startBytes);
+      expect(existsSync(join(thirdDirectory, "load-result.json"))).toBe(false);
+      expect(readCanonicalSqliteLedgerReadOnly(catalogPath)).toEqual(catalog);
+      expect(readWeeklyJournalRecoverySnapshotReadOnly(journalPath)).toEqual(
+        journal
+      );
+      expect(readFileSync(installerBackupPath)).toEqual(
+        backupBeforeThirdInstall
+      );
+      expect(readFileSync(resultFile)).toEqual(resultBytes);
+      expect(readFileSync(admissionFile)).toEqual(bytes);
 
+      // Restore only this test fixture to exercise the ordinary fresh start below.
+      unlinkSync(baselinePath);
+      rmdirSync(baselineStage);
+    }
     const freshStart = prepareThirdSelectedLoadExecutionBaseline(
       installInput,
       Date.now()
