@@ -4,7 +4,7 @@
 
 The audit covers **162 San Francisco venue records** with at least one confirmed or sold-out show dated in calendar year 2026. The November 13 Zivv export lists **2,441 qualifying shows** across those records. This includes past shows and shows scheduled through December 31. The subscription totals count each shared mailing list once.
 
-**Last inbox check:** December 7, 2026 at 8:59 a.m. Pacific. Rechecked alias confirmations and inbox; no new signup confirmations or inbox changes. The Google setup message and security alert remain in the inbox for review. Four self-sent recovery messages remain untouched in the inbox.
+**Last inbox check:** December 8, 2026 at 8:59 a.m. Pacific. Rechecked alias confirmations and inbox; no new signup confirmations or venue status changes. Labeled an OpenRouter Data Processing Agreement update as Account & security and left it unread in the inbox for review before its January 10 effective date. The Google setup message and security alert remain in the inbox. Four self-sent recovery messages remain untouched.
 
 **Inbox monitoring:** Once daily at 9 a.m. Pacific in the dedicated SF venue mailing-list confirmations chat. The monitor updates this summary after each successful check and updates venue rows when their status changes. Confirmation links and message identifiers stay in Gmail.
 
