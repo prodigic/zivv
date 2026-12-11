@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ContentArea } from "@/components/layout/AppShell.js";
 import { useAppStore } from "@/stores/appStore.js";
+import type { EventStatus } from "@/types/events.js";
 import {
   DISCOVERY_TIME_ZONE,
   formatLocalDate,
@@ -15,6 +16,12 @@ import {
 } from "@/lib/discovery.js";
 
 const MAX_NAMES_SHOWN = 5;
+
+function unavailableShowLabel(status: EventStatus | undefined) {
+  if (status === "cancelled") return "Cancelled";
+  if (status === "postponed") return "Postponed";
+  return null;
+}
 
 interface CityConfig {
   label: string;
@@ -426,8 +433,10 @@ export default function NewsletterPage() {
 
     for (const artist of artists.values()) {
       if (!localArtistNames.has(artist.name.toLowerCase())) continue;
-      const upcoming = artist.upcomingEvents.filter((e) =>
-        isEventUpcoming(e, nowMs, DISCOVERY_TIME_ZONE)
+      const upcoming = artist.upcomingEvents.filter(
+        (e) =>
+          !unavailableShowLabel(events.get(e.id)?.status) &&
+          isEventUpcoming(e, nowMs, DISCOVERY_TIME_ZONE)
       );
       if (upcoming.length === 0) continue;
 
@@ -509,6 +518,7 @@ export default function NewsletterPage() {
     return Array.from(events.values())
       .filter((e) => {
         if (
+          unavailableShowLabel(e.status) ||
           !isEventUpcoming(e, nowMs, DISCOVERY_TIME_ZONE) ||
           e.dateEpochMs > weekEndMs
         )
@@ -598,8 +608,8 @@ export default function NewsletterPage() {
       }
     );
 
-    // Section 2: Recently added shows. Keep all frozen edition membership and mark
-    // rows whose performance has already happened at render time.
+    // Section 2: Keep all frozen edition membership. Distinguish unavailable
+    // dates from shows that actually took place.
     lines.push("---");
     lines.push("");
     lines.push("### ✦ Recently added shows");
@@ -614,6 +624,13 @@ export default function NewsletterPage() {
           artistMap.get(ev.headlinerArtistId as number) ?? "";
         const venueName = venues.get(ev.venueId)?.name ?? "";
         const venueCity = (venues.get(ev.venueId)?.city ?? "").trim();
+        const unavailable = unavailableShowLabel(ev.status);
+        if (unavailable) {
+          lines.push(
+            `- ${fmtDate(ev.dateEpochMs)} · **${headlinerName}** at ${venueLocation(venueName, venueCity, true)} · **${unavailable}**`
+          );
+          return;
+        }
         const price = fmtPrice(ev.priceMin, ev.priceMax, ev.isFree);
         const pricePart = price ? ` · ${price}` : "";
         const agePart =

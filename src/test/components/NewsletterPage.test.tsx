@@ -12,6 +12,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import type { WeeklyEditionSummary } from "@/types/data.js";
 
 const mock = vi.hoisted(() => {
   const loadChunk = vi
@@ -23,6 +24,7 @@ const mock = vi.hoisted(() => {
     venues: new Map(),
     manifest: {
       datasetVersion: "newsletter-test",
+      weeklyEdition: undefined as WeeklyEditionSummary | undefined,
       chunks: { events: [{ chunkId: "2026-09" }] },
     },
     loadedChunks: new Set<string>(),
@@ -65,6 +67,7 @@ describe("NewsletterPage chunk loading", () => {
       .mockRejectedValue(new Error("events-2026-09.json unavailable"));
     mock.store.loadedChunks = new Set();
     mock.store.errors.events = null;
+    mock.store.manifest.weeklyEdition = undefined;
     mock.store.artists = new Map();
     mock.store.events = new Map();
     mock.store.venues = new Map();
@@ -119,6 +122,124 @@ describe("NewsletterPage chunk loading", () => {
       "Touring Visitor"
     );
   });
+
+  it.each(["sfmusic", "bay-area"])(
+    "keeps status corrections in the %s edition without advertising the old dates",
+    async (slug) => {
+      const now = Date.parse("2026-09-27T18:00:00Z");
+      vi.spyOn(Date, "now").mockReturnValue(now);
+      mock.store.loadedChunks = new Set(["2026-09"]);
+      mock.store.manifest.weeklyEdition = {
+        editionId: "2026-09-25",
+        startEpochMs: Date.parse("2026-09-18T19:00:00Z"),
+        endEpochMs: Date.parse("2026-09-25T19:00:00Z"),
+        eventIds: [1, 2, 3, 4],
+        datasetVersion: "newsletter-test",
+      };
+      const records = [
+        { id: 1, act: 10, venue: "Old Room", status: "postponed", day: 28 },
+        { id: 2, act: 10, venue: "New Room", status: "confirmed", day: 29 },
+        {
+          id: 3,
+          act: 20,
+          venue: "Cancelled Room",
+          status: "cancelled",
+          day: 30,
+        },
+        { id: 4, act: 30, venue: "Past Room", status: "cancelled", day: 25 },
+        {
+          id: 5,
+          act: 40,
+          venue: "Unlisted Room",
+          status: "confirmed",
+          day: 25,
+        },
+      ];
+      const shows = records.map(({ id, act, venue, status, day }) => ({
+        id,
+        date: `2026-09-${day}`,
+        dateEpochMs: Date.parse(`2026-09-${day}T23:00:00Z`),
+        venueId: id,
+        venueName: venue,
+        venueCity: "San Francisco",
+        headlinerArtistId: act,
+        artistIds: [act],
+        tags: status === "postponed" ? ["sold-out", "multiple-show"] : [],
+        status,
+        priceMin: 25,
+        createdAtEpochMs: now - 3600000,
+      }));
+      mock.store.events = new Map(shows.map((show) => [show.id, show]));
+      mock.store.venues = new Map(
+        shows.map((show) => [
+          show.venueId,
+          { name: show.venueName, city: show.venueCity },
+        ])
+      );
+      mock.store.artists = new Map(
+        [
+          { id: 10, name: "Returning Local" },
+          { id: 20, name: "Cancelled Local" },
+          { id: 30, name: "Past Local" },
+          { id: 40, name: "Unlisted Local" },
+        ].map((artist) => [
+          artist.id,
+          {
+            ...artist,
+            // Artist index rows have no status; the event map is authoritative.
+            upcomingEvents: shows
+              .filter((show) => show.headlinerArtistId === artist.id)
+              .map(({ status: _status, ...row }) => row),
+          },
+        ])
+      );
+      mock.store.localArtistList = new Set(
+        [...mock.store.artists.values()].map((artist) =>
+          artist.name.toLowerCase()
+        )
+      );
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal("navigator", { clipboard: { writeText } });
+      render(
+        <MemoryRouter initialEntries={[`/newsletter/${slug}`]}>
+          <Routes>
+            <Route path="/newsletter/:city?" element={<NewsletterPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      try {
+        expect(
+          screen.getByText("Postponed", { selector: "strong" })
+        ).toBeVisible();
+        expect(
+          screen.getAllByText(/^Cancelled$/, { selector: "strong" })
+        ).toHaveLength(2);
+        fireEvent.click(screen.getByRole("button", { name: "raw" }));
+        const markdown = (screen.getByRole("textbox") as HTMLTextAreaElement)
+          .value;
+        const [local, recent] = markdown.split(/^### /m).slice(1);
+        expect(markdown.split(/^### /m)).toHaveLength(3);
+        expect(local).toContain("New Room");
+        expect(local).not.toMatch(/Old Room|Cancelled Room|Past Room/);
+        expect(recent).toMatch(/Old Room, San Francisco · \*\*Postponed\*\*$/m);
+        expect(recent).toMatch(
+          /Cancelled Room, San Francisco · \*\*Cancelled\*\*$/m
+        );
+        expect(recent).toMatch(
+          /Past Room, San Francisco · \*\*Cancelled\*\*$/m
+        );
+        expect(recent).toMatch(/New Room, San Francisco · \$25/m);
+        expect(recent).not.toMatch(/Unlisted Room|already happened/);
+        fireEvent.click(
+          screen.getByRole("button", { name: "Copy for Reddit" })
+        );
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith(markdown));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
 
   it("surfaces a failed required chunk without retrying or exposing copy", async () => {
     render(
