@@ -1,0 +1,74 @@
+name: Native recovery diagnostic (nonproduction)
+
+on:
+  push:
+    branches: [codex/dec11-native-diagnostic]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selected-native-case:
+    name: Selected native case (${{ matrix.load }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        load: [isolated, companion]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.19.0"
+          cache: npm
+      - run: npm ci
+      - run: npm run build:etl
+      - name: Add temporary secret-free guard labels
+        run: node scripts/debug/native-guard-loop.mjs prepare
+      - name: Reproduce the selected CLI case with unchanged guards
+        env:
+          DIAGNOSTIC_LOAD: ${{ matrix.load }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          native_file=src/test/ingestion/recovery-gmail-selected-load-next-operator-native.test.ts
+          companion_pid=''
+          cleanup() {
+            if [ -n "$companion_pid" ]; then
+              kill -TERM -- "-$companion_pid" 2>/dev/null || true
+              wait "$companion_pid" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+          if [ "$DIAGNOSTIC_LOAD" = companion ]; then
+            setsid node node_modules/vitest/vitest.mjs run \
+              --config vitest.ingestion.config.ts --configLoader runner \
+              --maxWorkers 1 --exclude "$native_file" \
+              > "$RUNNER_TEMP/companion-ingestion.log" 2>&1 &
+            companion_pid=$!
+          fi
+          node node_modules/vitest/vitest.mjs run \
+            --config vitest.ingestion.config.ts --configLoader runner \
+            "$native_file" \
+            -t '^prepares, installs, loads and replays one distinct retained receipt through the operator CLI$' \
+            --maxWorkers 1 --disableConsoleIntercept 2>&1 | tee native-diagnostic.log
+      - name: Restore exact diagnostic originals
+        if: always()
+        run: node scripts/debug/native-guard-loop.mjs restore
+      - name: Retain only safe diagnostic labels and verdicts
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const text=fs.existsSync('native-diagnostic.log')?fs.readFileSync('native-diagnostic.log','utf8'):'';
+          const lines=text.split('\n').filter(line=>/\[DEBUG-dec11-native-guard\]|Test Files|Tests |Duration |RECOVERY_GMAIL_SELECTED_LOAD_SCOPE_EXCEEDED/.test(line));
+          fs.writeFileSync('native-safe-diagnostic.txt',lines.join('\n')+'\n');
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-safe-diagnostic-${{ matrix.load }}
+          path: native-safe-diagnostic.txt
