@@ -1,14 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { openFilterableApp } from "./helpers/open-filterable-app";
 
 test.describe("Event Filtering and Display", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/");
-
-    // Wait for the app to load
-    await page.waitForLoadState("networkidle");
-
-    // Wait for events to load (if any are present)
-    await page.waitForTimeout(1000);
+  test.beforeEach(async ({ page, baseURL }) => {
+    await openFilterableApp(page, baseURL);
   });
 
   test("should display event cards when events are loaded", async ({
