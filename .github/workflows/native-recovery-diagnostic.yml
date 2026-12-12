@@ -9,10 +9,14 @@ permissions:
   contents: read
 
 jobs:
-  first-failure:
-    name: Original ingestion layout, stop at first failure
+  pending-child:
+    name: Pending-intent selected case (${{ matrix.probe }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        probe: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,31 +25,33 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:etl
-      - name: Add temporary secret-free guard labels
-        run: node scripts/debug/native-guard-loop.mjs prepare
-      - name: Reproduce original suite layout with unchanged guards
+      - name: Add secret-free child error classification
+        run: node scripts/debug/pending-error-kind.mjs prepare
+      - name: Run exact selected native case
         shell: bash
         run: |
           set -euo pipefail
           node node_modules/vitest/vitest.mjs run \
             --config vitest.ingestion.config.ts --configLoader runner \
-            --bail 1 --disableConsoleIntercept 2>&1 | tee native-diagnostic.log
+            src/test/ingestion/recovery-gmail-selected-pending-intent-native.test.ts \
+            -t '^observes retry worker death at lease-acquired$' \
+            --maxWorkers 1 2>&1 | tee pending-child-diagnostic.log
       - name: Restore exact diagnostic originals
         if: always()
-        run: node scripts/debug/native-guard-loop.mjs restore
-      - name: Retain only safe diagnostic labels and verdicts
+        run: node scripts/debug/pending-error-kind.mjs restore
+      - name: Retain only safe classifier and verdicts
         if: always()
         shell: bash
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           import {stripVTControlCharacters} from 'node:util';
-          const text=fs.existsSync('native-diagnostic.log')?stripVTControlCharacters(fs.readFileSync('native-diagnostic.log','utf8')):'';
-          const lines=text.split('\n').filter(line=>/\[DEBUG-dec11-native-guard\]|Test Files|Tests |Duration |RECOVERY_GMAIL_SELECTED_LOAD_SCOPE_EXCEEDED/.test(line));
-          fs.writeFileSync('native-safe-diagnostic.txt',lines.join('\n')+'\n');
+          const text=fs.existsSync('pending-child-diagnostic.log')?stripVTControlCharacters(fs.readFileSync('pending-child-diagnostic.log','utf8')):'';
+          const lines=text.split('\n').filter(line=>/SELECTED_LOAD_CHILD_DIAGNOSTIC|SELECTED_LOAD_CHILD_ERROR_KIND|NATIVE_CHILD_ERROR|Test Files|Tests |Duration /.test(line));
+          fs.writeFileSync('pending-child-safe-diagnostic.txt',lines.join('\n')+'\n');
           NODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-safe-diagnostic-original-layout
-          path: native-safe-diagnostic.txt
+          name: pending-child-safe-diagnostic-${{ matrix.probe }}
+          path: pending-child-safe-diagnostic.txt
