@@ -1,12 +1,18 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const eslintRequire = createRequire(require.resolve("eslint/package.json"));
 const { load } = eslintRequire("js-yaml") as { load(source: string): unknown };
 interface Job {
+  strategy?: {
+    "fail-fast"?: boolean;
+    matrix?: { partition?: string[] };
+  };
   needs?: string[];
   if?: string;
   steps: {
@@ -42,14 +48,139 @@ describe("PR ingestion and semantic workflow gates", () => {
     expect(workflow.permissions).toEqual({ contents: "read" });
   });
 
-  it("runs the full maintained ingestion command without tolerating failures", () => {
+  it("runs the maintained ingestion command in every shard without tolerating failures", () => {
     const job = workflow.jobs["ingestion-tests"];
     expect(job.if).toBeUndefined();
-    const step = job.steps.find((s) => s.run === "npm run test:ingestion");
+    const step = job.steps.find((s) =>
+      s.run?.includes("npm run test:ingestion --")
+    );
     expect(step).toBeDefined();
     expect(step?.if).toBeUndefined();
     expect(step?.["continue-on-error"]).toBeUndefined();
   });
+
+  it(
+    "covers the maintained ingestion inventory exactly once across required serial shards",
+    { timeout: 120_000 },
+    () => {
+      const job = workflow.jobs["ingestion-tests"];
+      const partitions = job.strategy?.matrix?.partition;
+      expect(partitions).toEqual(["native", "core-1", "core-2"]);
+      expect(job.strategy?.["fail-fast"]).toBe(false);
+      const step = job.steps.find((s) =>
+        s.run?.includes("npm run test:ingestion")
+      );
+      expect(step?.env?.INGESTION_PARTITION).toBe("${{ matrix.partition }}");
+      const nativeFile = step?.env?.NATIVE_CLI_TEST;
+      expect(nativeFile).toBe(
+        "src/test/ingestion/recovery-gmail-selected-load-next-operator-native.test.ts"
+      );
+      expect(step?.if).toBeUndefined();
+      expect(step?.["continue-on-error"]).toBeUndefined();
+      const directory = mkdtempSync(join(tmpdir(), "zivv-ci-shards-"));
+      if (!resolve(directory).startsWith(resolve(tmpdir(), "zivv-ci-shards-")))
+        throw Error("Unexpected shard fixture path");
+      try {
+        const commandArgs = (partition: string) => {
+          const capture = join(directory, `args-${partition}`);
+          const result = spawnSync(
+            bash,
+            [
+              "-e",
+              "-o",
+              "pipefail",
+              "-c",
+              `npm() { printf '%s\\0' "$@" > "$CAPTURE"; }\n${step!.run}`,
+            ],
+            {
+              encoding: "utf8",
+              windowsHide: true,
+              env: {
+                ...process.env,
+                INGESTION_PARTITION: partition,
+                NATIVE_CLI_TEST: nativeFile!,
+                CAPTURE: capture,
+              },
+            }
+          );
+          if (result.error) throw result.error;
+          if (partition === "unknown") {
+            expect(result.status).not.toBe(0);
+            return [];
+          }
+          expect(result.status, result.stderr).toBe(0);
+          const args = readFileSync(capture, "utf8")
+            .split("\0")
+            .filter(Boolean);
+          expect(args.slice(0, 3)).toEqual(["run", "test:ingestion", "--"]);
+          expect(args.slice(-2)).toEqual(["--maxWorkers", "1"]);
+          return args.slice(3);
+        };
+        commandArgs("unknown");
+        const list = (partition?: string) => {
+          const output = join(directory, `files-${partition ?? "all"}.json`);
+          const args = partition ? commandArgs(partition) : [];
+          const result = spawnSync(
+            process.execPath,
+            [
+              "--input-type=module",
+              "--eval",
+              `
+                import { createVitest, parseCLI } from "vitest/node";
+                import { writeFileSync } from "node:fs";
+                const args = JSON.parse(process.argv[2]);
+                const parsed = parseCLI(["vitest", "run", "--config", "vitest.ingestion.config.ts", "--configLoader", "runner", ...args]);
+                const context = await createVitest("test", parsed.options);
+                try {
+                  let files = await context.globTestSpecifications(parsed.filter);
+                  // Use the configured execution sequencer: Vitest's
+                  // --filesOnly listing does not apply shard selection.
+                  if (context.config.shard) {
+                    const sequencer = new context.config.sequence.sequencer(context);
+                    files = await sequencer.shard(files);
+                  }
+                  if (args.length && context.config.maxWorkers !== 1) throw Error("Partition is not serial");
+                  writeFileSync(process.argv[1], JSON.stringify(files.map(spec => ({
+                    file: spec.moduleId, projectName: spec.project.name,
+                  }))));
+                } finally { await context.close(); }
+              `,
+              output,
+              JSON.stringify(args),
+            ],
+            { encoding: "utf8", windowsHide: true, timeout: 30_000 }
+          );
+          if (result.error) throw result.error;
+          expect(result.status, result.stderr).toBe(0);
+          const files = JSON.parse(readFileSync(output, "utf8")) as {
+            file: string;
+            projectName: string;
+          }[];
+          expect(files.length).toBeGreaterThan(0);
+          return files.map(
+            ({ file, projectName }) =>
+              `${projectName}:${file.replaceAll("\\", "/")}`
+          );
+        };
+        const full = list();
+        const selected = partitions!.map((partition) => list(partition));
+        expect(selected[0]).toHaveLength(1);
+        expect(selected[0][0]).toContain(nativeFile);
+        const partitioned = selected.flat();
+        expect(new Set(partitioned).size).toBe(partitioned.length);
+        expect([...partitioned].sort()).toEqual([...full].sort());
+        expect(
+          partitioned.some((file) =>
+            file.endsWith(
+              "/recovery-gmail-selected-load-next-operator-native.test.ts"
+            )
+          )
+        ).toBe(true);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    }
+  );
 
   it("pins and verifies the semantic validator before executing it", () => {
     const job = workflow.jobs["workflow-validation"];
