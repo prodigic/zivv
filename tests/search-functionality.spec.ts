@@ -1,10 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { openFilterableApp } from "./helpers/open-filterable-app";
 
 test.describe("Search Functionality", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/");
-    await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(1000);
+  test.beforeEach(async ({ page, baseURL }) => {
+    await openFilterableApp(page, baseURL);
   });
 
   test("should have search input available", async ({ page }) => {

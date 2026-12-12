@@ -2,7 +2,7 @@
   "chunkId": "2027-09",
   "dateRange": {
     "startEpochMs": 1820404800000,
-    "endEpochMs": 1821182400000
+    "endEpochMs": 1821355200000
   },
   "events": [
     {
@@ -25,7 +25,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-09-08-sampa-the-great-great-american-music-hall",
-      "sourceLineNumber": 924,
+      "sourceLineNumber": 922,
       "sources": [
         {
           "canonicalUrl": null,
@@ -35,8 +35,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1796430585815,
-          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "lastSeenAtEpochMs": 1797046058345,
+          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -70,7 +70,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-09-11-windhand-the-great-american-music-hall",
-      "sourceLineNumber": 925,
+      "sourceLineNumber": 923,
       "sources": [
         {
           "canonicalUrl": null,
@@ -80,8 +80,8 @@
           "firstSeenAtEpochMs": 1796430585815,
           "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1796430585815,
-          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "lastSeenAtEpochMs": 1797046058345,
+          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -117,7 +117,7 @@
       "priceMin": 40,
       "provenanceConflicts": [],
       "slug": "2027-09-17-kings-of-leon-shoreline-amphitheater",
-      "sourceLineNumber": 926,
+      "sourceLineNumber": 924,
       "sources": [
         {
           "canonicalUrl": null,
@@ -127,8 +127,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1796430585815,
-          "lastSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
+          "lastSeenAtEpochMs": 1797046058345,
+          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
           "originalVenueId": 1931913617,
           "session": null,
           "sourceId": "steveslist"
@@ -140,6 +140,54 @@
       "timeBasis": "instant",
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1794618360551,
+      "venueId": 1931913617,
+      "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1871707291,
+        1275591694,
+        978268362
+      ],
+      "createdAtEpochMs": 1797046058345,
+      "date": "2027-09-19",
+      "dateEpochMs": 1821355200000,
+      "firstImportRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797046058345,
+      "headlinerArtistId": 1871707291,
+      "id": 600446779,
+      "isFree": false,
+      "priceMax": 158,
+      "priceMin": 49,
+      "provenanceConflicts": [],
+      "slug": "2027-09-19-lynyrd-skynyrd-shoreline-amphitheater",
+      "sourceLineNumber": 925,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:507ef1d56549e615",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797046058345,
+          "firstSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797046058345,
+          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "originalVenueId": 1931913617,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1821403800000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797046058345,
       "venueId": 1931913617,
       "venueType": "major"
     }
