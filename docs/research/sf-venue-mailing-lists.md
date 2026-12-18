@@ -4,7 +4,7 @@
 
 The audit covers **162 San Francisco venue records** with at least one confirmed or sold-out show dated in calendar year 2026. The November 13 Zivv export lists **2,441 qualifying shows** across those records. This includes past shows and shows scheduled through December 31. The subscription totals count each shared mailing list once.
 
-**Last inbox check:** December 17, 2026 at 9:05 a.m. Pacific. Rechecked alias confirmations and venue sender mail; no new signup confirmations or venue status changes. Great Star Theater and SFMOMA newsletters were already filed under mailers. Labeled and archived the OpenRouter model announcement under Product updates, preserving unread status. The Reddit verification notice, OpenRouter DPA update, and Google security messages remain in the inbox for review. Six self-sent recovery messages remain untouched.
+**Last inbox check:** December 18, 2026 at 9:00 a.m. Pacific. Rechecked alias confirmations and venue sender mail; no new signup confirmations or venue status changes. The Fillmore, Great Star Theater, and Bimbo 365 Club newsletters were already filed under mailers. The Reddit verification notice, OpenRouter DPA update, and Google security messages remain in the inbox for review. Six self-sent recovery messages remain untouched.
 
 **Inbox monitoring:** Once daily at 9 a.m. Pacific in the dedicated SF venue mailing-list confirmations chat. The monitor updates this summary after each successful check and updates venue rows when their status changes. Confirmation links and message identifiers stay in Gmail.
 
