@@ -13,6 +13,13 @@ physical paths to recognize its entry point. Importing it still does not execute
 the command. Source selection, freeze, publication and credential policies are
 unchanged.
 
+The Pages workflow also gives each PR its own build queue, so PR checks do not
+wait on or replace pending production builds. Main keeps the exact
+`legacy-pages-build` queue, `cancel-in-progress: false` is unchanged, and only the
+existing guarded main deployment job can enter the `pages` production queue.
+Every ingestion/publication check still runs. This removes queue coupling; it
+does not shorten the long native recovery fixture.
+
 The real CLI regression creates a temporary linked checkout and a new private
 SQLite fixture. It prepares one December 25 edition, retries the same freeze,
 acknowledges that fixture, and checks membership, cutoff and catalog revision
@@ -63,7 +70,9 @@ new linked-entry regression. Another 22 existing native/configuration checks
 passed: file-backed wake CLI, disabled task XML accepted in memory by the
 scheduler, supervised historical poll, and Job Object descendant cleanup after
 launcher death and runner death. The historical poll fixture never opened a
-credential or operator directory. No task was registered or enabled.
+credential or operator directory. No task was registered or enabled. An
+additional 80 existing workflow contract checks passed, covering publisher-mode
+refusals, the unchanged deployment lock and complete CI partition membership.
 
 The additional suites were `friday-wake-config-file.test.ts`,
 `windows-friday-task-plan.test.ts`, `steve-gmail-friday-supervised-native.test.ts`
