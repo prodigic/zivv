@@ -44,7 +44,7 @@
         }
       ],
       "slug": "2027-07-08-g-eazy-alameda-county-fair",
-      "sourceLineNumber": 902,
+      "sourceLineNumber": 953,
       "sources": [
         {
           "canonicalUrl": null,
@@ -54,8 +54,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1749114421,
           "session": null,
           "sourceId": "steveslist"
@@ -67,6 +67,53 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1795221288328,
       "venueId": 1749114421,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        378339143
+      ],
+      "createdAtEpochMs": 1797638670552,
+      "date": "2027-07-09",
+      "dateEpochMs": 1815134400000,
+      "firstImportRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797638670552,
+      "headlinerArtistId": 378339143,
+      "id": 1421973201,
+      "isFree": false,
+      "notes": "$110 vip; seated",
+      "priceMax": 51.47,
+      "priceMin": 51.47,
+      "provenanceConflicts": [],
+      "slug": "2027-07-09-grace-and-mamrie-the-cornerstone",
+      "sourceLineNumber": 954,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:47075fcdfd0940d7",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797638670552,
+          "firstSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "originalVenueId": 1393740940,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1815184800000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797638670552,
+      "venueId": 1393740940,
       "venueType": "club"
     },
     {
@@ -118,7 +165,7 @@
         }
       ],
       "slug": "2027-07-10-marsh-the-castro",
-      "sourceLineNumber": 904,
+      "sourceLineNumber": 956,
       "sources": [
         {
           "canonicalUrl": null,
@@ -128,8 +175,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1383208152,
           "session": null,
           "sourceId": "steveslist"
@@ -164,7 +211,7 @@
       "priceMin": 139,
       "provenanceConflicts": [],
       "slug": "2027-07-10-mosswood-meltdown-mosswood-park-amphitheater",
-      "sourceLineNumber": 903,
+      "sourceLineNumber": 955,
       "sources": [
         {
           "canonicalUrl": null,
@@ -174,8 +221,8 @@
           "firstSeenAtEpochMs": 1796430585815,
           "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 579225382,
           "session": null,
           "sourceId": "steveslist"
@@ -209,7 +256,7 @@
       "priceMin": 139,
       "provenanceConflicts": [],
       "slug": "2027-07-11-mosswood-meltdown-mosswood-park-amphitheater",
-      "sourceLineNumber": 905,
+      "sourceLineNumber": 957,
       "sources": [
         {
           "canonicalUrl": null,
@@ -219,8 +266,8 @@
           "firstSeenAtEpochMs": 1796430585815,
           "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 579225382,
           "session": null,
           "sourceId": "steveslist"
@@ -256,7 +303,7 @@
       "priceMin": 46.5,
       "provenanceConflicts": [],
       "slug": "2027-07-13-lizzy-mcalpine-the-warriors-stadium",
-      "sourceLineNumber": 906,
+      "sourceLineNumber": 958,
       "sources": [
         {
           "canonicalUrl": null,
@@ -266,8 +313,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 793025194,
           "session": null,
           "sourceId": "steveslist"
@@ -304,7 +351,7 @@
       "priceMin": 73.25,
       "provenanceConflicts": [],
       "slug": "2027-07-15-durand-jones-the-indications-the-greek-theater",
-      "sourceLineNumber": 907,
+      "sourceLineNumber": 959,
       "sources": [
         {
           "canonicalUrl": null,
@@ -314,8 +361,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 474218142,
           "session": null,
           "sourceId": "steveslist"
@@ -352,7 +399,7 @@
       "priceMin": 35.25,
       "provenanceConflicts": [],
       "slug": "2027-07-16-francisca-valenzuela-the-rickshaw-stop",
-      "sourceLineNumber": 908,
+      "sourceLineNumber": 960,
       "sources": [
         {
           "canonicalUrl": null,
@@ -362,8 +409,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 31041890,
           "session": null,
           "sourceId": "steveslist"
@@ -398,7 +445,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-07-17-hum-the-warfield",
-      "sourceLineNumber": 909,
+      "sourceLineNumber": 961,
       "sources": [
         {
           "canonicalUrl": null,
@@ -408,8 +455,8 @@
           "firstSeenAtEpochMs": 1793414101457,
           "firstSeenRunId": "steveslist-v6-98457a72c5fac3e8cf6fa9fbb8776b0b060058f3dd260b44dd0435b2b3c25538",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1531618194,
           "session": null,
           "sourceId": "steveslist"
@@ -462,7 +509,7 @@
         }
       ],
       "slug": "2027-07-27-ben-folds-five-the-fox-theater",
-      "sourceLineNumber": 910,
+      "sourceLineNumber": 962,
       "sources": [
         {
           "canonicalUrl": null,
@@ -472,8 +519,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 631118593,
           "session": null,
           "sourceId": "steveslist"

@@ -71,7 +71,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-10-15-u2-the-49ers-stadium",
-      "sourceLineNumber": 926,
+      "sourceLineNumber": 982,
       "sources": [
         {
           "canonicalUrl": null,
@@ -81,8 +81,8 @@
           "firstSeenAtEpochMs": 1795824264896,
           "firstSeenRunId": "steveslist-v7-c531f7efef105ecfe2e2e1e492e3e5ea3314039da939dbea8049544354e27ab8",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1188914662,
           "session": null,
           "sourceId": "steveslist"
@@ -95,6 +95,52 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1795824264896,
       "venueId": 1188914662,
+      "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1996992176
+      ],
+      "createdAtEpochMs": 1797638670552,
+      "date": "2027-10-15",
+      "dateEpochMs": 1823601600000,
+      "firstImportRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797638670552,
+      "headlinerArtistId": 1996992176,
+      "id": 1777583223,
+      "isFree": false,
+      "priceMax": 50,
+      "priceMin": 50,
+      "provenanceConflicts": [],
+      "slug": "2027-10-15-ed-maverick-the-fox-theater",
+      "sourceLineNumber": 981,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:03dbd7be2f7df85f",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797638670552,
+          "firstSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "originalVenueId": 631118593,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1823655600000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797638670552,
+      "venueId": 631118593,
       "venueType": "major"
     }
   ]
