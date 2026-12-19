@@ -1,10 +1,53 @@
 {
   "chunkId": "2027-09",
   "dateRange": {
-    "startEpochMs": 1820404800000,
-    "endEpochMs": 1821355200000
+    "startEpochMs": 1820145600000,
+    "endEpochMs": 1821700800000
   },
   "events": [
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        2109519681
+      ],
+      "createdAtEpochMs": 1797638670552,
+      "date": "2027-09-05",
+      "dateEpochMs": 1820145600000,
+      "firstImportRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797638670552,
+      "headlinerArtistId": 2109519681,
+      "id": 161555470,
+      "isFree": false,
+      "provenanceConflicts": [],
+      "slug": "2027-09-05-earth-wind-fire-the-greek-theater",
+      "sourceLineNumber": 974,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:ee2776bcdfc6f05b",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797638670552,
+          "firstSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "originalVenueId": 474218142,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797638670552,
+      "venueId": 474218142,
+      "venueType": "major"
+    },
     {
       "addedDateProvenance": "observed",
       "ageRestriction": "all-ages",
@@ -25,7 +68,7 @@
       "priceMin": 20,
       "provenanceConflicts": [],
       "slug": "2027-09-08-sampa-the-great-great-american-music-hall",
-      "sourceLineNumber": 922,
+      "sourceLineNumber": 975,
       "sources": [
         {
           "canonicalUrl": null,
@@ -35,8 +78,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -70,7 +113,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-09-11-windhand-the-great-american-music-hall",
-      "sourceLineNumber": 923,
+      "sourceLineNumber": 976,
       "sources": [
         {
           "canonicalUrl": null,
@@ -80,8 +123,8 @@
           "firstSeenAtEpochMs": 1796430585815,
           "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 463728167,
           "session": null,
           "sourceId": "steveslist"
@@ -117,7 +160,7 @@
       "priceMin": 40,
       "provenanceConflicts": [],
       "slug": "2027-09-17-kings-of-leon-shoreline-amphitheater",
-      "sourceLineNumber": 924,
+      "sourceLineNumber": 978,
       "sources": [
         {
           "canonicalUrl": null,
@@ -127,8 +170,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1931913617,
           "session": null,
           "sourceId": "steveslist"
@@ -142,6 +185,50 @@
       "updatedAtEpochMs": 1794618360551,
       "venueId": 1931913617,
       "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        2008388043
+      ],
+      "createdAtEpochMs": 1797638670552,
+      "date": "2027-09-17",
+      "dateEpochMs": 1821182400000,
+      "firstImportRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797638670552,
+      "headlinerArtistId": 2008388043,
+      "id": 1655026339,
+      "isFree": false,
+      "provenanceConflicts": [],
+      "slug": "2027-09-17-reel-big-fish-the-regency-ballroom",
+      "sourceLineNumber": 977,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:363b8cb04ef37315",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797638670552,
+          "firstSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "originalVenueId": 2133080253,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1821234600000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797638670552,
+      "venueId": 2133080253,
+      "venueType": "diy"
     },
     {
       "addedDateProvenance": "observed",
@@ -165,7 +252,7 @@
       "priceMin": 49,
       "provenanceConflicts": [],
       "slug": "2027-09-19-lynyrd-skynyrd-shoreline-amphitheater",
-      "sourceLineNumber": 925,
+      "sourceLineNumber": 979,
       "sources": [
         {
           "canonicalUrl": null,
@@ -175,8 +262,8 @@
           "firstSeenAtEpochMs": 1797046058345,
           "firstSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1931913617,
           "session": null,
           "sourceId": "steveslist"
@@ -189,6 +276,50 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1797046058345,
       "venueId": 1931913617,
+      "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1367907040
+      ],
+      "createdAtEpochMs": 1797638670552,
+      "date": "2027-09-23",
+      "dateEpochMs": 1821700800000,
+      "firstImportRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797638670552,
+      "headlinerArtistId": 1367907040,
+      "id": 2141170477,
+      "isFree": false,
+      "provenanceConflicts": [],
+      "slug": "2027-09-23-bon-entendeur-the-regency-ballroom",
+      "sourceLineNumber": 980,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:95c5e5070c7232c1",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797638670552,
+          "firstSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "originalVenueId": 2133080253,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1821754800000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797638670552,
+      "venueId": 2133080253,
       "venueType": "major"
     }
   ]

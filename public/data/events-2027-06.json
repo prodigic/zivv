@@ -26,7 +26,7 @@
       "priceMin": 56,
       "provenanceConflicts": [],
       "slug": "2027-06-01-hazlett-august-hall",
-      "sourceLineNumber": 889,
+      "sourceLineNumber": 935,
       "sources": [
         {
           "canonicalUrl": null,
@@ -36,8 +36,8 @@
           "firstSeenAtEpochMs": 1792803818000,
           "firstSeenRunId": "steveslist-v6-a7b5c7ccf8916924541f0af41a632b918205d9f4f321248d583b05ee7454cbd3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 811075932,
           "session": null,
           "sourceId": "steveslist"
@@ -73,7 +73,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-06-04-a-perfect-circle-the-cow-palace",
-      "sourceLineNumber": 890,
+      "sourceLineNumber": 936,
       "sources": [
         {
           "canonicalUrl": null,
@@ -83,8 +83,8 @@
           "firstSeenAtEpochMs": 1790985835628,
           "firstSeenRunId": "steveslist-v4-46c6f710d388e8d1d73414ff3b168da9f9f67fdd0e4094bf6d70ce4165443407",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 850321337,
           "session": null,
           "sourceId": "steveslist"
@@ -121,7 +121,7 @@
       "priceMin": 36.8,
       "provenanceConflicts": [],
       "slug": "2027-06-04-snot-the-ritz",
-      "sourceLineNumber": 891,
+      "sourceLineNumber": 937,
       "sources": [
         {
           "canonicalUrl": null,
@@ -131,8 +131,8 @@
           "firstSeenAtEpochMs": 1796430585815,
           "firstSeenRunId": "steveslist-v7-18e539c7fd15e49a49a44642c290b929fc72b844ef98742f839f1b02465af34e",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1253820046,
           "session": null,
           "sourceId": "steveslist"
@@ -167,7 +167,7 @@
       "priceMin": 55.64,
       "provenanceConflicts": [],
       "slug": "2027-06-05-cg5-the-independent",
-      "sourceLineNumber": 892,
+      "sourceLineNumber": 938,
       "sources": [
         {
           "canonicalUrl": null,
@@ -177,8 +177,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -217,7 +217,7 @@
       "priceMin": 42,
       "provenanceConflicts": [],
       "slug": "2027-06-08-matchbox-twenty-shoreline-amphitheater",
-      "sourceLineNumber": 893,
+      "sourceLineNumber": 939,
       "sources": [
         {
           "canonicalUrl": null,
@@ -227,8 +227,8 @@
           "firstSeenAtEpochMs": 1794017623435,
           "firstSeenRunId": "steveslist-v6-8f7ce8b66f68a811962c01714b9a385eb0b4b2368919d43d88efcd5ab2651c57",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1931913617,
           "session": null,
           "sourceId": "steveslist"
@@ -263,7 +263,7 @@
       "priceMin": 39.68,
       "provenanceConflicts": [],
       "slug": "2027-06-09-nsqk-the-independent",
-      "sourceLineNumber": 894,
+      "sourceLineNumber": 940,
       "sources": [
         {
           "canonicalUrl": null,
@@ -273,8 +273,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -309,7 +309,7 @@
       "priceMin": 36.59,
       "provenanceConflicts": [],
       "slug": "2027-06-10-evan-giia-the-independent",
-      "sourceLineNumber": 895,
+      "sourceLineNumber": 941,
       "sources": [
         {
           "canonicalUrl": null,
@@ -319,8 +319,8 @@
           "firstSeenAtEpochMs": 1795221288328,
           "firstSeenRunId": "steveslist-v7-c7cb671b39dc78a431162f55513e67eb6aa513465756a98e2e9091fe09bf564f",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 515101024,
           "session": null,
           "sourceId": "steveslist"
@@ -353,7 +353,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-06-11-she-past-away-the-regency-ballroom",
-      "sourceLineNumber": 896,
+      "sourceLineNumber": 942,
       "sources": [
         {
           "canonicalUrl": null,
@@ -363,8 +363,8 @@
           "firstSeenAtEpochMs": 1792198061662,
           "firstSeenRunId": "steveslist-v5-20ebe38d804852bf813b2e6608ab407fb00af5d2edd2d1c6b51bff6fe67e640a",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 2133080253,
           "session": null,
           "sourceId": "steveslist"
@@ -398,7 +398,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-06-12-third-eye-blind-shoreline-amphitheater",
-      "sourceLineNumber": 897,
+      "sourceLineNumber": 943,
       "sources": [
         {
           "canonicalUrl": null,
@@ -408,8 +408,8 @@
           "firstSeenAtEpochMs": 1797046058345,
           "firstSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1931913617,
           "session": null,
           "sourceId": "steveslist"
@@ -429,7 +429,58 @@
       "ageRestriction": "all-ages",
       "announcedAtEpochMs": null,
       "artistIds": [
-        996437246
+        855272455,
+        1461323497
+      ],
+      "createdAtEpochMs": 1797638670552,
+      "date": "2027-06-15",
+      "dateEpochMs": 1813060800000,
+      "firstImportRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797638670552,
+      "headlinerArtistId": 855272455,
+      "id": 627020567,
+      "isFree": false,
+      "notes": "under 16 with adult",
+      "priceMax": 89,
+      "priceMin": 89,
+      "provenanceConflicts": [],
+      "slug": "2027-06-15-mary-chapin-carpenter-the-uptown-theater",
+      "sourceLineNumber": 944,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:b07ff7595ae526eb",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797638670552,
+          "firstSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "originalVenueId": 1711400117,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1813113000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797638670552,
+      "venueId": 1711400117,
+      "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        996437246,
+        795031578,
+        788439375,
+        737640710
       ],
       "createdAtEpochMs": 1797046058345,
       "date": "2027-06-16",
@@ -440,20 +491,57 @@
       "headlinerArtistId": 996437246,
       "id": 2093305928,
       "isFree": false,
-      "provenanceConflicts": [],
+      "priceMax": 67.2,
+      "priceMin": 67.2,
+      "provenanceConflicts": [
+        {
+          "detectedAtEpochMs": 1797638670552,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": [
+            996437246
+          ],
+          "field": "artistIds",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": [
+            996437246,
+            795031578,
+            788439375,
+            737640710
+          ],
+          "reason": "source-update"
+        },
+        {
+          "detectedAtEpochMs": 1797638670552,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": "undefined",
+          "field": "priceMax",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": 67.2,
+          "reason": "source-update"
+        },
+        {
+          "detectedAtEpochMs": 1797638670552,
+          "existingSource": "steveslist:steveslist",
+          "existingValue": "undefined",
+          "field": "priceMin",
+          "incomingSource": "steveslist:steveslist",
+          "incomingValue": 67.2,
+          "reason": "source-update"
+        }
+      ],
       "slug": "2027-06-16-creed-shoreline-amphitheater",
-      "sourceLineNumber": 898,
+      "sourceLineNumber": 946,
       "sources": [
         {
           "canonicalUrl": null,
-          "contentHash": "fnv1a64:fa4c1d86eed9c34f",
+          "contentHash": "fnv1a64:e711446cfba2a58f",
           "evidence": null,
           "externalEventId": null,
           "firstSeenAtEpochMs": 1797046058345,
           "firstSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1931913617,
           "session": null,
           "sourceId": "steveslist"
@@ -464,8 +552,100 @@
       "tags": [],
       "timeBasis": "instant",
       "timezone": "America/Los_Angeles",
-      "updatedAtEpochMs": 1797046058345,
+      "updatedAtEpochMs": 1797638670552,
       "venueId": 1931913617,
+      "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1339441807
+      ],
+      "createdAtEpochMs": 1797638670552,
+      "date": "2027-06-16",
+      "dateEpochMs": 1813147200000,
+      "firstImportRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797638670552,
+      "headlinerArtistId": 1339441807,
+      "id": 298878598,
+      "isFree": false,
+      "priceMax": 51.5,
+      "priceMin": 51.5,
+      "provenanceConflicts": [],
+      "slug": "2027-06-16-yo-la-tengo-the-fillmore",
+      "sourceLineNumber": 945,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:8cac6c3065e2f30f",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797638670552,
+          "firstSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "originalVenueId": 1136597428,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1813201200000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797638670552,
+      "venueId": 1136597428,
+      "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1339441807
+      ],
+      "createdAtEpochMs": 1797638670552,
+      "date": "2027-06-17",
+      "dateEpochMs": 1813233600000,
+      "firstImportRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797638670552,
+      "headlinerArtistId": 1339441807,
+      "id": 1739177691,
+      "isFree": false,
+      "priceMax": 51.5,
+      "priceMin": 51.5,
+      "provenanceConflicts": [],
+      "slug": "2027-06-17-yo-la-tengo-the-fillmore",
+      "sourceLineNumber": 947,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:afc6bc5a34e52232",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797638670552,
+          "firstSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "originalVenueId": 1136597428,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1813287600000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797638670552,
+      "venueId": 1136597428,
       "venueType": "major"
     },
     {
@@ -486,7 +666,7 @@
       "isFree": false,
       "provenanceConflicts": [],
       "slug": "2027-06-18-the-airborne-toxic-event-the-guild-theater",
-      "sourceLineNumber": 899,
+      "sourceLineNumber": 948,
       "sources": [
         {
           "canonicalUrl": null,
@@ -496,8 +676,8 @@
           "firstSeenAtEpochMs": 1789172046956,
           "firstSeenRunId": "steveslist-v2-72eb54f290fa4257fec91a9aecf159e52fa9a8eef90433c80b660a3c6af21698",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 112130441,
           "session": null,
           "sourceId": "steveslist"
@@ -549,7 +729,7 @@
         }
       ],
       "slug": "2027-06-19-the-airborne-toxic-event-the-guild-theater",
-      "sourceLineNumber": 900,
+      "sourceLineNumber": 950,
       "sources": [
         {
           "canonicalUrl": null,
@@ -559,8 +739,8 @@
           "firstSeenAtEpochMs": 1789172046956,
           "firstSeenRunId": "steveslist-v2-72eb54f290fa4257fec91a9aecf159e52fa9a8eef90433c80b660a3c6af21698",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 112130441,
           "session": null,
           "sourceId": "steveslist"
@@ -576,6 +756,97 @@
       "updatedAtEpochMs": 1790985835628,
       "venueId": 112130441,
       "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        260428802
+      ],
+      "createdAtEpochMs": 1797638670552,
+      "date": "2027-06-19",
+      "dateEpochMs": 1813406400000,
+      "firstImportRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797638670552,
+      "headlinerArtistId": 260428802,
+      "id": 614983082,
+      "isFree": false,
+      "priceMax": 40.14,
+      "priceMin": 32.93,
+      "provenanceConflicts": [],
+      "slug": "2027-06-19-boogie-belgique-the-cornerstone",
+      "sourceLineNumber": 949,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:cb40dcbb7a18b918",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797638670552,
+          "firstSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "originalVenueId": 1393740940,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "startTimeEpochMs": 1813464000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797638670552,
+      "venueId": 1393740940,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1971814089
+      ],
+      "createdAtEpochMs": 1797638670552,
+      "date": "2027-06-20",
+      "dateEpochMs": 1813492800000,
+      "firstImportRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1797638670552,
+      "headlinerArtistId": 1971814089,
+      "id": 496634588,
+      "isFree": true,
+      "provenanceConflicts": [],
+      "slug": "2027-06-20-e-40-stern-grove",
+      "sourceLineNumber": 951,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:59e6d0164ba99097",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1797638670552,
+          "firstSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
+          "originalVenueId": 1276498217,
+          "session": null,
+          "sourceId": "steveslist"
+        }
+      ],
+      "status": "confirmed",
+      "tags": [
+        "free"
+      ],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1797638670552,
+      "venueId": 1276498217,
+      "venueType": "club"
     },
     {
       "addedDateProvenance": "observed",
@@ -616,7 +887,7 @@
         }
       ],
       "slug": "2027-06-26-moonlight-princesses-tribute-alameda-county-fair",
-      "sourceLineNumber": 901,
+      "sourceLineNumber": 952,
       "sources": [
         {
           "canonicalUrl": null,
@@ -626,8 +897,8 @@
           "firstSeenAtEpochMs": 1794618360551,
           "firstSeenRunId": "steveslist-v7-81fc379950eaac3cd294c0fc23d9042013d744b7055873c3a4e5f061bc8013c3",
           "kind": "steveslist",
-          "lastSeenAtEpochMs": 1797046058345,
-          "lastSeenRunId": "steveslist-v7-24ecbe8154bae26ea23bbded95b733a4a5140415b48baf016b88940f538b8609",
+          "lastSeenAtEpochMs": 1797638670552,
+          "lastSeenRunId": "steveslist-v7-86f8f010dce7d94d43cbbbba4ba1fcbf3ad3f1144c9a6a528317b90f6c184e9c",
           "originalVenueId": 1749114421,
           "session": null,
           "sourceId": "steveslist"
