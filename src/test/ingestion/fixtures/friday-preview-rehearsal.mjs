@@ -35,10 +35,15 @@ import {
 import { createEmptyWeeklyEditionLedger } from "../../../../dist/lib/ingestion/weekly.js";
 
 const sourceRoot = fileURLToPath(new URL("../../../../", import.meta.url));
-const [npmCli, ...extra] = process.argv.slice(2);
+const [npmCli, mode, browserExecutable, ...extra] = process.argv.slice(2);
+const continuation = mode === "continue-release";
 assert(
-  npmCli && isAbsolute(npmCli) && !extra.length,
-  "Supply the absolute npm-cli.js path"
+  npmCli &&
+    isAbsolute(npmCli) &&
+    !extra.length &&
+    (mode === undefined ||
+      (continuation && browserExecutable && isAbsolute(browserExecutable))),
+  "Supply absolute npm-cli.js, optionally continue-release and an absolute browser executable"
 );
 const inherited = new Set([
   "PATH",
@@ -107,6 +112,9 @@ git(
   "Scope redirect configuration to the synthetic preview catalog"
 );
 const sourceCommit = git(root, "rev-parse", "HEAD");
+// This cloned fixture alone has synthetic reviewed main authority. No remote push or fetch.
+if (continuation)
+  git(root, "update-ref", "refs/remotes/origin/main", sourceCommit);
 assert.equal(
   git(root, "diff", "--name-only", applicationParent, sourceCommit),
   redirectsPath
@@ -276,19 +284,62 @@ assert.equal(frozenWeekly.editions[0].eventIds.length, 1);
 const loadedLedger = readCanonicalSqliteLedgerReadOnly(ledgerPath).ledger;
 assert.equal(loadedLedger.runs.length, 1);
 
-const build = nodeCli("run-weekly-import.js", [
-  ...resume,
-  "--through",
-  "validate",
-  "--source-commit",
-  sourceCommit,
-  "--purpose",
-  "preview",
-  "--base",
-  "/zivv-test/",
-  "--npm-cli",
-  npmCli,
-]);
+let continuationReport;
+if (continuation) {
+  const configFile = join(work, "release-continuation.json");
+  writeFileSync(
+    configFile,
+    JSON.stringify({
+      schemaVersion: 1,
+      operatorDirectory,
+      accountId,
+      editionId,
+      archiveDirectory,
+      backupDirectory: join(work, "release-backups"),
+      browserExecutable,
+      build: { sourceCommit, purpose: "release", basePath: "/zivv/", npmCli },
+      publication: { kind: "catalog" },
+    })
+  );
+  const args = [
+    "continue-loaded-friday",
+    "--root",
+    root,
+    "--worker-budget-ms",
+    "600000",
+    "--config-file",
+    configFile,
+  ];
+  continuationReport = nodeCli("steve-gmail.js", args);
+  assert.equal(
+    continuationReport.status,
+    "prepared",
+    JSON.stringify(continuationReport)
+  );
+  const repeated = nodeCli("steve-gmail.js", args);
+  assert.deepEqual(repeated, continuationReport);
+}
+const build = continuation
+  ? JSON.parse(
+      validateWeeklyJournalRecoverySnapshot(
+        readWeeklyJournalRecoverySnapshotReadOnly(
+          join(operatorDirectory, "weekly-runs.sqlite")
+        )
+      ).runState[0].payload
+    )
+  : nodeCli("run-weekly-import.js", [
+      ...resume,
+      "--through",
+      "validate",
+      "--source-commit",
+      sourceCommit,
+      "--purpose",
+      "preview",
+      "--base",
+      "/zivv-test/",
+      "--npm-cli",
+      npmCli,
+    ]);
 assert.equal(build.runId, handoff.runId);
 assert.deepEqual(
   build.stages.slice(0, 8).map(({ status }) => status),
@@ -324,8 +375,8 @@ const bundle = await readPublishableCandidate({
   recoveryKey: key,
   expectedCandidateId: candidateId,
   expectedSourceCommit: sourceCommit,
-  purpose: "preview",
-  basePath: "/zivv-test/",
+  purpose: continuation ? "release" : "preview",
+  basePath: continuation ? "/zivv/" : "/zivv-test/",
 });
 assert.equal(bundle.candidate.editionId, editionId);
 assert.equal(bundle.candidate.cutoffEpochMs, cutoff);
@@ -352,6 +403,18 @@ console.log(
     ledgerRevision: revision,
     snapshotSha256: bundle.candidate.snapshotSha256,
     publicFiles: bundle.publicFiles.size,
+    ...(continuation
+      ? {
+          continuationReport,
+          draftsDirectory: join(
+            operatorDirectory,
+            "weekly-publication",
+            handoff.runId,
+            "newsletters",
+            candidateId
+          ),
+        }
+      : {}),
     publishedCutoffEpochMs: frozenWeekly.publishedCutoffEpochMs,
   })
 );
