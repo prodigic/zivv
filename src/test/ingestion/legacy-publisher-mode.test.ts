@@ -85,6 +85,8 @@ function condition(
 function runGate(publishing: string, joined: string) {
   const job = gateJob();
   const directory = mkdtempSync(join(tmpdir(), "zivv-publisher-mode-"));
+  if (!resolve(directory).startsWith(resolve(tmpdir(), "zivv-publisher-mode-")))
+    throw new Error("Unsafe publisher mode fixture cleanup");
   const outputs = new Map<string, string>();
   let status = 0;
   const resolveEnv = (env: Record<string, string> = {}) =>
@@ -136,10 +138,6 @@ function runGate(publishing: string, joined: string) {
     if (modes.length > 1) throw new Error("Ambiguous publisher mode output");
     return { status, mode: modes[0] };
   } finally {
-    if (
-      !resolve(directory).startsWith(resolve(tmpdir(), "zivv-publisher-mode-"))
-    )
-      throw new Error("Unsafe publisher mode fixture cleanup");
     rmSync(directory, { recursive: true, force: true });
   }
 }
@@ -203,7 +201,10 @@ describe("legacy Pages publisher mode isolation", () => {
     expect(workflow.concurrency?.group).not.toBe("pages");
     if (workflow.concurrency)
       expect(workflow.concurrency).toEqual({
-        group: "legacy-pages-build",
+        group:
+          "${{ github.event_name == 'pull_request' && " +
+          "format('legacy-pages-build-pr-{0}', github.event.pull_request.number) || " +
+          "'legacy-pages-build' }}",
         "cancel-in-progress": false,
       });
     expect(workflow.jobs.deploy.concurrency).toEqual({

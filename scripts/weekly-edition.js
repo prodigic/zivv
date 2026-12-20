@@ -25,6 +25,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   renameSync,
   unlinkSync,
   writeFileSync,
@@ -188,9 +189,20 @@ export async function main(argv = process.argv.slice(2)) {
   });
 }
 
-const invokedScript = process.argv[1] ? resolve(process.argv[1]) : "";
-const thisScript = resolve(fileURLToPath(import.meta.url));
-if (invokedScript === thisScript) {
+/** Recognize the entry point through Windows junctions without executing imports. */
+function invokedDirectly() {
+  if (!process.argv[1]) return false;
+  try {
+    return (
+      realpathSync(process.argv[1]) ===
+      realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
   main().catch((error) => {
     console.error(`weekly-edition: ${error.message}`);
     process.exitCode = 1;

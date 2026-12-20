@@ -9,9 +9,9 @@ on:
 permissions:
   contents: read
 
-# Preserve legacy build ordering without reserving the controlled publisher's queue.
+# Preserve main build ordering; PR checks have separate queues and never deploy.
 concurrency:
-  group: legacy-pages-build
+  group: ${{ github.event_name == 'pull_request' && format('legacy-pages-build-pr-{0}', github.event.pull_request.number) || 'legacy-pages-build' }}
   cancel-in-progress: false
 
 jobs:
