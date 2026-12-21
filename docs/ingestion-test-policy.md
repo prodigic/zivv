@@ -82,3 +82,10 @@ case passed via the new group entry in 762287 ms under different local load.
 This changes Test Suite scheduling only. Main Pages' repeated complete suite can
 still dominate publication time; #345 remains open until exact-head hosted
 measurements justify further changes. No publication or recovery gate is removed.
+
+The final local group-entry rehearsal including clean-checkout compilation failed
+after 891939 ms: execute-third-selected-load returned
+`RECOVERY_GMAIL_SELECTED_LOAD_SCOPE_EXCEEDED` after 137749 ms. The isolated
+fixture was preserved privately. That scope rejection is unresolved; earlier
+passes do not supersede it. Keep the CI scheduling change draft until localized
+and exact-head checks pass. No signed deadline or authority guard was relaxed.
