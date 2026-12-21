@@ -217,3 +217,47 @@ supervised file-backed CLI and retained recovery worker. These do not establish
 real native credential availability, a hosted successful deployment, or a full
 activation rehearsal. Production activation still requires the remaining #38
 acceptance evidence and the owner's approved native config.
+
+## Dec25 manual fallback readiness checkpoint (Dec22)
+
+Production scheduling remains disabled. Until the native acceptance gates pass,
+use the maintained operator intake/publication procedure from the current
+reviewed main checkout. The December18 publication and exact-cutoff ACK proved
+that manual catalog/site path on this Windows principal; this does not prove a
+December25 source or future delivery outcome.
+
+Before the Friday operation, verify the current main checkout, canonical store
+location and ledger status, previous published cutoff, encrypted snapshot/key
+verification, absence of competing workers, source/account access, and local
+preview/browser availability. Keep private operator artifacts outside Git. Do not
+reimport December18 or invent a December25 source. On arrival preserve the exact
+December25 source and corrections, load once under the existing lease, freeze
+only after review, and retain the exact Raw = Copy newsletter exports immediately.
+Keep Local Acts, Recently Added, the SF groupings, Steve's credit and regional
+footers. Continue archive and exact artifact/live publication verification before
+ACK; label a limited backup separately from full recovery.
+
+Reddit delivery requires the operator's supported authenticated account and
+resolution of the human-verification restriction. The native catalog/site runner
+cannot establish that authority. Reconcile every destination receipt before a
+manual submission or retry. Existing instructions for external email require the
+applicable draft approval; this readiness work sends no email or keys.
+
+The minimum owner input for the unattended native setup is the local path to an
+already approved private wake configuration and continuation configuration under
+the intended Windows principal, together with confirmation that their existing
+credential-directory references belong to that principal's DPAPI store. If they
+do not exist, the owner must provision the approved credentials through the
+maintained private stdin flow, rather than pasting secrets in chat. A metadata
+presence check finding no pointer does not prove credentials are absent elsewhere.
+The reviewed task principal, host availability after logout/restart, exact task
+definitions and successful composed rehearsal must then be evidenced before
+registration/activation. No new grants or ACL changes are part of this checkpoint.
+
+Outstanding readiness blockers: the 180-second controlled-resume failure also
+reproduced on unchanged #347; the retained selected-load scope rejection; exact
+hosted checks on the repaired draft heads; supported Reddit authority; complete
+restart/uncertain-submit/failed-deployment/rollback/alert acceptance; and the full
+operator-capsule #36 gap. These prevent an unattended-ready claim. The Dec22
+checkpoint is an operator fallback plan with explicit day-of checks, not an
+enabled Dec25 schedule or a full delivery guarantee.
