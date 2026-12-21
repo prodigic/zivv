@@ -2,6 +2,33 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
 
+const windowsOnlyCase =
+  "finishes an interrupted backup continuation through the exact next fence";
+const allNativeCases = [
+  "adopts an exact flushed backup, survives a second stop and replays completion",
+  "executes the next fence of an acquired third rollback",
+  "executes the signed successor of an expired third retry",
+  "finishes a committed third rollback after its signed successor",
+  "finishes a committed third rollback without a second import",
+  "finishes an interrupted backup continuation through the exact next fence",
+  "inspects a committed third rollback interruption",
+  "inspects a third load rolled back before catalog commit",
+  "inspects an acquired third rollback without reusing its fence",
+  "prepares a continuation for a committed third rollback",
+  "prepares the exact successor of an acquired third rollback",
+  "prepares, installs, loads and replays one distinct retained receipt through the operator CLI",
+  "recovers a partial third completion intent",
+  "recovers a third completion before its intent",
+  "recovers a third completion prefix after its owner expires",
+  "recovers a third postcommit interruption through both staged retry crashes",
+  "recovers staged third rollback intent across worker stops",
+  "resumes the exact third precommit rollback",
+  "reuses an installed backup and replays continuation completion",
+];
+const expectedCases = allNativeCases.filter(
+  (name) => process.platform === "win32" || name !== windowsOnlyCase
+);
+
 it("plans every real native operator case in exactly one serial group", () => {
   const result = spawnSync(
     process.execPath,
@@ -17,11 +44,13 @@ it("plans every real native operator case in exactly one serial group", () => {
   };
   expect(plan.sourceCommit).toMatch(/^[a-f0-9]{40}$/);
   expect(plan.sourceFileSha256).toMatch(/^[a-f0-9]{64}$/);
-  expect(plan.caseCount).toBe(19);
+  expect(plan.caseCount).toBe(expectedCases.length);
   expect(plan.groups).toHaveLength(4);
   const names = plan.groups.flatMap((group) => group.names);
-  expect(names).toHaveLength(19);
-  expect(new Set(names).size).toBe(19);
+  expect(names).toHaveLength(expectedCases.length);
+  expect(new Set(names).size).toBe(expectedCases.length);
+  expect([...names].sort()).toEqual([...expectedCases].sort());
+  expect(names.includes(windowsOnlyCase)).toBe(process.platform === "win32");
   for (const group of plan.groups) {
     expect(group.names.length).toBeGreaterThan(0);
     const matcher = new RegExp(group.pattern);

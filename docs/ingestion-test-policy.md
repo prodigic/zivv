@@ -89,3 +89,8 @@ after 891939 ms: execute-third-selected-load returned
 fixture was preserved privately. That scope rejection is unresolved; earlier
 passes do not supersede it. Keep the CI scheduling change draft until localized
 and exact-head checks pass. No signed deadline or authority guard was relaxed.
+
+Platform inventory correction: Vitest collects 18 executable cases on Linux and
+19 on Windows. The exact-name assertion retains the Windows-only interrupted
+backup continuation case on Windows and all 18 common cases on both platforms.
+The planner still partitions every case actually collected on that platform.
