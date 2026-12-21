@@ -203,7 +203,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partition: [native, core-1, core-2]
+        partition: [native-1, native-2, native-3, native-4, core-1, core-2]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -217,17 +217,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Every maintained file runs in exactly one required shard. Keep native
-      # recovery's signed deadlines unchanged and avoid competing fixture IO.
+      # Every maintained case runs in exactly one required partition. Native
+      # groups use separate jobs and serial fixtures; signed deadlines are unchanged.
       - name: Run complete maintained ingestion partition
         run: |
           case "$INGESTION_PARTITION" in
-            native) set -- "$NATIVE_CLI_TEST" ;;
-            core-1) set -- --exclude "$NATIVE_CLI_TEST" --shard 1/2 ;;
-            core-2) set -- --exclude "$NATIVE_CLI_TEST" --shard 2/2 ;;
+            native-[1-4])
+              node scripts/run-selected-load-native-case-group.mjs --group "${INGESTION_PARTITION#native-}/4"
+              ;;
+            core-1) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --shard 1/2 --maxWorkers 1 ;;
+            core-2) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --shard 2/2 --maxWorkers 1 ;;
             *) echo "Unknown ingestion partition" >&2; exit 1 ;;
           esac
-          npm run test:ingestion -- "$@" --maxWorkers 1
         env:
           INGESTION_PARTITION: ${{ matrix.partition }}
           NATIVE_CLI_TEST: src/test/ingestion/recovery-gmail-selected-load-next-operator-native.test.ts

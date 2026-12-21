@@ -47,3 +47,38 @@ Capture phase timings and native failure reasons before repeating a slow case.
 Preserve failed private fixtures without placing their contents in Git. Change
 timeouts only when justified by measured work; do not use larger limits to hide a
 missing terminal result or an unknown blocked operation.
+
+## Native operator case groups (#345)
+
+Test Suite assigns the 19 selected-load native operator cases to four independent
+jobs. Each job compiles the maintained ETL runtime and executes its cases serially
+with the original assertions and deadlines. Every job has its own checkout and
+isolated fixtures; no mutable loaded store is shared. Core suites remain split
+across two file shards. Test Summary requires all six ingestion jobs. Pages, ETL
+and Release retain their complete ingestion gates.
+
+Inspect the actual collected inventory or reproduce one required group:
+
+```powershell
+node scripts/run-selected-load-native-case-group.mjs --plan 4
+node scripts/run-selected-load-native-case-group.mjs --group 1/4
+```
+
+The planner collects the real Vitest cases, sorts their complete names, creates
+anchored literal matchers and proves a disjoint complete union. It refuses invalid
+groups, another file/project or duplicate names. In GitHub Actions, HEAD must equal
+GITHUB_SHA and tracked files must be unchanged before collection. No latest green
+run is consulted. Full-suite entry remains npm run test:ingestion.
+
+Set ZIVV_PROFILE_SELECTED_LOAD=1 locally for private phase durations. Output has
+fixed phase/scenario labels and milliseconds only. One real operator CLI case
+measured 708461 ms: common fixture 35832 ms; install 54072 ms; first, second and
+third execution 107916, 98696 and 101623 ms. The common fixture included worker
+copy/empty store 671 ms, source/capture ready 10118 ms, capture retirement 17164 ms
+and relocation/runtime preparation 7877 ms. These boundaries locate repeated CLI
+work; they do not establish its internal cause or a hosted CI speedup. The same
+case passed via the new group entry in 762287 ms under different local load.
+
+This changes Test Suite scheduling only. Main Pages' repeated complete suite can
+still dominate publication time; #345 remains open until exact-head hosted
+measurements justify further changes. No publication or recovery gate is removed.

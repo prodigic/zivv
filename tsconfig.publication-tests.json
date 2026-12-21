@@ -106,7 +106,8 @@
     "src/test/ingestion/canonical-dispatch-recovery.test.ts",
     "src/test/ingestion/promotion-git-credentials.test.ts",
     "src/test/ingestion/publication-git.test.ts",
-    "src/vite-env.d.ts"
+    "src/vite-env.d.ts",
+    "src/test/ingestion/native-case-group-plan.test.ts"
   ],
   "exclude": []
 }

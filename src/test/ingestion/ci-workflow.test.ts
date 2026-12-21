@@ -65,7 +65,14 @@ describe("PR ingestion and semantic workflow gates", () => {
     () => {
       const job = workflow.jobs["ingestion-tests"];
       const partitions = job.strategy?.matrix?.partition;
-      expect(partitions).toEqual(["native", "core-1", "core-2"]);
+      expect(partitions).toEqual([
+        "native-1",
+        "native-2",
+        "native-3",
+        "native-4",
+        "core-1",
+        "core-2",
+      ]);
       expect(job.strategy?.["fail-fast"]).toBe(false);
       const step = job.steps.find((s) =>
         s.run?.includes("npm run test:ingestion")
@@ -90,7 +97,7 @@ describe("PR ingestion and semantic workflow gates", () => {
               "-o",
               "pipefail",
               "-c",
-              `npm() { printf '%s\\0' "$@" > "$CAPTURE"; }\n${step!.run}`,
+              `npm() { printf '%s\\0' "$@" > "$CAPTURE"; }\nnode() { printf '%s\\0' "$@" > "$CAPTURE"; }\n${step!.run}`,
             ],
             {
               encoding: "utf8",
@@ -112,6 +119,14 @@ describe("PR ingestion and semantic workflow gates", () => {
           const args = readFileSync(capture, "utf8")
             .split("\0")
             .filter(Boolean);
+          if (partition.startsWith("native-")) {
+            expect(args).toEqual([
+              "scripts/run-selected-load-native-case-group.mjs",
+              "--group",
+              partition.slice("native-".length) + "/4",
+            ]);
+            return [];
+          }
           expect(args.slice(0, 3)).toEqual(["run", "test:ingestion", "--"]);
           expect(args.slice(-2)).toEqual(["--maxWorkers", "1"]);
           return args.slice(3);
@@ -163,19 +178,54 @@ describe("PR ingestion and semantic workflow gates", () => {
           );
         };
         const full = list();
-        const selected = partitions!.map((partition) => list(partition));
-        expect(selected[0]).toHaveLength(1);
-        expect(selected[0][0]).toContain(nativeFile);
-        const partitioned = selected.flat();
-        expect(new Set(partitioned).size).toBe(partitioned.length);
-        expect([...partitioned].sort()).toEqual([...full].sort());
-        expect(
-          partitioned.some((file) =>
-            file.endsWith(
-              "/recovery-gmail-selected-load-next-operator-native.test.ts"
-            )
-          )
-        ).toBe(true);
+        const native = full.filter((file) => file.endsWith("/" + nativeFile));
+        expect(native).toHaveLength(1);
+        const selected = [list("core-1"), list("core-2")].flat();
+        expect(new Set(selected).size).toBe(selected.length);
+        expect([...selected].sort()).toEqual(
+          full.filter((file) => !native.includes(file)).sort()
+        );
+        const planResult = spawnSync(
+          process.execPath,
+          [
+            resolve("scripts/run-selected-load-native-case-group.mjs"),
+            "--plan",
+            "4",
+          ],
+          { encoding: "utf8", windowsHide: true, timeout: 60000 }
+        );
+        expect(planResult.status, planResult.stderr).toBe(0);
+        const plan = JSON.parse(planResult.stdout) as {
+          caseCount: number;
+          groups: { names: string[]; pattern: string }[];
+        };
+        const inventory = spawnSync(
+          process.execPath,
+          [
+            resolve("node_modules/vitest/vitest.mjs"),
+            "list",
+            "--config",
+            "vitest.ingestion.config.ts",
+            nativeFile!,
+            "--json",
+          ],
+          { encoding: "utf8", windowsHide: true, timeout: 60000 }
+        );
+        expect(inventory.status, inventory.stderr).toBe(0);
+        const names = (JSON.parse(inventory.stdout) as { name: string }[])
+          .map((item) => item.name)
+          .sort();
+        expect(plan.caseCount).toBe(names.length);
+        expect(plan.groups).toHaveLength(4);
+        const grouped = plan.groups.flatMap((group, index) => {
+          commandArgs("native-" + (index + 1));
+          expect(
+            names.filter((name) => new RegExp(group.pattern).test(name))
+          ).toEqual(group.names);
+          return group.names;
+        });
+        expect(new Set(grouped).size).toBe(grouped.length);
+        expect(grouped.sort()).toEqual(names);
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }
