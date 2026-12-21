@@ -29,6 +29,7 @@ import { projectLedgerLocation } from "./store-location.js";
 import { assertOperatorNotQuarantined } from "./private-artifacts.js";
 import {
   assertRecoveredImportInvocation,
+  assertNoRecoveredImportScope,
   assertRecoveredImportCurrent,
   assertRecoveredImportRemote,
 } from "./recovery-import-admission.js";
@@ -40,6 +41,10 @@ import {
   journalVerifiedWeeklyDelivery,
   type CanonicalWeeklyVerification,
 } from "./weekly-delivery.js";
+import {
+  continueLegacyWeeklyDelivery,
+  type WeeklyLegacyPublicationOptions,
+} from "./legacy-weekly-delivery.js";
 import { acknowledgeVerifiedWeeklyRelease } from "./weekly-acknowledgement.js";
 import {
   ensureWeeklyPublication,
@@ -154,17 +159,42 @@ export async function runWeeklyImport(input: {
   candidateBuild?: WeeklyCandidateBuildOptions;
   verifiedDelivery?: { store: PromotionControlStore; candidate: Buffer };
   publication?: WeeklyPublicationOptions;
+  legacyPublication?: WeeklyLegacyPublicationOptions;
   controlledPublishing?: string;
   manualPublisherJoined?: string;
   onProgress?: (event: WeeklyImportProgress) => void | Promise<void>;
   leaseTtlMs?: number;
 }): Promise<WeeklyRunState> {
   const root = resolve(input.root);
+  if (input.legacyPublication) assertNoRecoveredImportScope();
   assertRecoveredImportInvocation(input);
   const delivering =
     input.stopAfter === "dispatch" ||
     input.stopAfter === "verify" ||
     input.stopAfter === "acknowledge";
+  if (input.legacyPublication && (input.publication || input.verifiedDelivery))
+    fail("INVALID_RUN_INPUT");
+  const legacyPublication = input.legacyPublication
+    ? {
+        ...input.legacyPublication,
+        candidate: Buffer.from(input.legacyPublication.candidate),
+        binding: {
+          sourceCommit: input.legacyPublication.binding.sourceCommit,
+          runId: input.legacyPublication.binding.runId,
+          runAttempt: input.legacyPublication.binding.runAttempt,
+        },
+        prior: { ...input.legacyPublication.prior },
+      }
+    : undefined;
+  if (
+    legacyPublication &&
+    (!delivering ||
+      input.stopAfter === "dispatch" ||
+      !input.runId ||
+      ![undefined, "disabled"].includes(input.controlledPublishing) ||
+      ![undefined, "false"].includes(input.manualPublisherJoined))
+  )
+    fail("LEGACY_DELIVERY_NOT_ENABLED");
   if (input.publication && input.verifiedDelivery) fail("INVALID_RUN_INPUT");
   const publication = input.publication
     ? {
@@ -181,6 +211,7 @@ export async function runWeeklyImport(input: {
     : undefined;
   if (
     delivering &&
+    !legacyPublication &&
     (!input.runId ||
       !verifiedDelivery ||
       input.controlledPublishing !== "enabled" ||
@@ -771,6 +802,21 @@ export async function runWeeklyImport(input: {
         heartbeatMs: Math.max(10, Math.floor(ttl / 3)),
         onProgress: notify,
       });
+    }
+    if (delivering && legacyPublication) {
+      const result = await continueLegacyWeeklyDelivery({
+        ...legacyPublication,
+        root,
+        operatorDirectory: location.directory,
+        state,
+        journal,
+        lease: owned,
+        verifyContext,
+        heartbeatMs: Math.max(10, Math.floor(ttl / 3)),
+        stopAfter: input.stopAfter === "verify" ? "verify" : "acknowledge",
+        onProgress: notify,
+      });
+      return result.state;
     }
     if (delivering && verifiedDelivery) {
       let recoveredAuthority: CanonicalWeeklyVerification | undefined;

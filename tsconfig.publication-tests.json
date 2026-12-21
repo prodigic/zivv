@@ -109,7 +109,9 @@
     "src/test/ingestion/promotion-git-credentials.test.ts",
     "src/test/ingestion/publication-git.test.ts",
     "src/vite-env.d.ts",
-    "src/test/ingestion/windows-friday-task-plan.test.ts"
+    "src/test/ingestion/windows-friday-task-plan.test.ts",
+    "src/test/ingestion/legacy-pages-artifact.test.ts",
+    "src/test/ingestion/legacy-pages-github.test.ts"
   ],
   "exclude": []
 }

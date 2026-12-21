@@ -108,9 +108,8 @@ The first binding is immutable for that run. Observation queries only that run
 and main ref, checks repository/workflow/event/branch/commit/attempt, and reports
 supersession or failure. Even success returns
 `EXACT_ARTIFACT_AND_LIVE_AUTHORITY_REQUIRED`. It cannot fabricate controlled
-publisher authority or ACK legacy production. An exact legacy artifact/live
-verification and ACK adapter remains engineering work before this mode is
-unattended end to end.
+publisher authority or ACK legacy production. The explicit verified adapter
+below provides a separate authority path for an approved installation.
 
 ## Disabled scheduler plan and rehearsal
 
@@ -138,7 +137,83 @@ are internal only; they do not prove real Gmail or Pages credentials.
 
 Activation remains blocked on approved config discovery/provisioning, supported
 Reddit authority, composed restart/uncertain-submit and failure/rollback/alert
-rehearsals, full recovery gaps and the legacy bridge or an approved publisher mode
+rehearsals, full recovery gaps and reviewed main publication or an approved publisher mode
 transition. Inspect native config/task presence under the intended principal;
 never ask for secrets in chat or alter Windows ACLs. The root thread owns separate
 readiness and Dec25 watchdog checks, so do not create duplicates here.
+
+## Verified legacy Pages continuation
+
+An approved installation can explicitly select `legacy-verified` while the two
+controlled-publisher flags remain unset or disabled/false, respectively:
+
+```json
+{
+  "kind": "legacy-verified",
+  "binding": {
+    "sourceCommit": "<40 hex>",
+    "runId": 123,
+    "runAttempt": 1,
+    "candidateId": "<64 hex>",
+    "manifestSha256": "<64 hex>"
+  },
+  "prior": {
+    "directory": "<absolute private retained last-good public tree>",
+    "inventorySha256": "<64 hex>",
+    "manifestSha256": "<64 hex>"
+  }
+}
+```
+
+The exact binding stays pinned to the existing run and candidate. The adapter
+uses genuine GitHub API evidence: all four main-push workflows at that commit,
+the exact Pages run/attempt and successful build/deploy jobs, and a current
+successful github-pages deployment whose log URL identifies that deploy job. It
+also verifies reviewed source ancestry, sealed weekly/configuration bytes and
+the matching encrypted snapshot at that commit. Repository publication variables
+are rechecked independently. A newer pending main cannot substitute its run or a
+latest-green result. A failed, changed, ambiguous or superseded deployment leaves
+the cutoff unchanged.
+
+The downloaded github-pages ZIP must match GitHub's SHA-256 digest, contain one
+bounded artifact.tar, and reproduce every sealed candidate file exactly. Links,
+unsafe paths, duplicate entries, changed bytes and incomplete inventories are
+refused. Before browser verification the verified ZIP is retained privately with
+an authenticated receipt bound to this run, candidate and deployment intent.
+Retries can use these bytes after provider artifact retention expires, while
+rechecking all workflow, source, mode and current deployment evidence. An expired
+artifact without an authenticated retained copy still requires attention.
+
+The prior tree seeds ordinary cached clients only; it grants no current release
+authority. Select it from the preceding verified publication's private retained
+bytes. The approved config pins the complete sorted `{path,size,sha256}` inventory
+using the maintained canonical promotion digest, plus its manifest hash. Its
+weekly cutoff must equal the current ledger's prior published cutoff. The reader
+requires local storage outside Git, bounded regular files and no links. This
+avoids depending on last week's artifact still being downloadable. A sealed
+candidate bundle retains the corresponding complete tree at `workspace/public`.
+
+The adapter checks the complete live inventory both before and after actual fresh
+and cached desktop/mobile route and newsletter verification, then rechecks the
+exact GitHub deployment. Distinct authenticated journal artifacts record this
+legacy authority; no controlled-publisher state/history is fabricated. ACK intent
+is durable before the guarded weekly file update. A retry after that update
+reconciles the original cutoff exactly without another import or deployment.
+The existing backup stage follows authenticated ACK and records any limited
+recovery scope separately.
+
+This mode observes an already approved main publication; it does not create or
+merge a data PR, deploy, roll back, send email, or interact with Reddit. The
+read-only `legacy-main` mode is unchanged. Both modes are optional and mutually
+exclusive with controlled publishing. Native config accepts no transport or
+browser test doubles. No scheduler is enabled by adding this adapter.
+
+Isolated protocol rehearsals cover pending/superseding main, exact success and
+repeat, interruption after retention or ACK, expired retained bytes, changed
+prior cache/source/deployment and tampered ACK authentication. They use real
+loaded/sealed fixture candidates and the maintained Friday continuation entry,
+with synthetic GitHub/live/browser transports. Separate tests invoke the actual
+supervised file-backed CLI and retained recovery worker. These do not establish
+real native credential availability, a hosted successful deployment, or a full
+activation rehearsal. Production activation still requires the remaining #38
+acceptance evidence and the owner's approved native config.

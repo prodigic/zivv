@@ -81,6 +81,24 @@ it("rejects unsafe configuration authority and detaches parsed inputs", async ()
     { editionId: "2026-12-26" },
     { operatorDirectory: "relative" },
     { credential: "never-accepted" },
+    {
+      publication: {
+        kind: "legacy-verified",
+        binding: {
+          sourceCommit: "c".repeat(40),
+          runId: 101,
+          runAttempt: 1,
+          candidateId: "d".repeat(64),
+          manifestSha256: "e".repeat(64),
+        },
+        prior: {
+          directory: f.home,
+          inventorySha256: "a".repeat(64),
+          manifestSha256: "f".repeat(64),
+        },
+        testTransport: {},
+      },
+    },
     { publication: { kind: "controlled", workflowCommit: "latest-green" } },
     { build: { ...f.config.build, purpose: "preview" } },
     { build: { ...f.config.build, testTransport: {} } },
@@ -103,10 +121,34 @@ it("keeps a missing source pending without importing, advancing a cutoff or crea
   expect(readFileSync(join(f.home, "ledger.sqlite"))).toEqual(before);
 });
 
-it.runIf(process.platform === "win32")(
-  "runs repeated file-backed CLI triggers in the owned Windows worker and emits no private paths or account",
-  async () => {
+it
+  .runIf(process.platform === "win32")
+  .each(["catalog", "legacy-verified"] as const)(
+  "runs repeated %s file-backed CLI triggers in the owned Windows worker without private output",
+  async (mode) => {
     const f = await fixture();
+    if (mode === "legacy-verified")
+      writeFileSync(
+        f.file,
+        JSON.stringify({
+          ...f.config,
+          publication: {
+            kind: mode,
+            binding: {
+              sourceCommit: "c".repeat(40),
+              runId: 101,
+              runAttempt: 1,
+              candidateId: "d".repeat(64),
+              manifestSha256: "e".repeat(64),
+            },
+            prior: {
+              directory: f.home,
+              inventorySha256: "a".repeat(64),
+              manifestSha256: "f".repeat(64),
+            },
+          },
+        })
+      );
     const env: NodeJS.ProcessEnv = { ...process.env, ZIVV_LEDGER_HOME: f.home };
     delete env.GITHUB_TOKEN;
     delete env.NODE_OPTIONS;
