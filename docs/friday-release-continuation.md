@@ -261,3 +261,49 @@ restart/uncertain-submit/failed-deployment/rollback/alert acceptance; and the fu
 operator-capsule #36 gap. These prevent an unattended-ready claim. The Dec22
 checkpoint is an operator fallback plan with explicit day-of checks, not an
 enabled Dec25 schedule or a full delivery guarantee.
+
+## Dec24 catalog and drafts acceptance decision
+
+Dec22 evidence: no-config manual Windows CLI loads and repeats isolated synthetic
+source once without moving a weekly cutoff; the local controlled resume test can
+complete within its unchanged 180-second limit, but earlier timeouts remain
+unexplained. Optional test-only stage timings distinguish separate invocations.
+This is progress, not proof of reliable unattended delivery.
+
+By Dec23, retain a successful real supervised Windows catalog/drafts rehearsal
+with exact Raw = Copy = clipboard bodies, restart after freeze, repeat trigger,
+stable source/run/candidate/member identities and unchanged publication cutoff.
+Reconcile the selected-load scope refusal using its retained fixture; do not
+reuse an expired signed start or relax its boundary. Refresh main into draft
+branches normally and require checks for the resulting exact heads. #349's
+hosted green and Windows local failure must both be considered before readiness.
+
+By Dec24 noon Pacific, decide against the following evidence, independently for
+catalog preparation and publication: approved native source config/credential
+references under the intended principal; proven source profile; source-absent
+6pm alert and through-Sunday catch-up; one edition lease; restart/repeated-trigger
+and unconfirmed-effect reconciliation; actual exact newsletter receipt; exact
+candidate CI/main/Pages/live coverage and ACK; last-good retained on deployment
+failure; verified recovery scope. Retain the attempt and exact gate results.
+No blind task activation based on a passing build or prepared XML.
+
+The agent can prepare non-secret configs/task definitions, inspect existing
+config metadata, validate provided existing paths/account status, run isolated
+fixtures and land eligible reviewed code within standing authorization. OAuth
+consent, a new grant, secret-manager input and any changes to Windows permissions
+remain owner actions. The maintained provisioning command is
+`node scripts/steve-gmail.js provision --credential-dir <approved-private-dir>`;
+its input comes from the owner's private stdin pipe, never chat, arguments or
+environment variables. That command secures a directory with Windows ACLs;
+the current no-ACL-change instruction means the agent must not invoke it.
+An existing valid grant/config may be inspected and used within authorized scope
+without asking for another grant. No credential availability is inferred from a
+top-level presence check.
+
+If any activation gate remains unmet, keep Dec25 production tasks disabled and
+prepare the separately recoverable manual catalog/site route. Explicitly report
+that unattended delivery is blocked and which stage requires owner/operator
+input. No approved source config means no unattended Gmail acquisition; a manual
+source file does not change that fact. Reddit stays suspended pending supported
+authority. The catalog/drafts rehearsal grants no Reddit/email authority. Full
+recovery #36 and the future observed-Friday acceptance remain separately open.

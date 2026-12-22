@@ -1312,8 +1312,21 @@ describe("weekly candidate stages with real sealed bundles", () => {
   ] as const)(
     "continues an authenticated retained Gmail load: %s",
     async (scenario) => {
+      const profileStart = performance.now();
+      const profile = (phase: string) => {
+        if (process.env.ZIVV_PROFILE_FRIDAY_RESUME === "1")
+          console.error(
+            "FRIDAY_RESUME_TIMING",
+            JSON.stringify({
+              phase,
+              elapsedMs: Math.round(performance.now() - profileStart),
+            })
+          );
+      };
+      profile("load-start");
       const { accountId, messageId, runId, afterLoad, loaded } =
         await authenticatedLoadedFixture();
+      profile("load-complete");
       // Resume after an already committed freeze without importing or rebuilding it.
       await runWeeklyImport({
         root,
@@ -1324,7 +1337,9 @@ describe("weekly candidate stages with real sealed bundles", () => {
       const frozenBytes = readFileSync(
         join(root, "data/ingestion/weekly-editions.json")
       );
+      profile("fixture-start");
       const f = await publicationFixture(runId);
+      profile("fixture-complete");
       expect(f.validated.runId).toBe(runId);
       const archiveDirectory = join(directory, "archive");
       mkdirSync(archiveDirectory);
@@ -1366,8 +1381,22 @@ describe("weekly candidate stages with real sealed bundles", () => {
         now: () => cutoff,
         drafts: draftFixture,
         publication: () => f.publication,
+        onProgress: async (
+          event: Parameters<
+            NonNullable<Parameters<typeof runWeeklyImport>[0]["onProgress"]>
+          >[0]
+        ) => {
+          profile(event.stage + ":" + event.phase);
+        },
       };
-      const resume = () => continueFridayRelease(root, config, dependencies);
+      let resumeNumber = 0;
+      const resume = async () => {
+        const count = ++resumeNumber;
+        profile("resume-" + count + "-start");
+        const result = await continueFridayRelease(root, config, dependencies);
+        profile("resume-" + count + "-" + result.stage + "-" + result.status);
+        return result;
+      };
       const candidateId = String(
         stage(f.validated, "validate").evidence!.candidateId
       );
@@ -1478,7 +1507,9 @@ describe("weekly candidate stages with real sealed bundles", () => {
       expect(f.requests.filter(({ method }) => method === "POST")).toHaveLength(
         1
       );
+      profile("native-finish-start");
       f.finishNative();
+      profile("native-finish-complete");
       const result = await resume();
       expect(result).toMatchObject({
         status: "completed",

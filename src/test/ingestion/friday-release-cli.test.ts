@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -11,7 +12,10 @@ import { basename, dirname, join, resolve } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadBackupKey } from "../../lib/ingestion/encrypted-backup.js";
 import { bootstrapLedger } from "../../lib/ingestion/ledger.js";
-import { writeSqliteLedger } from "../../lib/ingestion/sqlite-store.js";
+import {
+  readSqliteLedger,
+  writeSqliteLedger,
+} from "../../lib/ingestion/sqlite-store.js";
 import {
   parseFridayReleaseConfig,
   continueFridayRelease,
@@ -189,3 +193,51 @@ it("bounds the worker input before any configuration or store access", async () 
     "FRIDAY_RELEASE_WORKER_INPUT_INVALID"
   );
 });
+
+it.runIf(process.platform === "win32")(
+  "loads and replays synthetic mail via the manual Windows CLI with no native config",
+  async () => {
+    const f = await fixture();
+    rmSync(f.file);
+    expect(existsSync(f.file)).toBe(false);
+    const file = join(f.directory, "synthetic-source.txt");
+    writeFileSync(
+      file,
+      "THE LIST\nfunk-punk-thrash-ska Upcoming shows of Interest December 25, 2026\ndec 26 sat Fixture Band at Test Room, Oakland a/a $20 8pm\nPlease feel free to forward The List on to your friends.\n"
+    );
+    const env: NodeJS.ProcessEnv = { ...process.env, ZIVV_LEDGER_HOME: f.home };
+    delete env.GITHUB_TOKEN;
+    const args = [
+      resolve("scripts/run-weekly-import.js"),
+      "--root",
+      f.root,
+      "--file",
+      file,
+      "--edition-id",
+      "2026-12-25",
+      "--delivery-id",
+      "no-config-fixture",
+      "--observed-at",
+      new Date(Date.now() - 1000).toISOString(),
+      "--through",
+      "load",
+    ];
+    for (let repeat = 0; repeat < 2; repeat++) {
+      const result = spawnSync(process.execPath, args, {
+        env,
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 60000,
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(readSqliteLedger(join(f.home, "ledger.sqlite")).runs).toHaveLength(
+        1
+      );
+      expect(existsSync(f.file)).toBe(false);
+      expect(
+        existsSync(join(f.root, "data/ingestion/weekly-editions.json"))
+      ).toBe(false);
+    }
+  },
+  180000
+);
