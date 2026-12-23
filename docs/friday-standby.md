@@ -56,7 +56,8 @@ identity/time on retry. Prefer the authenticated capture route for new Gmail.
 1. Reconcile the loaded receipt and uncertain/corrected rows. Freeze the same run
    through `run-weekly-import.js --root <root> --run-id <run-id> --through freeze
 --freeze-cutoff <reviewed-ISO-cutoff>`. Reuse an existing frozen cutoff; never
-   choose a fresh cutoff merely because the process restarted.
+   choose a fresh cutoff merely because the process restarted. A new cutoff must
+   be strictly later than first admission and no later than the current time.
 2. Use the maintained candidate stages with all four reviewed build arguments:
    `--source-commit`, `--purpose release`, `--base /zivv/`, `--npm-cli`. Verify the
    sealed revision, edition, membership and accounting before publication. Save
@@ -99,3 +100,29 @@ source and manual no-config load/replay. Separate isolated authenticated-load
 rehearsals cover freeze/restart, exact draft capture, pending/failed/superseded
 publication and ACK/backup. These fixtures do not prove live credentials, new
 Friday mail, or composed production activation acceptance.
+
+## Reviewed-main Windows rehearsal (December 23)
+
+The actual documented capture/load CLI was invoked twice with synthetic account-
+bound raw/full evidence against reviewed main
+`504527689910d9a50a5a444dc653a2471d663bdc`, in a newly isolated private store.
+Receipt, original admission time and run ID were stable; one import and one
+weekly journal run remained. Freeze and restart reused the same frozen bytes,
+kept the publication cutoff null and preserved a separately retained last-good
+encrypted snapshot. A fixture-only clock models the source Friday; no production
+clock/configuration was changed.
+
+The first freeze probe correctly refused a cutoff equal to first admission.
+After choosing a later fixture cutoff, the unchanged guard passed. A genuinely
+new source at Monday midnight Pacific refused with
+`SOURCE_WINDOW_REQUIRES_REVIEW` and left catalog/weekly bytes unchanged. A new
+message ID with already-admitted identical bytes instead reused the original
+admission; this is intended deduplication. Ten existing monitor decision tests
+passed for the 6pm Pacific deadline, evidence freshness and later catch-up. No
+notice was sent.
+
+These checks do not verify live Gmail acquisition, an installed native wake,
+actual alert delivery or a fresh main-only browser/export pipeline. The two
+previous synthetic Raw/Copy exports were rechecked against their retained
+candidate receipt hashes and byte counts; that is retained-receipt verification,
+not a newly rendered main preview. Full composed acceptance remains open.
