@@ -1,5 +1,10 @@
 #!/usr/bin/env node
 import {
+  selectedLoadRefusalDetail,
+  selectedLoadRefusalCode,
+} from "../dist/lib/ingestion/selected-load-refusal.js";
+
+import {
   closeSync,
   existsSync,
   fsyncSync,
@@ -138,7 +143,14 @@ function safeSelectedLoadError(error) {
     error.cause instanceof Error &&
     /^[A-Z][A-Z0-9_]{2,79}$/.test(error.cause.message)
   )
-    return Error(error.cause.message);
+    return new Error(
+      error.cause.message,
+      error.cause.message === selectedLoadRefusalCode &&
+        error.cause.cause instanceof Error &&
+        selectedLoadRefusalDetail(error.cause.cause.message)
+        ? { cause: new Error(error.cause.cause.message) }
+        : undefined
+    );
   return error;
 }
 
@@ -1683,6 +1695,12 @@ try {
         error instanceof Error && /^[A-Z_]{1,64}$/.test(error.message)
           ? error.message
           : "OPERATOR_RECOVERY_STOPPED",
+      ...(error instanceof Error &&
+      error.message === selectedLoadRefusalCode &&
+      error.cause instanceof Error &&
+      selectedLoadRefusalDetail(error.cause.message)
+        ? { detail: error.cause.message }
+        : {}),
       action:
         "Inspect private evidence; preserve the original store and key. Staging never authorizes activation.",
     })

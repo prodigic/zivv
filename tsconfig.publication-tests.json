@@ -5,6 +5,7 @@
     "tsBuildInfoFile": "./node_modules/.tmp/publication-tests.tsbuildinfo"
   },
   "include": [
+    "src/test/ingestion/selected-load-refusal.test.ts",
     "src/test/ingestion/weekly-edition-cli.test.ts",
     "src/test/ingestion/recovery-gmail-capture-nested-executor.test.ts",
     "src/test/ingestion/recovery-gmail-capture-active-lease-expiry.test.ts",
