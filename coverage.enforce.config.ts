@@ -36,6 +36,7 @@ export default defineConfig({
       "src/test/stores/**/*.test.{ts,tsx}",
       "src/test/components/CityPagination.test.tsx",
       "src/test/components/DatePagination.test.tsx",
+      "src/test/components/DatePagination.keyboard.test.tsx",
     ],
     coverage: {
       provider: "v8",

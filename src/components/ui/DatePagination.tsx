@@ -123,9 +123,9 @@ export const DatePagination: React.FC<DatePaginationProps> = ({
   );
 
   const applyOffsets = useCallback(
-    (s: number, e: number) => {
-      const start = snapToCheckpoint(Math.min(s, e));
-      const end = snapToCheckpoint(Math.max(s, e));
+    (s: number, e: number, snap = true) => {
+      const start = snap ? snapToCheckpoint(Math.min(s, e)) : Math.min(s, e);
+      const end = snap ? snapToCheckpoint(Math.max(s, e)) : Math.max(s, e);
       if (start === 0 && end === maxOffset) {
         clearFilter("dateRange");
       } else {
@@ -137,6 +137,46 @@ export const DatePagination: React.FC<DatePaginationProps> = ({
     },
     [today, maxOffset, clearFilter, updateFilter]
   );
+
+  const handleDateKey = (
+    event: React.KeyboardEvent<HTMLDivElement>,
+    handle: "start" | "end"
+  ) => {
+    const value = handle === "start" ? startOffset : endOffset;
+    let requested: number;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowDown":
+        requested = value - 1;
+        break;
+      case "ArrowRight":
+      case "ArrowUp":
+        requested = value + 1;
+        break;
+      case "PageUp":
+        requested = CHECKPOINTS.find((cp) => cp > value) ?? maxOffset;
+        break;
+      case "PageDown":
+        requested = CHECKPOINTS.filter((cp) => cp < value).at(-1) ?? 0;
+        break;
+      case "Home":
+        requested = handle === "start" ? 0 : startOffset;
+        break;
+      case "End":
+        requested = handle === "start" ? endOffset : maxOffset;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const next = clamp(
+      requested,
+      handle === "start" ? 0 : startOffset,
+      handle === "start" ? endOffset : maxOffset
+    );
+    if (handle === "start") applyOffsets(next, endOffset, false);
+    else applyOffsets(startOffset, next, false);
+  };
 
   const handleMouseMove = useCallback(
     (e: MouseEvent) => {
@@ -174,6 +214,14 @@ export const DatePagination: React.FC<DatePaginationProps> = ({
     };
   }, [dragging, handleMouseMove, handleMouseUp, handleTouchMove]);
 
+  const selectCheckpoint = (offset: number) => {
+    const snapped = snapToCheckpoint(offset);
+    const distToStart = Math.abs(snapped - startOffset),
+      distToEnd = Math.abs(snapped - endOffset);
+    if (distToStart <= distToEnd) applyOffsets(snapped, endOffset);
+    else applyOffsets(startOffset, snapped);
+  };
+
   const startPct = offsetToPercent(startOffset);
   const endPct = offsetToPercent(endOffset);
 
@@ -198,9 +246,10 @@ export const DatePagination: React.FC<DatePaginationProps> = ({
         </span>
         {(filters.dateRange?.startDate || filters.dateRange?.endDate) && (
           <button
+            type="button"
             aria-label="Clear date range"
             onClick={() => clearFilter("dateRange")}
-            className="ml-2 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            className="ml-2 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
           >
             ✕
           </button>
@@ -214,11 +263,7 @@ export const DatePagination: React.FC<DatePaginationProps> = ({
         style={{ height: "40px" }}
         onClick={(e) => {
           const offset = getOffsetFromEvent(e.clientX);
-          const snapped = snapToCheckpoint(offset);
-          const distToStart = Math.abs(snapped - startOffset);
-          const distToEnd = Math.abs(snapped - endOffset);
-          if (distToStart <= distToEnd) applyOffsets(snapped, endOffset);
-          else applyOffsets(startOffset, snapped);
+          selectCheckpoint(offset);
         }}
       >
         {/* Background rail — vertically centred at 8px from top */}
@@ -252,8 +297,13 @@ export const DatePagination: React.FC<DatePaginationProps> = ({
                   transform: "translateX(-50%) translateY(-50%)",
                 }}
               />
-              <span
-                className="absolute text-[9px] leading-none text-gray-500 dark:text-gray-400 whitespace-nowrap"
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  selectCheckpoint(cp);
+                }}
+                className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 absolute text-[9px] leading-none text-gray-500 dark:text-gray-400 whitespace-nowrap"
                 style={{
                   top: "22px",
                   left: `${pct}%`,
@@ -261,31 +311,53 @@ export const DatePagination: React.FC<DatePaginationProps> = ({
                 }}
               >
                 {LABELS[i]}
-              </span>
+              </button>
             </React.Fragment>
           );
         })}
 
         {/* Start handle — centred on rail */}
         <div
-          className="absolute w-4 h-4 bg-white dark:bg-gray-200 border-2 border-blue-500 rounded-full shadow cursor-grab active:cursor-grabbing z-10"
+          className="absolute w-4 h-4 bg-white dark:bg-gray-200 border-2 border-blue-500 rounded-full shadow cursor-grab active:cursor-grabbing z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
           style={{
             top: "2px",
             left: `${startPct}%`,
             transform: "translateX(-50%)",
           }}
+          role="slider"
+          aria-label="Start date"
+          aria-orientation="horizontal"
+          aria-valuemin={0}
+          aria-valuemax={endOffset}
+          aria-valuenow={startOffset}
+          aria-valuetext={toISO(addDays(today, startOffset))}
+          tabIndex={0}
+          onKeyDown={(event) => handleDateKey(event, "start")}
           onMouseDown={() => setDragging("start")}
           onTouchStart={() => setDragging("start")}
         />
 
         {/* End handle */}
         <div
-          className="absolute w-4 h-4 bg-white dark:bg-gray-200 border-2 border-blue-500 rounded-full shadow cursor-grab active:cursor-grabbing z-10"
+          className="absolute w-4 h-4 bg-white dark:bg-gray-200 border-2 border-blue-500 rounded-full shadow cursor-grab active:cursor-grabbing z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
           style={{
             top: "2px",
             left: `${endPct}%`,
             transform: "translateX(-50%)",
           }}
+          role="slider"
+          aria-label="End date"
+          aria-orientation="horizontal"
+          aria-valuemin={startOffset}
+          aria-valuemax={maxOffset}
+          aria-valuenow={endOffset}
+          aria-valuetext={
+            !filters.dateRange?.endDate
+              ? "All future dates"
+              : toISO(addDays(today, endOffset))
+          }
+          tabIndex={0}
+          onKeyDown={(event) => handleDateKey(event, "end")}
           onMouseDown={() => setDragging("end")}
           onTouchStart={() => setDragging("end")}
         />

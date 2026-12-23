@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { DatePagination } from "@/components/ui/DatePagination";
 import React from "react";
+import { within, userEvent, expect } from "storybook/test";
+import { useFilterStore } from "@/stores/filterStore";
 
 // Create a wrapper component that provides mocked store context
 interface MockedDatePaginationProps {
@@ -23,7 +25,7 @@ const meta: Meta<typeof MockedDatePagination> = {
     docs: {
       description: {
         component:
-          "Date pagination navigation for filtering events by specific days. Shows Month, Week, Today, Tomorrow, and next 5 days with punk rock styling. Note: These stories show the UI appearance but store interactions are mocked.",
+          "Date range slider with checkpoint buttons and two keyboard-accessible handles. Arrow keys adjust one day, Page keys move to adjacent checkpoints, and Home/End move to the allowed bounds. These stories use the real filter store.",
       },
     },
   },
@@ -203,6 +205,25 @@ export const CustomStyling: Story = {
  * This shows the actual component functionality. Click buttons to see interactions.
  */
 export const Interactive: Story = {
+  beforeEach: () => {
+    useFilterStore.getState().clearFilters();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const start = canvas.getByRole("slider", { name: "Start date" });
+    const end = canvas.getByRole("slider", { name: "End date" });
+    canvas.getByRole("button", { name: "All", exact: true }).focus();
+    await userEvent.tab();
+    await expect(start).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(start).toHaveAttribute("aria-valuenow", "1");
+    await userEvent.tab();
+    await expect(end).toHaveFocus();
+    await userEvent.keyboard("{Home}{ArrowLeft}");
+    await expect(end).toHaveAttribute("aria-valuenow", "1");
+    await expect(start).toHaveAttribute("aria-valuemax", "1");
+    useFilterStore.getState().clearFilters();
+  },
   args: {
     className: "",
   },
@@ -210,7 +231,7 @@ export const Interactive: Story = {
     docs: {
       description: {
         story:
-          "Live interactive component. Click on Month, Week, Today, Tomorrow, or individual day buttons to see the real interactions. Check the Actions panel to see function calls.",
+          "Use checkpoint buttons or tab to the Start date and End date handles. Arrow, Page, Home and End keys update the real date filter without crossing the handles.",
       },
     },
   },
