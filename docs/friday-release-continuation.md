@@ -307,3 +307,29 @@ input. No approved source config means no unattended Gmail acquisition; a manual
 source file does not change that fact. Reddit stays suspended pending supported
 authority. The catalog/drafts rehearsal grants no Reddit/email authority. Full
 recovery #36 and the future observed-Friday acceptance remain separately open.
+
+## Independent archive and draft status
+
+Candidate validation and exact draft capture precede the independent text archive
+attempt. Archive failures are reported as bounded `archiveAttention` codes and
+do not suppress verified drafts or the site's normal publication gates.
+
+A browser launch or context-creation failure is recorded as
+`draftsAttention: FRIDAY_DRAFT_BROWSER_UNAVAILABLE`. Catalog mode then requires
+attention and does not claim prepared drafts. An explicitly configured site
+publication can continue through its unchanged exact-candidate verification, ACK
+and backup gates, reporting drafts as incomplete without a draft receipt hash.
+Candidate, retained source, receipt and Raw/Copy mismatches still stop the run.
+The source is rechecked within the owned publication effect guards, including
+immediately before acknowledgement; a changed source cannot advance the cutoff.
+
+The isolated Windows entrypoint fault rehearsal is:
+
+```powershell
+node src/test/ingestion/fixtures/friday-preview-rehearsal.mjs <absolute-npm-cli> continue-release-faults <absolute-chrome-exe>
+```
+
+It makes the fixture archive target unusable and starts with a missing browser.
+It requires explicit incomplete-draft/archive status, then restores only the
+fixture's browser path and verifies both Raw/Copy exports and idempotent retry.
+No production store, source, task or delivery is involved.

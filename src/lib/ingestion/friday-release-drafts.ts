@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { mkdirSync, existsSync, readFileSync, lstatSync } from "node:fs";
 import { join, extname } from "node:path";
-import type { Browser } from "playwright";
+import type { Browser, BrowserContext } from "playwright";
 import type { ReleaseCandidate } from "./release-candidate.js";
 import { canonicalJson } from "./sqlite-store.js";
 import { sha256 } from "./steve-preflight.js";
@@ -147,15 +147,20 @@ export async function captureFridayReleaseDrafts(input: {
     if (!address || typeof address === "string")
       throw Error("FRIDAY_DRAFT_PREVIEW_UNAVAILABLE");
     const origin = "http://127.0.0.1:" + address.port;
-    const { chromium } = await import("playwright");
-    browser = await chromium.launch({
-      headless: true,
-      executablePath: input.browserExecutable,
-    });
-    const context = await browser.newContext({
-      timezoneId: "America/Los_Angeles",
-      permissions: ["clipboard-read", "clipboard-write"],
-    });
+    let context: BrowserContext;
+    try {
+      const { chromium } = await import("playwright");
+      browser = await chromium.launch({
+        headless: true,
+        executablePath: input.browserExecutable,
+      });
+      context = await browser.newContext({
+        timezoneId: "America/Los_Angeles",
+        permissions: ["clipboard-read", "clipboard-write"],
+      });
+    } catch {
+      throw Error("FRIDAY_DRAFT_BROWSER_UNAVAILABLE");
+    }
     await context.route("**/*", (route) =>
       route
         .request()
