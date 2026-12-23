@@ -1187,6 +1187,9 @@ describe("weekly candidate stages with real sealed bundles", () => {
   it.each([
     "native-resume",
     "source-before-ack",
+    "archive-blocked",
+    "renderer-unavailable",
+    "drafts-mismatch",
     "superseded-main",
     "failed-main",
     "source-changed",
@@ -1317,7 +1320,9 @@ describe("weekly candidate stages with real sealed bundles", () => {
       const f = await publicationFixture(runId);
       expect(f.validated.runId).toBe(runId);
       const archiveDirectory = join(directory, "archive");
-      mkdirSync(archiveDirectory);
+      if (scenario === "archive-blocked")
+        writeFileSync(archiveDirectory, "not a directory");
+      else mkdirSync(archiveDirectory);
       const config: FridayReleaseConfig = {
         schemaVersion: 1,
         operatorDirectory: home,
@@ -1330,6 +1335,10 @@ describe("weekly candidate stages with real sealed bundles", () => {
         publication: { kind: "controlled", workflowCommit: "b".repeat(40) },
       };
       const draftFixture = vi.fn(async () => {
+        if (scenario === "drafts-mismatch")
+          throw Error("FRIDAY_DRAFT_RAW_COPY_MISMATCH");
+        if (scenario === "renderer-unavailable")
+          throw Error("FRIDAY_DRAFT_BROWSER_UNAVAILABLE");
         if (scenario === "source-changed") {
           const retainedPath = join(
             home,
@@ -1388,6 +1397,41 @@ describe("weekly candidate stages with real sealed bundles", () => {
       const candidateId = String(
         stage(f.validated, "validate").evidence!.candidateId
       );
+      if (scenario === "drafts-mismatch") {
+        expect(await resume()).toMatchObject({
+          status: "attention-required",
+          stage: "drafts",
+          reason: "FRIDAY_DRAFT_RAW_COPY_MISMATCH",
+        });
+        expect(
+          existsSync(join(archiveDirectory, source.editionId + ".txt"))
+        ).toBe(true);
+        expect(
+          f.requests.filter(({ method }) => method === "POST")
+        ).toHaveLength(0);
+        expect(
+          readFileSync(join(root, "data/ingestion/weekly-editions.json"))
+        ).toEqual(frozenBytes);
+        expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
+        return;
+      }
+      if (scenario === "archive-blocked") {
+        config.publication = { kind: "catalog" };
+        expect(await resume()).toMatchObject({
+          status: "prepared",
+          stage: "drafts",
+          archiveAttention: expect.stringMatching(/^[A-Z_]+$/),
+        });
+        expect(draftFixture).toHaveBeenCalledTimes(1);
+        expect(
+          readFileSync(join(root, "data/ingestion/weekly-editions.json"))
+        ).toEqual(frozenBytes);
+        expect(
+          f.requests.filter(({ method }) => method === "POST")
+        ).toHaveLength(0);
+        expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
+        return;
+      }
       if (scenario === "source-changed") {
         expect(await resume()).toMatchObject({
           status: "attention-required",
@@ -1403,7 +1447,13 @@ describe("weekly candidate stages with real sealed bundles", () => {
         expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
         return;
       }
-      if (!["native-resume", "source-before-ack"].includes(scenario)) {
+      if (
+        ![
+          "native-resume",
+          "source-before-ack",
+          "renderer-unavailable",
+        ].includes(scenario)
+      ) {
         config.publication = {
           kind: "legacy-main",
           binding: {
@@ -1520,6 +1570,12 @@ describe("weekly candidate stages with real sealed bundles", () => {
         backupScope: "catalog-weekly",
         recoveryGap: "UNCLASSIFIED_OPERATOR_ARTIFACT",
       });
+      if (scenario === "renderer-unavailable") {
+        expect(result).toMatchObject({
+          draftsAttention: "FRIDAY_DRAFT_BROWSER_UNAVAILABLE",
+        });
+        expect(result.draftsSha256).toBeUndefined();
+      }
       const backupPath = join(
         config.backupDirectory,
         runId + "-" + candidateId + ".json"
