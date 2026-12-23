@@ -80,6 +80,8 @@ function readReport(bytes: Buffer, editionId: string): FridayReleaseReport {
       "draftsSha256",
       "backupScope",
       "recoveryGap",
+      "archiveAttention",
+      "draftsAttention",
     ];
     if (
       !report ||
@@ -107,13 +109,20 @@ function readReport(bytes: Buffer, editionId: string): FridayReleaseReport {
           !/^[a-f0-9]{64}$/.test(report[field]))
       )
         throw Error();
-    for (const field of ["reason", "recoveryGap"])
+    for (const field of ["reason", "recoveryGap", "archiveAttention"])
       if (
         report[field] !== undefined &&
         (typeof report[field] !== "string" ||
           !/^[A-Z][A-Z0-9_]{2,95}$/.test(report[field]))
       )
         throw Error();
+    if (
+      report.draftsAttention !== undefined &&
+      (report.draftsAttention !== "FRIDAY_DRAFT_BROWSER_UNAVAILABLE" ||
+        report.draftsSha256 !== undefined ||
+        report.status === "prepared")
+    )
+      throw Error();
     if (
       report.backupScope !== undefined &&
       !["operator-capsule", "catalog-weekly"].includes(report.backupScope)
@@ -124,7 +133,7 @@ function readReport(bytes: Buffer, editionId: string): FridayReleaseReport {
       (report.stage !== "backup" ||
         !report.candidateId ||
         !report.runId ||
-        !report.draftsSha256 ||
+        (!report.draftsSha256 && !report.draftsAttention) ||
         !report.backupScope)
     )
       throw Error();

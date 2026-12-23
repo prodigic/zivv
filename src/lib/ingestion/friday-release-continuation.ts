@@ -89,6 +89,8 @@ export interface FridayReleaseReport {
   draftsSha256?: string;
   backupScope?: "operator-capsule" | "catalog-weekly";
   recoveryGap?: string;
+  archiveAttention?: string;
+  draftsAttention?: "FRIDAY_DRAFT_BROWSER_UNAVAILABLE";
 }
 export interface FridayReleaseDependencies {
   now?: () => number;
@@ -576,23 +578,6 @@ export async function continueFridayRelease(
       fridayDeliveryTimes(config.editionId).publicationNotBeforeEpochMs
     )
       return { ...report, reason: "FRIDAY_PUBLICATION_NOT_OPEN" };
-    stage = "archive";
-    const archive = await archiveRetainedSteveEmails({
-      operatorDirectory: home,
-      accountId: config.accountId,
-      expectedEditionId: config.editionId,
-      archiveDirectory: config.archiveDirectory,
-    });
-    if (archive.status === "needs-attention")
-      return {
-        ...report,
-        status: "attention-required",
-        stage,
-        reason:
-          archive.reason && /^ARCHIVE_[A-Z_]+$/.test(archive.reason)
-            ? archive.reason
-            : "FRIDAY_RELEASE_ARCHIVE_REQUIRED",
-      };
     assertCurrentSource();
     stage = "candidate";
     const original = journalState(home, found.runId),
@@ -621,17 +606,51 @@ export async function continueFridayRelease(
       candidate = bundle.candidate;
     report.candidateId = candidate.candidateId;
     stage = "drafts";
-    const drafts = await (dependencies.drafts ?? captureFridayReleaseDrafts)({
-      operatorDirectory: home,
-      runId: state.runId,
-      candidate,
-      files: bundle.publicFiles,
-      browserExecutable: config.browserExecutable,
-    });
-    report.draftsSha256 = drafts.receiptSha256;
+    let draftFailure: { error: unknown } | undefined;
+    try {
+      const drafts = await (dependencies.drafts ?? captureFridayReleaseDrafts)({
+        operatorDirectory: home,
+        runId: state.runId,
+        candidate,
+        files: bundle.publicFiles,
+        browserExecutable: config.browserExecutable,
+      });
+      report.draftsSha256 = drafts.receiptSha256;
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === "FRIDAY_DRAFT_BROWSER_UNAVAILABLE"
+      )
+        report.draftsAttention = "FRIDAY_DRAFT_BROWSER_UNAVAILABLE";
+      else draftFailure = { error };
+    }
     assertCurrentSource();
+    try {
+      const archive = await archiveRetainedSteveEmails({
+        operatorDirectory: home,
+        accountId: config.accountId,
+        expectedEditionId: config.editionId,
+        archiveDirectory: config.archiveDirectory,
+      });
+      if (archive.status === "needs-attention")
+        report.archiveAttention =
+          archive.reason && /^ARCHIVE_[A-Z_]+$/.test(archive.reason)
+            ? archive.reason
+            : "FRIDAY_RELEASE_ARCHIVE_REQUIRED";
+    } catch {
+      report.archiveAttention = "FRIDAY_RELEASE_ARCHIVE_REQUIRED";
+    }
+    assertCurrentSource();
+    if (draftFailure) throw draftFailure.error;
     if (config.publication.kind === "catalog")
-      return { ...report, status: "prepared", stage };
+      return report.draftsAttention
+        ? {
+            ...report,
+            status: "attention-required",
+            stage,
+            reason: report.draftsAttention,
+          }
+        : { ...report, status: "prepared", stage };
     stage = "publication";
     if (["legacy-main", "legacy-verified"].includes(config.publication.kind)) {
       if (
