@@ -1306,6 +1306,7 @@ describe("weekly candidate stages with real sealed bundles", () => {
 
   it.each([
     "native-resume",
+    "source-before-ack",
     "superseded-main",
     "failed-main",
     "source-changed",
@@ -1386,6 +1387,27 @@ describe("weekly candidate stages with real sealed bundles", () => {
             NonNullable<Parameters<typeof runWeeklyImport>[0]["onProgress"]>
           >[0]
         ) => {
+          if (
+            scenario === "source-before-ack" &&
+            event.stage === "acknowledge" &&
+            event.phase === "artifact-saved"
+          ) {
+            const path = join(
+              home,
+              "email-intake",
+              hash(accountId),
+              "messages",
+              hash(messageId),
+              "message.eml"
+            );
+            writeFileSync(
+              path,
+              Buffer.concat([
+                readFileSync(path),
+                Buffer.from("changed during acknowledgement"),
+              ])
+            );
+          }
           profile(event.stage + ":" + event.phase);
         },
       };
@@ -1415,7 +1437,7 @@ describe("weekly candidate stages with real sealed bundles", () => {
         expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
         return;
       }
-      if (scenario !== "native-resume") {
+      if (!["native-resume", "source-before-ack"].includes(scenario)) {
         config.publication = {
           kind: "legacy-main",
           binding: {
@@ -1511,6 +1533,21 @@ describe("weekly candidate stages with real sealed bundles", () => {
       f.finishNative();
       profile("native-finish-complete");
       const result = await resume();
+      if (scenario === "source-before-ack") {
+        expect(result).toMatchObject({
+          status: "attention-required",
+          reason: "FRIDAY_RELEASE_SOURCE_CHANGED",
+        });
+        expect(
+          readFileSync(join(root, "data/ingestion/weekly-editions.json"))
+        ).toEqual(frozenBytes);
+        expect(
+          journalState().stages.find((stage) => stage.stage === "acknowledge")!
+            .status
+        ).not.toBe("succeeded");
+        expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
+        return;
+      }
       expect(result).toMatchObject({
         status: "completed",
         stage: "backup",

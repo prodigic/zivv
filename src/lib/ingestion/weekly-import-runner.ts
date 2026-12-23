@@ -164,9 +164,16 @@ export async function runWeeklyImport(input: {
   manualPublisherJoined?: string;
   onProgress?: (event: WeeklyImportProgress) => void | Promise<void>;
   leaseTtlMs?: number;
+  /** Additional read-only source veto for the normal native controller, never JSON. */
+  assertSourceCurrent?: () => void;
 }): Promise<WeeklyRunState> {
   const root = resolve(input.root);
   if (input.legacyPublication) assertNoRecoveredImportScope();
+  const assertSourceCurrent = input.assertSourceCurrent;
+  if (assertSourceCurrent !== undefined) {
+    assertNoRecoveredImportScope();
+    if (typeof assertSourceCurrent !== "function") fail("INVALID_RUN_INPUT");
+  }
   assertRecoveredImportInvocation(input);
   const delivering =
     input.stopAfter === "dispatch" ||
@@ -316,6 +323,7 @@ export async function runWeeklyImport(input: {
     if (!raw || sha256(raw) !== state.source.rawSha256)
       fail("SOURCE_ARTIFACT_CHANGED");
     const verifyContext = () => {
+      assertSourceCurrent?.();
       assertRecoveredImportCurrent();
       if (Date.now() >= renewalAt) {
         owned = journal.renew(owned, ttl);
