@@ -654,6 +654,7 @@ export async function continueFridayRelease(
       root,
       runId: state.runId,
       stopAfter: "acknowledge",
+      assertSourceCurrent: assertCurrentSource,
       publication,
       controlledPublishing: process.env.ZIVV_CONTROLLED_PUBLISHING,
       manualPublisherJoined: process.env.ZIVV_MANUAL_PUBLISHER_JOINED,
