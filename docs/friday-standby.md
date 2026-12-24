@@ -139,7 +139,7 @@ blocker in the existing edition handoff, preserving dedupe and last-good state.
 No receipt, freeze, publication or source-complete claim may be fabricated.
 
 December 23 capability check: under verified `zivvbayarea@gmail.com`, the supported
-Gmail plugin `read_email` action with `message_id=1a28b8e8c65afe2a` and separate
+Gmail plugin `read_email` action with the explicitly selected historical message ID and separate
 `format=raw` / `format=full` returned the historical December 18 message. RAW
 contained original base64url bytes; FULL contained a multipart MIME tree with
 plain-text and HTML bodies and declared byte counts. This is distinct from a
