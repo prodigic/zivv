@@ -1,7 +1,7 @@
 # Friday catalog/site standby on tiny
 
 This is the maintained operator fallback for the Dot when native Gmail config is
-absent. It requires an agent with the already authorized Gmail connector and
+absent. It requires an agent with a supported, already authorized raw/full acquisition path and
 edition authority; it does not depend on Davey launching the import. A bare Node
 process cannot acquire mail through that connector. This is not an enabled
 schedule or proof of unattended delivery. Reddit remains suspended and email
@@ -29,7 +29,7 @@ requires its applicable separate approval.
 
 ## One maintained capture/load command
 
-After that preflight, the Dot can invoke the following without a new human
+Only after complete admissible raw/full acquisition and that preflight, the Dot can invoke the following without a new human
 launch. The environment must already point to the verified private store.
 Replace only paths and the explicit Friday date; do not substitute stale mail.
 
@@ -126,3 +126,50 @@ actual alert delivery or a fresh main-only browser/export pipeline. The two
 previous synthetic Raw/Copy exports were rechecked against their retained
 candidate receipt hashes and byte counts; that is retained-receipt verification,
 not a newly rendered main preview. Full composed acceptance remains open.
+
+## Mail visible but inadmissible: stop before capture/load
+
+A visible newsletter or flattened `FULL_CONTENT` is not the acquisition contract.
+If RAW is unavailable, structured FULL has no MIME payload/declared body sizes,
+identities disagree or content validation fails, record an acquisition blocker
+and do not call capture/load. Do not reconstruct RAW or independent FULL from
+flattened display text. Do not turn an original-message EML into both forms: an
+EML alone does not establish independently acquired FULL evidence. Report the
+blocker in the existing edition handoff, preserving dedupe and last-good state.
+No receipt, freeze, publication or source-complete claim may be fabricated.
+
+December 23 capability check: under verified `zivvbayarea@gmail.com`, the supported
+Gmail plugin `read_email` action with `message_id=1a28b8e8c65afe2a` and separate
+`format=raw` / `format=full` returned the historical December 18 message. RAW
+contained original base64url bytes; FULL contained a multipart MIME tree with
+plain-text and HTML bodies and declared byte counts. This is distinct from a
+`get_message` display action that reports RAW unavailable and flattened FULL.
+Discover the actual supported tools and validate returned shapes; a tool name or
+success status alone does not satisfy the contract. No browser or token access
+was needed for these reads.
+
+The retained December 18 envelope was independently read and passed the pure
+`prepareSteveEmailCapture` boundary: RAW/source hashes and receipt identity matched
+the original admitted receipt. That verifies historical retained evidence only.
+The fresh connector responses were retrieved, but comparison of their full bytes
+with the retained evidence was not completed: automatic approval review blocked
+transfer into the local verifier. The verifier was stopped and no fresh capture,
+import or receipt write occurred. Treat fresh local handoff/admission as unverified
+until that verification is explicitly authorized and passes.
+
+Synthetic checks of the actual capture entrypoint reject missing RAW, flattened
+FULL and absent declared body size before creating an operator store. They prove
+the downstream refusal boundary, not live acquisition or transport availability.
+The earlier synthetic success rehearsal likewise does not prove fresh Gmail
+acquisition. Browser display/original download alone is not an alternative to the
+missing independent evidence.
+
+Minimum owner action depends on the blocker. The supported `read_email` path
+above currently needs no new OAuth grant. For local fresh-byte verification,
+explicit approval of the sensitive read-only data transfer is pending. If that
+connector capability is unavailable on Friday, the owner must restore a supported
+account-bound RAW/FULL connector or identify an existing approved native config
+and principal-bound credential references. New consent/provisioning, copying
+credentials or Windows access changes are not agent actions in this task. Do not
+request secrets in chat or extract browser/connector tokens. Until a complete
+current acquisition succeeds, the no-config standby must fail closed.
