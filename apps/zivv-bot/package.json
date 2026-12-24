@@ -9,7 +9,8 @@
   "scripts": {
     "test": "node --test src/*.test.ts",
     "check": "tsc --noEmit",
-    "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=cjs --outfile=dist/index.cjs"
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=cjs --outfile=dist/index.cjs",
+    "test:handoff": "node --test src/renderer-handoff.test.ts"
   },
   "dependencies": {
     "@devvit/web": "0.15.8",

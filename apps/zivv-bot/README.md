@@ -49,3 +49,20 @@ does not wait for the catalog deployment. Add per-installation opt-in and pause,
 a one-edition claim and post receipt, and reconciliation before retrying an
 uncertain submit. Keep always-on delivery disabled until Reddit approval and an
 explicit install by the moderators of each public destination.
+
+## Local renderer-handoff verification
+
+`npm run test:handoff` (Node24.19+) runs six dependency-free checks against the
+committed synthetic SF Music and Bay Area Raw exports. Their bytes and hashes
+come from a real isolated renderer capture where Raw, Copy for Reddit and native
+clipboard agreed; the frontend matched reviewed main at capture. The fixture
+receipt binds both exact exports to the synthetic candidate and manifest. No real
+mail or operator path is included.
+
+The public preview function must preserve the full body, select complete sections
+independently, keep one Steve credit and correct regional footer, use installation
+region on public communities, allow either region for the test community, and
+refuse wrong-region or both-disabled input. This command does not load the Reddit
+SDK, install/register an app, call a network endpoint or post anything. Full HTTP
+and hosted installation verification remain separate; local dependency presence
+is required to run the existing HTTP tests.
