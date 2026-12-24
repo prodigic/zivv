@@ -94,3 +94,38 @@ Platform inventory correction: Vitest collects 18 executable cases on Linux and
 19 on Windows. The exact-name assertion retains the Windows-only interrupted
 backup continuation case on Windows and all 18 common cases on both platforms.
 The planner still partitions every case actually collected on that platform.
+
+## Plan-only core rebalance experiment (#345)
+
+`node scripts/plan-core-shards.mjs --plan` obtains the current core file
+assignments from Vitest's configured execution sequencer, not from the unsharded
+`--filesOnly` output. It checks the existing workflow's exact two serial core
+commands and operator-native exclusion. The proposal moves only
+`recovery-gmail-selected-load-next-gap-native.test.ts` from core-1 to core-2;
+all other file assignments remain fixed. It refuses a changed balancing
+assumption instead of applying stale timing data blindly.
+
+The command separately collects the actual platform's cases without running
+them. It proves complete, disjoint file coverage and preserves the multiset of
+case identities, including repeated labels. Files with no executable platform
+cases remain assigned. File hashes are checked before/after collection; the
+output binds the workflow hash and source head. GitHub execution requires the
+exact GITHUB_SHA and clean tracked files. There is deliberately no execution
+mode, case selector, workflow edit or change to any deadline, fixture or gate.
+
+Run the dependency-free refusal/conservation checks with
+`node --test scripts/core-shard-plan.test.mjs`. Six checks passed, covering
+order independence, platform cases, missing/duplicate/foreign files or cases,
+path traversal, changed assumptions, execution-mode refusal and a stale CI head.
+The actual Windows entrypoint collected241 core files and2298 cases: old case
+counts1159/1139 became1150/1148, with identical case inventory SHA-256
+`44c872133b853bc29279daf1f54a04f08264cef48f83969cc5ea8803ec7a69ea`.
+The first full collector attempt refused; the identical bounded diagnostic
+collector and subsequent planner passed without changing its60s timeout.
+
+Recorded same-head job timings suggest a lower core critical path if those
+assignments are executed, but no timing gain has been measured. Linux inventory
+and exact hosted execution still need verification before wiring this plan into
+CI. Test Suite retains its existing core shards and required summary; Pages, ETL
+and Release retain their full ingestion checks. The earlier native scope-refusal
+hold remains unresolved. Do not treat this plan as activation or merge readiness.
