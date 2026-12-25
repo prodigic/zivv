@@ -5,6 +5,7 @@
     "tsBuildInfoFile": "./node_modules/.tmp/publication-tests.tsbuildinfo"
   },
   "include": [
+    "src/test/ingestion/vite-linked-root.test.ts",
     "src/test/ingestion/weekly-edition-cli.test.ts",
     "src/test/ingestion/legacy-main-observation.test.ts",
     "src/test/ingestion/friday-release-cli.test.ts",
