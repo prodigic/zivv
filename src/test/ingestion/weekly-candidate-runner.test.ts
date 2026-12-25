@@ -25,6 +25,10 @@ import {
 } from "../../lib/ingestion/sqlite-store.js";
 import { runWeeklyImport } from "../../lib/ingestion/weekly-import-runner.js";
 import {
+  continueFridayRelease,
+  type FridayReleaseConfig,
+} from "../../lib/ingestion/friday-release-continuation.js";
+import {
   captureSteveGmailWindow,
   readSteveGmailHandoffStatus,
 } from "../../lib/ingestion/steve-gmail-handoff.js";
@@ -1180,153 +1184,439 @@ describe("weekly candidate stages with real sealed bundles", () => {
     expect(catalogDigest()).toBe(before);
   });
 
-  it("carries an authenticated retained Gmail source through local publication and acknowledgement", async () => {
-    const accountId = "synthetic-publication@example.invalid";
-    const messageId = "a1";
-    const receivedAt = observedAt - 60_000;
-    const text =
-      "THE LIST\nfunk-punk-thrash-ska Upcoming shows of Interest October 9, 2026\noct 23 fri Fixture Band at Test Room, Oakland a/a $20 8pm\nPlease feel free to forward The List on to your friends.\n";
-    const headers: Array<[string, string]> = [
-      ["From", "Steve Fixture <skoepke@stevelist.com>"],
-      ["Sender", "noreply@sp.eocampaign1.com"],
-      ["Date", "Fri, 09 Oct 2026 12:59:00 -0700"],
-      ["Subject", "Steve's List 10/09/2026"],
-      ["Message-ID", "<a1@fixture.invalid>"],
-      [
-        "Authentication-Results",
-        "mx.google.com; dkim=pass header.i=@sp.eocampaign1.com; spf=pass smtp.mailfrom=bounce@sp.eocampaign1.com",
-      ],
-      [
-        "DKIM-Signature",
-        "v=1; a=rsa-sha256; d=sp.eocampaign1.com; s=fixture; h=from:sender:subject:date; bh=c3ludGhldGlj; b=c3ludGhldGlj",
-      ],
-    ];
-    const body = Buffer.from(text.replace(/\r?\n/g, "\r\n"));
-    const raw = Buffer.from(
-      [
-        ...headers.map(([name, value]) => `${name}: ${value}`),
-        "MIME-Version: 1.0",
-        "Content-Type: text/plain; charset=UTF-8",
-        "Content-Transfer-Encoding: 7bit",
-        "",
-        body.toString(),
-      ].join("\r\n")
-    );
-    const calls: string[] = [];
-    const fetcher: typeof fetch = async (request) => {
-      const url = new URL(String(request));
-      if (url.origin !== "https://gmail.googleapis.com")
-        throw Error("UNEXPECTED_SYNTHETIC_ENDPOINT");
-      calls.push(url.pathname);
-      let data: unknown;
-      if (url.pathname.endsWith("/profile")) data = { emailAddress: accountId };
-      else if (url.pathname.endsWith("/messages"))
-        data = { messages: [{ id: messageId }] };
-      else if (url.pathname.endsWith("/messages/a1"))
-        data =
-          url.searchParams.get("format") === "RAW"
-            ? { id: messageId, raw: raw.toString("base64url") }
-            : {
-                id: messageId,
-                internalDate: String(receivedAt),
-                payload: {
-                  mimeType: "text/plain",
-                  filename: "",
-                  headers: headers.map(([name, value]) => ({ name, value })),
-                  body: { size: body.length, data: body.toString("base64url") },
-                },
-              };
-      else throw Error("UNEXPECTED_SYNTHETIC_ENDPOINT");
-      return new Response(JSON.stringify(data), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    };
-    const clock = vi.spyOn(Date, "now").mockReturnValue(observedAt);
-    let captured: Awaited<ReturnType<typeof captureSteveGmailWindow>>;
-    try {
-      captured = await captureSteveGmailWindow({
-        operatorDirectory: home,
-        expectedAccountId: accountId,
-        expectedEditionId: source.editionId,
-        startEpochMs: receivedAt - 1000,
-        endEpochMs: observedAt + 1,
-        getAccessToken: async () => "synthetic-token",
-        fetcher,
-      });
-    } finally {
-      clock.mockRestore();
-    }
-    expect(captured.status).toBe("captured");
-    expect(captured.receipts).toHaveLength(1);
-    expect(captured.receipts[0]!.disposition).toBe("ready");
-    expect(calls.some((path) => path.endsWith("/messages/a1"))).toBe(true);
-    const loaded = await loadRetainedSteveEmailSources({
-      root,
-      operatorDirectory: home,
-      accountId,
-      expectedEditionId: source.editionId,
-    });
-    expect(loaded.counts.loaded).toBe(1);
-    expect(loaded.entries).toHaveLength(1);
-    expect(loaded.entries[0]).toMatchObject({
-      receiptId: captured.receipts[0]!.receiptId,
-      disposition: "loaded",
-    });
-    const runId = loaded.entries[0]!.runId!;
-    const afterLoad = readSqliteLedger(sqlitePath);
-    expect(afterLoad.runs).toHaveLength(1);
-    expect(afterLoad.events).toHaveLength(1);
-    expect(
-      readSteveGmailHandoffStatus({
-        operatorDirectory: home,
-        expectedAccountId: accountId,
-        expectedEditionId: source.editionId,
-      }).batches[0]
-    ).toMatchObject({
-      batchId: captured.batchIds[0],
-      status: "complete",
-      loadPendingCount: 0,
-    });
-    const f = await publicationFixture(runId);
-    expect(f.validated.runId).toBe(runId);
-    const pending = await f.run("acknowledge");
-    expect(
-      pending.stages.find((stage) => stage.stage === "verify")!.status
-    ).toBe("pending");
-    expect(f.requests.filter(({ method }) => method === "POST")).toHaveLength(
-      1
-    );
-    f.finishNative();
-    const completed = await f.run("acknowledge");
-    expect(completed.runId).toBe(runId);
-    expect(completed.stages.every(({ status }) => status === "succeeded")).toBe(
-      true
-    );
-    expect(
-      JSON.parse(
-        readFileSync(join(root, "data/ingestion/weekly-editions.json"), "utf8")
-      ).publishedCutoffEpochMs
-    ).toBe(cutoff);
-    const controlHead = f.store.read().head;
-    expect(await f.run("acknowledge")).toEqual(completed);
-    expect(f.store.read().head).toBe(controlHead);
-    expect(f.requests.filter(({ method }) => method === "POST")).toHaveLength(
-      1
-    );
-    expect(f.retainedWrites()).toBe(1);
-    expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
-    expect(
-      (
-        await loadRetainedSteveEmailSources({
-          root,
+  it.each([
+    "native-resume",
+    "source-before-ack",
+    "archive-blocked",
+    "renderer-unavailable",
+    "drafts-mismatch",
+    "superseded-main",
+    "failed-main",
+    "source-changed",
+  ] as const)(
+    "continues an authenticated retained Gmail load: %s",
+    async (scenario) => {
+      const accountId = "synthetic-publication@example.invalid";
+      const messageId = "a1";
+      const receivedAt = observedAt - 60_000;
+      const text =
+        "THE LIST\nfunk-punk-thrash-ska Upcoming shows of Interest October 9, 2026\noct 23 fri Fixture Band at Test Room, Oakland a/a $20 8pm\n---\nPlease feel free to forward The List on to your friends.\n";
+      const headers: Array<[string, string]> = [
+        ["From", "Steve Fixture <skoepke@stevelist.com>"],
+        ["Sender", "noreply@sp.eocampaign1.com"],
+        ["Date", "Fri, 09 Oct 2026 12:59:00 -0700"],
+        ["Subject", "Steve's List 10/09/2026"],
+        ["Message-ID", "<a1@fixture.invalid>"],
+        [
+          "Authentication-Results",
+          "mx.google.com; dkim=pass header.i=@sp.eocampaign1.com; spf=pass smtp.mailfrom=bounce@sp.eocampaign1.com",
+        ],
+        [
+          "DKIM-Signature",
+          "v=1; a=rsa-sha256; d=sp.eocampaign1.com; s=fixture; h=from:sender:subject:date; bh=c3ludGhldGlj; b=c3ludGhldGlj",
+        ],
+      ];
+      const body = Buffer.from(text.replace(/\r?\n/g, "\r\n"));
+      const raw = Buffer.from(
+        [
+          ...headers.map(([name, value]) => `${name}: ${value}`),
+          "MIME-Version: 1.0",
+          "Content-Type: text/plain; charset=UTF-8",
+          "Content-Transfer-Encoding: 7bit",
+          "",
+          body.toString(),
+        ].join("\r\n")
+      );
+      const calls: string[] = [];
+      const fetcher: typeof fetch = async (request) => {
+        const url = new URL(String(request));
+        if (url.origin !== "https://gmail.googleapis.com")
+          throw Error("UNEXPECTED_SYNTHETIC_ENDPOINT");
+        calls.push(url.pathname);
+        let data: unknown;
+        if (url.pathname.endsWith("/profile"))
+          data = { emailAddress: accountId };
+        else if (url.pathname.endsWith("/messages"))
+          data = { messages: [{ id: messageId }] };
+        else if (url.pathname.endsWith("/messages/a1"))
+          data =
+            url.searchParams.get("format") === "RAW"
+              ? { id: messageId, raw: raw.toString("base64url") }
+              : {
+                  id: messageId,
+                  internalDate: String(receivedAt),
+                  payload: {
+                    mimeType: "text/plain",
+                    filename: "",
+                    headers: headers.map(([name, value]) => ({ name, value })),
+                    body: {
+                      size: body.length,
+                      data: body.toString("base64url"),
+                    },
+                  },
+                };
+        else throw Error("UNEXPECTED_SYNTHETIC_ENDPOINT");
+        return new Response(JSON.stringify(data), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      };
+      const clock = vi.spyOn(Date, "now").mockReturnValue(observedAt);
+      let captured: Awaited<ReturnType<typeof captureSteveGmailWindow>>;
+      try {
+        captured = await captureSteveGmailWindow({
           operatorDirectory: home,
-          accountId,
+          expectedAccountId: accountId,
           expectedEditionId: source.editionId,
-        })
-      ).entries
-    ).toEqual(loaded.entries);
-  }, 180_000);
+          startEpochMs: receivedAt - 1000,
+          endEpochMs: observedAt + 1,
+          getAccessToken: async () => "synthetic-token",
+          fetcher,
+        });
+      } finally {
+        clock.mockRestore();
+      }
+      expect(captured.status).toBe("captured");
+      expect(captured.receipts).toHaveLength(1);
+      expect(captured.receipts[0]!.disposition).toBe("ready");
+      expect(calls.some((path) => path.endsWith("/messages/a1"))).toBe(true);
+      const loaded = await loadRetainedSteveEmailSources({
+        root,
+        operatorDirectory: home,
+        accountId,
+        expectedEditionId: source.editionId,
+      });
+      expect(loaded.counts.loaded).toBe(1);
+      expect(loaded.entries).toHaveLength(1);
+      expect(loaded.entries[0]).toMatchObject({
+        receiptId: captured.receipts[0]!.receiptId,
+        disposition: "loaded",
+      });
+      const runId = loaded.entries[0]!.runId!;
+      const afterLoad = readSqliteLedger(sqlitePath);
+      expect(afterLoad.runs).toHaveLength(1);
+      expect(afterLoad.events).toHaveLength(1);
+      expect(
+        readSteveGmailHandoffStatus({
+          operatorDirectory: home,
+          expectedAccountId: accountId,
+          expectedEditionId: source.editionId,
+        }).batches[0]
+      ).toMatchObject({
+        batchId: captured.batchIds[0],
+        status: "complete",
+        loadPendingCount: 0,
+      });
+      // Resume after an already committed freeze without importing or rebuilding it.
+      await runWeeklyImport({
+        root,
+        runId,
+        stopAfter: "freeze",
+        freezeCutoffEpochMs: cutoff,
+      });
+      const frozenBytes = readFileSync(
+        join(root, "data/ingestion/weekly-editions.json")
+      );
+      const f = await publicationFixture(runId);
+      expect(f.validated.runId).toBe(runId);
+      const archiveDirectory = join(directory, "archive");
+      if (scenario === "archive-blocked")
+        writeFileSync(archiveDirectory, "not a directory");
+      else mkdirSync(archiveDirectory);
+      const config: FridayReleaseConfig = {
+        schemaVersion: 1,
+        operatorDirectory: home,
+        accountId,
+        editionId: source.editionId,
+        archiveDirectory,
+        backupDirectory: join(directory, "backups"),
+        browserExecutable: process.execPath,
+        build: { ...build, purpose: "release" },
+        publication: { kind: "controlled", workflowCommit: "b".repeat(40) },
+      };
+      const draftFixture = vi.fn(async () => {
+        if (scenario === "drafts-mismatch")
+          throw Error("FRIDAY_DRAFT_RAW_COPY_MISMATCH");
+        if (scenario === "renderer-unavailable")
+          throw Error("FRIDAY_DRAFT_BROWSER_UNAVAILABLE");
+        if (scenario === "source-changed") {
+          const retainedPath = join(
+            home,
+            "email-intake",
+            hash(accountId),
+            "messages",
+            hash(messageId),
+            "message.eml"
+          );
+          writeFileSync(
+            retainedPath,
+            Buffer.concat([
+              readFileSync(retainedPath),
+              Buffer.from("changed fixture source"),
+            ])
+          );
+        }
+        return {
+          receiptSha256: "e".repeat(64),
+          directory: join(home, "fixture-drafts"),
+        };
+      });
+      const dependencies = {
+        now: () => cutoff,
+        drafts: draftFixture,
+        publication: () => f.publication,
+        onProgress: async (
+          event: Parameters<
+            NonNullable<Parameters<typeof runWeeklyImport>[0]["onProgress"]>
+          >[0]
+        ) => {
+          if (
+            scenario === "source-before-ack" &&
+            event.stage === "acknowledge" &&
+            event.phase === "artifact-saved"
+          ) {
+            const path = join(
+              home,
+              "email-intake",
+              hash(accountId),
+              "messages",
+              hash(messageId),
+              "message.eml"
+            );
+            writeFileSync(
+              path,
+              Buffer.concat([
+                readFileSync(path),
+                Buffer.from("changed during acknowledgement"),
+              ])
+            );
+          }
+        },
+      };
+      const resume = () => continueFridayRelease(root, config, dependencies);
+      const candidateId = String(
+        stage(f.validated, "validate").evidence!.candidateId
+      );
+      if (scenario === "drafts-mismatch") {
+        expect(await resume()).toMatchObject({
+          status: "attention-required",
+          stage: "drafts",
+          reason: "FRIDAY_DRAFT_RAW_COPY_MISMATCH",
+        });
+        expect(
+          existsSync(join(archiveDirectory, source.editionId + ".txt"))
+        ).toBe(true);
+        expect(
+          f.requests.filter(({ method }) => method === "POST")
+        ).toHaveLength(0);
+        expect(
+          readFileSync(join(root, "data/ingestion/weekly-editions.json"))
+        ).toEqual(frozenBytes);
+        expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
+        return;
+      }
+      if (scenario === "archive-blocked") {
+        config.publication = { kind: "catalog" };
+        expect(await resume()).toMatchObject({
+          status: "prepared",
+          stage: "drafts",
+          archiveAttention: expect.stringMatching(/^[A-Z_]+$/),
+        });
+        expect(draftFixture).toHaveBeenCalledTimes(1);
+        expect(
+          readFileSync(join(root, "data/ingestion/weekly-editions.json"))
+        ).toEqual(frozenBytes);
+        expect(
+          f.requests.filter(({ method }) => method === "POST")
+        ).toHaveLength(0);
+        expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
+        return;
+      }
+      if (scenario === "source-changed") {
+        expect(await resume()).toMatchObject({
+          status: "attention-required",
+          stage: "drafts",
+          reason: "FRIDAY_RELEASE_SOURCE_CHANGED",
+        });
+        expect(
+          f.requests.filter(({ method }) => method === "POST")
+        ).toHaveLength(0);
+        expect(
+          readFileSync(join(root, "data/ingestion/weekly-editions.json"))
+        ).toEqual(frozenBytes);
+        expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
+        return;
+      }
+      if (
+        ![
+          "native-resume",
+          "source-before-ack",
+          "renderer-unavailable",
+        ].includes(scenario)
+      ) {
+        config.publication = {
+          kind: "legacy-main",
+          binding: {
+            sourceCommit: "c".repeat(40),
+            runId: 101,
+            runAttempt: 1,
+            candidateId,
+            manifestSha256: String(
+              stage(f.validated, "validate").evidence!.manifestSha256
+            ),
+          },
+        };
+        const legacyFetch: typeof fetch = async (url) =>
+          new Response(
+            JSON.stringify(
+              String(url).includes("/actions/runs/")
+                ? {
+                    id: 101,
+                    run_attempt: 1,
+                    head_sha: "c".repeat(40),
+                    head_branch: "main",
+                    event: "push",
+                    path: ".github/workflows/deploy.yml",
+                    repository: { full_name: "prodigic/zivv" },
+                    status:
+                      scenario === "superseded-main"
+                        ? "in_progress"
+                        : "completed",
+                    conclusion:
+                      scenario === "superseded-main" ? null : "failure",
+                  }
+                : {
+                    object: {
+                      sha: (scenario === "superseded-main" ? "d" : "c").repeat(
+                        40
+                      ),
+                    },
+                  }
+            ),
+            { status: 200 }
+          );
+        const observed = await continueFridayRelease(root, config, {
+          ...dependencies,
+          legacyFetch,
+        });
+        expect(observed).toMatchObject({
+          status:
+            scenario === "superseded-main" ? "pending" : "attention-required",
+          stage: "publication",
+          reason:
+            scenario === "superseded-main"
+              ? "INTENDED_MAIN_RUN_SUPERSEDED"
+              : "INTENDED_MAIN_RUN_NOT_SUCCESSFUL",
+        });
+        expect(
+          readFileSync(join(root, "data/ingestion/weekly-editions.json"))
+        ).toEqual(frozenBytes);
+        expect(
+          journalState().stages.find((item) => item.stage === "acknowledge")!
+            .status
+        ).toBe("pending");
+        expect(
+          f.requests.filter(({ method }) => method === "POST")
+        ).toHaveLength(0);
+        expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
+        return;
+      }
+      vi.stubEnv("ZIVV_CONTROLLED_PUBLISHING", "disabled");
+      vi.stubEnv("ZIVV_MANUAL_PUBLISHER_JOINED", "false");
+      expect(await resume()).toMatchObject({
+        status: "attention-required",
+        reason: "CONTROLLED_DELIVERY_NOT_ENABLED",
+      });
+      expect(f.requests.filter(({ method }) => method === "POST")).toHaveLength(
+        0
+      );
+      vi.stubEnv("ZIVV_CONTROLLED_PUBLISHING", "enabled");
+      vi.stubEnv("ZIVV_MANUAL_PUBLISHER_JOINED", "true");
+      expect(await resume()).toMatchObject({
+        status: "pending",
+        stage: "publication",
+        reason: "EXACT_NATIVE_VERIFICATION_PENDING",
+        runId,
+        candidateId,
+      });
+      expect(
+        readFileSync(join(root, "data/ingestion/weekly-editions.json"))
+      ).toEqual(frozenBytes);
+      expect(f.requests.filter(({ method }) => method === "POST")).toHaveLength(
+        1
+      );
+      f.finishNative();
+      const result = await resume();
+      if (scenario === "source-before-ack") {
+        expect(result).toMatchObject({
+          status: "attention-required",
+          reason: "FRIDAY_RELEASE_SOURCE_CHANGED",
+        });
+        expect(
+          readFileSync(join(root, "data/ingestion/weekly-editions.json"))
+        ).toEqual(frozenBytes);
+        expect(
+          journalState().stages.find((stage) => stage.stage === "acknowledge")!
+            .status
+        ).not.toBe("succeeded");
+        expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
+        return;
+      }
+      expect(result).toMatchObject({
+        status: "completed",
+        stage: "backup",
+        runId,
+        candidateId,
+        backupScope: "catalog-weekly",
+        recoveryGap: "UNCLASSIFIED_OPERATOR_ARTIFACT",
+      });
+      if (scenario === "renderer-unavailable") {
+        expect(result).toMatchObject({
+          draftsAttention: "FRIDAY_DRAFT_BROWSER_UNAVAILABLE",
+        });
+        expect(result.draftsSha256).toBeUndefined();
+      }
+      const backupPath = join(
+        config.backupDirectory,
+        runId + "-" + candidateId + ".json"
+      );
+      const backupBytes = readFileSync(backupPath);
+      const completed = journalState();
+      expect(completed.runId).toBe(runId);
+      expect(
+        completed.stages.every(({ status }) => status === "succeeded")
+      ).toBe(true);
+      expect(
+        JSON.parse(
+          readFileSync(
+            join(root, "data/ingestion/weekly-editions.json"),
+            "utf8"
+          )
+        ).publishedCutoffEpochMs
+      ).toBe(cutoff);
+      const controlHead = f.store.read().head;
+      expect(await resume()).toEqual(result);
+      expect(readFileSync(backupPath)).toEqual(backupBytes);
+      expect(doubles.build).toHaveBeenCalledTimes(1);
+      expect(f.store.read().head).toBe(controlHead);
+      expect(f.requests.filter(({ method }) => method === "POST")).toHaveLength(
+        1
+      );
+      expect(f.retainedWrites()).toBe(1);
+      expect(readSqliteLedger(sqlitePath)).toEqual(afterLoad);
+      expect(
+        (
+          await loadRetainedSteveEmailSources({
+            root,
+            operatorDirectory: home,
+            accountId,
+            expectedEditionId: source.editionId,
+          })
+        ).entries
+      ).toEqual(loaded.entries);
+    },
+    180_000
+  );
   it("retains the sealed weekly payload, claims and dispatches once, then resumes native verification and acknowledgement", async () => {
     const f = await publicationFixture(),
       before = catalogDigest();
