@@ -75,9 +75,10 @@ identity/time on retry. Prefer the authenticated capture route for new Gmail.
    label catalog-weekly fallback separately from a full operator capsule. Keep
    archive, drafts, site, ACK, backup and suspended delivery outcomes separate.
 
-The optional `continue-loaded-friday` entry requires its code to be merged and
-an approved edition-bound config. Native configuration is absent at the latest
-presence check; this document neither creates credentials nor enables a task.
+The maintained [`continue-loaded-friday`](friday-release-continuation.md) entry
+is on main and requires an approved edition-bound config. Native configuration
+is absent at the latest presence check; this document neither creates credentials
+nor enables a task.
 Existing approved paths may be inspected under the intended principal. New
 OAuth consent, private provisioning or permission changes remain owner actions.
 
@@ -151,11 +152,14 @@ was needed for these reads.
 The retained December 18 envelope was independently read and passed the pure
 `prepareSteveEmailCapture` boundary: RAW/source hashes and receipt identity matched
 the original admitted receipt. That verifies historical retained evidence only.
-The fresh connector responses were retrieved, but comparison of their full bytes
-with the retained evidence was not completed: automatic approval review blocked
-transfer into the local verifier. The verifier was stopped and no fresh capture,
-import or receipt write occurred. Treat fresh local handoff/admission as unverified
-until that verification is explicitly authorized and passes.
+A later expressly approved read-only comparison matched the historical message
+identity, RAW/FULL content digests, declared part sizes and retained receipt
+fields. This verifies that historical response pair against its original receipt;
+it does not prove a fresh Friday source handoff into the operator's intake file.
+The full-size terminal-input handoff was refused, and no supported tool-native
+response-to-local-file bridge has been demonstrated. No capture, import, new
+receipt or cutoff advancement was performed by that comparison. Synthetic
+same-host transport does not close the remaining authentic handoff gap.
 
 Synthetic checks of the actual capture entrypoint reject missing RAW, flattened
 FULL and absent declared body size before creating an operator store. They prove
@@ -165,11 +169,16 @@ acquisition. Browser display/original download alone is not an alternative to th
 missing independent evidence.
 
 Minimum owner action depends on the blocker. The supported `read_email` path
-above currently needs no new OAuth grant. For local fresh-byte verification,
-explicit approval of the sensitive read-only data transfer is pending. If that
-connector capability is unavailable on Friday, the owner must restore a supported
-account-bound RAW/FULL connector or identify an existing approved native config
-and principal-bound credential references. New consent/provisioning, copying
-credentials or Windows access changes are not agent actions in this task. Do not
-request secrets in chat or extract browser/connector tokens. Until a complete
-current acquisition succeeds, the no-config standby must fail closed.
+above currently needs no new OAuth grant, and the historical comparison approval
+has already been resolved. Do not ask for that same approval again. The remaining
+prerequisite is a supported, reviewed transfer from the authenticated response
+objects into the private intake file, or an existing approved native config with
+principal-bound credential references. Existing non-secret presence/status
+checks may identify those paths under the intended account. If the connector is
+unavailable, the owner must restore supported account-bound RAW/FULL access.
+
+New consent/provisioning, copying credentials or Windows access changes are not
+agent actions in this task. Do not request secrets in chat, extract browser or
+connector tokens, or split a denied source transfer through chat/terminal as a
+workaround. Until a complete current admissible handoff succeeds, the no-config
+standby must fail closed.
