@@ -1,3 +1,4 @@
+import { selectedLoadCliDiagnostic } from "./fixtures/native-child-diagnostic.js";
 import { verifyThirdSelectedLoadCommittedRollbackContinuation } from "../../lib/ingestion/recovery-gmail-selected-load-third-committed-rollback-continuation.js";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
@@ -328,14 +329,15 @@ async function rehearseThirdSelectedLoad(
         expect(result.stdout + result.stderr).not.toContain(value);
       return result;
     };
+    let thirdStartEpochMs: number | undefined;
     const success = (command: string, args: string[]) => {
       const started = performance.now();
       const result = run(command, args);
       const elapsed = Math.round(performance.now() - started);
-      const code = /^\{"error":"([A-Z_]{1,64})",/m.exec(result.stderr)?.[1];
+      const code = selectedLoadCliDiagnostic(result.stderr);
       expect(
         result.status,
-        `${command} failed after ${elapsed} ms (${code ?? "no safe error code"})`
+        `${command} failed after ${elapsed} ms (${code})${command === "execute-third-selected-load" && thirdStartEpochMs !== undefined ? `; signed-start age ${Date.now() - thirdStartEpochMs} ms` : ""}`
       ).toBe(0);
       const report = JSON.parse(result.stdout.trim()) as Record<
         string,
@@ -1479,9 +1481,10 @@ async function rehearseThirdSelectedLoad(
       unlinkSync(baselinePath);
       rmdirSync(baselineStage);
     }
+    thirdStartEpochMs = Date.now();
     const freshStart = prepareThirdSelectedLoadExecutionBaseline(
       installInput,
-      Date.now()
+      thirdStartEpochMs
     );
     const execution = { input: installInput, executionBaseline: freshStart };
     const detachedStartPath = join(fixture.base, "third-execute-baseline.json");
