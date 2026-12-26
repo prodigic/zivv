@@ -6,6 +6,8 @@
   },
   "include": [
     "src/test/ingestion/weekly-edition-cli.test.ts",
+    "src/test/ingestion/legacy-main-observation.test.ts",
+    "src/test/ingestion/friday-release-cli.test.ts",
     "src/test/ingestion/recovery-gmail-capture-nested-executor.test.ts",
     "src/test/ingestion/recovery-gmail-capture-active-lease-expiry.test.ts",
     "src/test/ingestion/recovery-gmail-capture-protocol-negatives.test.ts",
@@ -106,7 +108,8 @@
     "src/test/ingestion/canonical-dispatch-recovery.test.ts",
     "src/test/ingestion/promotion-git-credentials.test.ts",
     "src/test/ingestion/publication-git.test.ts",
-    "src/vite-env.d.ts"
+    "src/vite-env.d.ts",
+    "src/test/ingestion/windows-friday-task-plan.test.ts"
   ],
   "exclude": []
 }

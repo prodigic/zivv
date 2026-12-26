@@ -127,3 +127,31 @@ Before staging December 25 activation, verify:
 The target edition is December 25, 2026 Pacific. No enabled schedule is recorded.
 Two observed scheduled Fridays remain part of overall #38 acceptance after the
 pre-activation rehearsals pass.
+
+## Native continuation checkpoint
+
+The optional [file-backed continuation](friday-release-continuation.md) now
+reuses an authenticated successful load and frozen run through exact candidate
+validation and renderer exports. An isolated real Windows CLI rehearsal built
+the app, compared both Raw/Copy/clipboard bodies, repeated without a second
+import/build, rejected a changed draft and resumed after exact restoration.
+Both disabled wake and continuation XML plans were accepted in memory; neither
+was registered.
+
+Controlled installations delegate pending CI/native verification and ACK to the
+existing journaled publisher, followed by verified full or explicitly limited
+backup. Isolated authenticated-load rehearsals cover pending verification, exact
+cutoff ACK/limited backup, repeated resume and superseded/failed main runs.
+Legacy mode is a pinned read-only observer and cannot ACK even a green run. Its
+exact artifact/live verification bridge remains required; flags stay disabled.
+
+Read-only inspection as tiny\geekfreak found no scheduled action for the maintained
+mailbox wake and no approved configuration pointer in the canonical operator
+directory. This is not a claim that no grant exists elsewhere. The minimum
+owner input is the local path of an already approved private native config; if
+none exists, provisioning is an owner prerequisite through the documented
+private stdin flow. Do not request credentials in chat or change ACLs.
+
+Supported Reddit authority remains unconfirmed after a human-verification
+restriction. No Reddit browser work, test posting, email or schedule activation
+is included in this checkpoint. Overall #38 acceptance remains incomplete.
