@@ -107,7 +107,10 @@
     "src/test/ingestion/promotion-git-credentials.test.ts",
     "src/test/ingestion/publication-git.test.ts",
     "src/vite-env.d.ts",
-    "src/test/ingestion/native-case-group-plan.test.ts"
+    "src/test/ingestion/native-case-group-plan.test.ts",
+    "src/test/ingestion/legacy-main-observation.test.ts",
+    "src/test/ingestion/friday-release-cli.test.ts",
+    "src/test/ingestion/windows-friday-task-plan.test.ts"
   ],
   "exclude": []
 }

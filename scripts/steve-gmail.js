@@ -158,6 +158,31 @@ try {
     } finally {
       frame.fill(0);
     }
+  } else if (command === "continue-loaded-friday") {
+    const get = options(args, [
+      "--root",
+      "--worker-budget-ms",
+      "--config-file",
+    ]);
+    const raw = get("--worker-budget-ms");
+    if (!/^[1-9][0-9]{0,5}$/.test(raw) || Number(raw) > 600000)
+      throw Error("FRIDAY_RELEASE_WORKER_BUDGET_INVALID");
+    const { readFridayWakeConfigFile } =
+      await import("../dist/lib/ingestion/steve-gmail-friday-wake.js");
+    const { continueFridayReleaseInWindowsJob } =
+      await import("../dist/lib/ingestion/friday-release-supervised.js");
+    const bytes = readFridayWakeConfigFile(get("--config-file"));
+    try {
+      const report = await continueFridayReleaseInWindowsJob(
+        get("--root"),
+        bytes,
+        Number(raw)
+      );
+      if (report.status === "attention-required") process.exitCode = 1;
+      console.log(JSON.stringify(report));
+    } finally {
+      bytes.fill(0);
+    }
   } else if (command === "run-friday-wake") {
     const fromFile = args.includes("--config-file");
     const get = options(args, [

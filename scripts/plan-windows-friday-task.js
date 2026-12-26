@@ -6,6 +6,8 @@ import {
   readFridayWakeConfigFile,
 } from "../dist/lib/ingestion/steve-gmail-friday-wake.js";
 
+import { parseFridayReleaseConfig } from "../dist/lib/ingestion/friday-release-continuation.js";
+
 const errorCode = "INVALID_WINDOWS_FRIDAY_TASK_PLAN";
 const fields = [
   "nodeExecutable",
@@ -54,8 +56,11 @@ function plan(input) {
     !input ||
     typeof input !== "object" ||
     Array.isArray(input) ||
-    Object.keys(input).length !== fields.length ||
-    fields.some((name) => !Object.hasOwn(input, name))
+    ![fields.length, fields.length + 1].includes(Object.keys(input).length) ||
+    Object.keys(input).some((name) => ![...fields, "phase"].includes(name)) ||
+    fields.some((name) => !Object.hasOwn(input, name)) ||
+    (Object.hasOwn(input, "phase") &&
+      !["wake", "continuation"].includes(input.phase))
   )
     return invalid();
   const {
@@ -85,24 +90,36 @@ function plan(input) {
   )
     return invalid();
 
+  const continuation = input.phase === "continuation";
   const node = physicalPath(input.nodeExecutable);
   const root = physicalPath(input.checkoutRoot, true);
   const config = physicalPath(input.privateConfigFile);
   if (basename(node).toLowerCase() !== "node.exe") return invalid();
   const entry = physicalPath(join(root, "scripts", "steve-gmail.js"));
   physicalPath(
-    join(root, "dist", "lib", "ingestion", "steve-gmail-friday-wake.js")
+    join(
+      root,
+      "dist",
+      "lib",
+      "ingestion",
+      continuation
+        ? "friday-release-supervised.js"
+        : "steve-gmail-friday-wake.js"
+    )
   );
+  if (continuation)
+    physicalPath(join(root, "scripts", "friday-release-worker.js"));
   const configBytes = readFridayWakeConfigFile(config);
   try {
-    planFridayMailboxWakeFromConfig(configBytes, Date.parse(startUtc));
+    if (continuation) parseFridayReleaseConfig(configBytes);
+    else planFridayMailboxWakeFromConfig(configBytes, Date.parse(startUtc));
   } finally {
     configBytes.fill(0);
   }
 
   const args = [
     quotedPath(entry),
-    "run-friday-wake",
+    continuation ? "continue-loaded-friday" : "run-friday-wake",
     "--root",
     quotedPath(root),
     "--worker-budget-ms",
