@@ -246,6 +246,29 @@ function directoryContains(parent: string, child: string): boolean {
   );
 }
 
+/** Queue only a supervised failure; readback must succeed before ownership release. */
+export function recordOperatorFridayAcquisitionFailure(
+  directories: { outboxDirectory: string; operatorDirectory: string },
+  editionId: string,
+  reasonCode: string
+) {
+  const operator = privateDirectory(directories.operatorDirectory);
+  const outboxRoot = privateDirectory(directories.outboxDirectory);
+  if (
+    directoryContains(operator, outboxRoot) ||
+    directoryContains(outboxRoot, operator)
+  )
+    return invalid();
+  const path = join(outboxRoot, outboxFilename);
+  return withExistingOutbox(path, regularFile(path)!, (outbox) => {
+    const recorded = outbox.recordAcquisitionAttention(editionId, reasonCode);
+    const readback = outbox.inspect(recorded.notice.key);
+    if (!readback || JSON.stringify(readback) !== JSON.stringify(recorded))
+      return invalid();
+    return recorded.status;
+  });
+}
+
 /** Queue fresh absence from the trusted supervised mailbox wake. */
 export function recordOperatorFridayMailboxAbsence(
   directories: { outboxDirectory: string; operatorDirectory: string },

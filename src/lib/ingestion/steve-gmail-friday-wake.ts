@@ -9,7 +9,10 @@ import {
   rmdirSync,
 } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
-import { recordOperatorFridayMailboxAbsence } from "./friday-operator-stage-notices.js";
+import {
+  recordOperatorFridayAcquisitionFailure,
+  recordOperatorFridayMailboxAbsence,
+} from "./friday-operator-stage-notices.js";
 import {
   assertOperatorNotQuarantined,
   resolvePrivateCandidateDirectory,
@@ -20,6 +23,7 @@ import {
   summarizeRetainedSteveEmailLoad,
 } from "./steve-email-load.js";
 import {
+  isConfirmedFridayGmailFailure,
   pollFridayGmailInWindowsJob,
   verifyFridayGmailMissingScan,
 } from "./steve-gmail-friday-supervised.js";
@@ -261,6 +265,27 @@ export async function runFridayMailboxWake(
   let report;
   try {
     report = await poll(frame, workerBudgetMs);
+  } catch (error) {
+    if (
+      isConfirmedFridayGmailFailure(error) &&
+      error.editionId === editionId &&
+      config.missingSourceNotice
+    ) {
+      try {
+        recordOperatorFridayAcquisitionFailure(
+          {
+            operatorDirectory,
+            outboxDirectory: config.missingSourceNotice.outboxDirectory,
+          },
+          editionId,
+          error.message
+        );
+      } catch {
+        throw Error("FRIDAY_GMAIL_FAILURE_NOTICE_UNVERIFIED");
+      }
+      releaseWake();
+    }
+    throw error;
   } finally {
     frame.fill(0);
   }

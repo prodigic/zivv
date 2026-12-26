@@ -156,3 +156,8 @@ The integrated rehearsal uses synthetic Gmail responses. Production still
 needs reviewed provider credentials, private storage and independent
 monitoring. Coordinate the sender with the production promotion fence
 before enabling unattended delivery.
+
+Acquisition-attention notices use the existing monitor table and deduplicate by
+edition and sanitized reason. The supervised wake queues them through its
+existing configured outbox; see [failure and retry boundaries](friday-acquisition-failures.md).
+This does not grant notice delivery or automatic crashed-owner recovery.
