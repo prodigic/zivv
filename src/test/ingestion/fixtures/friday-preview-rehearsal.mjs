@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
   mkdirSync,
@@ -35,10 +35,16 @@ import {
 import { createEmptyWeeklyEditionLedger } from "../../../../dist/lib/ingestion/weekly.js";
 
 const sourceRoot = fileURLToPath(new URL("../../../../", import.meta.url));
-const [npmCli, ...extra] = process.argv.slice(2);
+const [npmCli, mode, browserExecutable, ...extra] = process.argv.slice(2);
+const faults = mode === "continue-release-faults";
+const continuation = mode === "continue-release" || faults;
 assert(
-  npmCli && isAbsolute(npmCli) && !extra.length,
-  "Supply the absolute npm-cli.js path"
+  npmCli &&
+    isAbsolute(npmCli) &&
+    !extra.length &&
+    (mode === undefined ||
+      (continuation && browserExecutable && isAbsolute(browserExecutable))),
+  "Supply absolute npm-cli.js, optionally continue-release and an absolute browser executable"
 );
 const inherited = new Set([
   "PATH",
@@ -107,6 +113,9 @@ git(
   "Scope redirect configuration to the synthetic preview catalog"
 );
 const sourceCommit = git(root, "rev-parse", "HEAD");
+// This cloned fixture alone has synthetic reviewed main authority. No remote push or fetch.
+if (continuation)
+  git(root, "update-ref", "refs/remotes/origin/main", sourceCommit);
 assert.equal(
   git(root, "diff", "--name-only", applicationParent, sourceCommit),
   redirectsPath
@@ -228,21 +237,22 @@ try {
   Date.now = now;
 }
 
-function nodeCli(script, args, input) {
-  return JSON.parse(
-    execFileSync(
-      process.execPath,
-      [join(sourceRoot, "scripts", script), ...args],
-      {
-        input,
-        env: cliEnv,
-        cwd: root,
-        encoding: "utf8",
-        windowsHide: true,
-        stdio: ["pipe", "pipe", "inherit"],
-      }
-    )
+function nodeCli(script, args, input, expectedStatus = 0) {
+  const result = spawnSync(
+    process.execPath,
+    [join(sourceRoot, "scripts", script), ...args],
+    {
+      input,
+      env: cliEnv,
+      cwd: root,
+      encoding: "utf8",
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "inherit"],
+    }
   );
+  if (result.error) throw result.error;
+  assert.equal(result.status, expectedStatus, result.stdout);
+  return JSON.parse(result.stdout);
 }
 const handoff = nodeCli(
   "steve-gmail.js",
@@ -276,19 +286,92 @@ assert.equal(frozenWeekly.editions[0].eventIds.length, 1);
 const loadedLedger = readCanonicalSqliteLedgerReadOnly(ledgerPath).ledger;
 assert.equal(loadedLedger.runs.length, 1);
 
-const build = nodeCli("run-weekly-import.js", [
-  ...resume,
-  "--through",
-  "validate",
-  "--source-commit",
-  sourceCommit,
-  "--purpose",
-  "preview",
-  "--base",
-  "/zivv-test/",
-  "--npm-cli",
-  npmCli,
-]);
+let continuationReport;
+if (continuation) {
+  const configFile = join(work, "release-continuation.json");
+  const archiveTarget = faults
+    ? join(work, "blocked-archive")
+    : archiveDirectory;
+  if (faults) writeFileSync(archiveTarget, "not a directory");
+  writeFileSync(
+    configFile,
+    JSON.stringify({
+      schemaVersion: 1,
+      operatorDirectory,
+      accountId,
+      editionId,
+      archiveDirectory: archiveTarget,
+      backupDirectory: join(work, "release-backups"),
+      browserExecutable: faults
+        ? join(work, "missing-browser.exe")
+        : browserExecutable,
+      build: { sourceCommit, purpose: "release", basePath: "/zivv/", npmCli },
+      publication: { kind: "catalog" },
+    })
+  );
+  const args = [
+    "continue-loaded-friday",
+    "--root",
+    root,
+    "--worker-budget-ms",
+    "600000",
+    "--config-file",
+    configFile,
+  ];
+  continuationReport = nodeCli(
+    "steve-gmail.js",
+    args,
+    undefined,
+    faults ? 1 : 0
+  );
+  if (faults) {
+    assert.equal(
+      continuationReport.status,
+      "attention-required",
+      JSON.stringify(continuationReport)
+    );
+    assert.equal(continuationReport.reason, "FRIDAY_DRAFT_BROWSER_UNAVAILABLE");
+    assert.equal(
+      continuationReport.draftsAttention,
+      "FRIDAY_DRAFT_BROWSER_UNAVAILABLE"
+    );
+    assert.match(continuationReport.archiveAttention, /^[A-Z_]+$/);
+    assert.equal(continuationReport.draftsSha256, undefined);
+    const recoveredConfig = JSON.parse(readFileSync(configFile, "utf8"));
+    recoveredConfig.browserExecutable = browserExecutable;
+    writeFileSync(configFile, JSON.stringify(recoveredConfig));
+    continuationReport = nodeCli("steve-gmail.js", args);
+    assert.match(continuationReport.archiveAttention, /^[A-Z_]+$/);
+  }
+  assert.equal(
+    continuationReport.status,
+    "prepared",
+    JSON.stringify(continuationReport)
+  );
+  const repeated = nodeCli("steve-gmail.js", args);
+  assert.deepEqual(repeated, continuationReport);
+}
+const build = continuation
+  ? JSON.parse(
+      validateWeeklyJournalRecoverySnapshot(
+        readWeeklyJournalRecoverySnapshotReadOnly(
+          join(operatorDirectory, "weekly-runs.sqlite")
+        )
+      ).runState[0].payload
+    )
+  : nodeCli("run-weekly-import.js", [
+      ...resume,
+      "--through",
+      "validate",
+      "--source-commit",
+      sourceCommit,
+      "--purpose",
+      "preview",
+      "--base",
+      "/zivv-test/",
+      "--npm-cli",
+      npmCli,
+    ]);
 assert.equal(build.runId, handoff.runId);
 assert.deepEqual(
   build.stages.slice(0, 8).map(({ status }) => status),
@@ -324,8 +407,8 @@ const bundle = await readPublishableCandidate({
   recoveryKey: key,
   expectedCandidateId: candidateId,
   expectedSourceCommit: sourceCommit,
-  purpose: "preview",
-  basePath: "/zivv-test/",
+  purpose: continuation ? "release" : "preview",
+  basePath: continuation ? "/zivv/" : "/zivv-test/",
 });
 assert.equal(bundle.candidate.editionId, editionId);
 assert.equal(bundle.candidate.cutoffEpochMs, cutoff);
@@ -352,6 +435,18 @@ console.log(
     ledgerRevision: revision,
     snapshotSha256: bundle.candidate.snapshotSha256,
     publicFiles: bundle.publicFiles.size,
+    ...(continuation
+      ? {
+          continuationReport,
+          draftsDirectory: join(
+            operatorDirectory,
+            "weekly-publication",
+            handoff.runId,
+            "newsletters",
+            candidateId
+          ),
+        }
+      : {}),
     publishedCutoffEpochMs: frozenWeekly.publishedCutoffEpochMs,
   })
 );
