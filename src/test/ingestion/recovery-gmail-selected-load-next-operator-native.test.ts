@@ -254,11 +254,25 @@ async function rehearseThirdSelectedLoad(
     | "third-rollback-committed-continuation-writer"
     | "third-rollback-committed-successor"
 ) {
+  const timingEnabled = process.env.ZIVV_PROFILE_SELECTED_LOAD === "1";
+  const fixtureStarted = performance.now();
   const fixture = await createRecoveryGmailCaptureRuntimeFixture({
     loadableSource: true,
     additionalReadyEdition: true,
     thirdReadyEdition: true,
   });
+
+  if (timingEnabled)
+    console.error(
+      "ZIVV_TEST_TIMING",
+      JSON.stringify({
+        schemaVersion: 1,
+        area: "third-selected-load",
+        scenario,
+        phase: "common-fixture",
+        elapsedMs: Math.round(performance.now() - fixtureStarted),
+      })
+    );
   let preserve = true;
   try {
     const root = fixture.input.destination;
@@ -334,6 +348,18 @@ async function rehearseThirdSelectedLoad(
       const started = performance.now();
       const result = run(command, args);
       const elapsed = Math.round(performance.now() - started);
+      if (timingEnabled)
+        console.error(
+          "ZIVV_TEST_TIMING",
+          JSON.stringify({
+            schemaVersion: 1,
+            area: "third-selected-load",
+            scenario,
+            phase: command,
+            elapsedMs: elapsed,
+            exitCode: result.status,
+          })
+        );
       const code = selectedLoadCliDiagnostic(result.stderr);
       expect(
         result.status,
@@ -4115,5 +4141,16 @@ async function rehearseThirdSelectedLoad(
     if (preserve)
       console.error("NEXT_SELECTED_OPERATOR_FIXTURE_PRESERVED", fixture.base);
     fixture.cleanup(preserve);
+    if (timingEnabled)
+      console.error(
+        "ZIVV_TEST_TIMING",
+        JSON.stringify({
+          schemaVersion: 1,
+          area: "third-selected-load",
+          scenario,
+          phase: "total",
+          elapsedMs: Math.round(performance.now() - fixtureStarted),
+        })
+      );
   }
 }

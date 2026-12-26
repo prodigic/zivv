@@ -61,13 +61,15 @@ function expression(value: string): string {
 function condition(
   job: Job,
   mode: string | undefined,
-  event: "push" | "pull_request"
+  event: "push" | "pull_request",
+  ingestionResult = "success"
 ) {
   if (!job.if) throw new Error("Legacy effect job lacks a mode condition");
   const values: Record<string, string | undefined> = {
     [`needs.${gateId}.outputs.mode`]: mode,
     [`needs.${gateId}.result`]: "success",
     "needs.build.result": "success",
+    "needs.ingestion-checks.result": ingestionResult,
     "github.ref": event === "push" ? "refs/heads/main" : "refs/pull/1/merge",
     "github.event_name": event,
   };
@@ -216,12 +218,17 @@ describe("legacy Pages publisher mode isolation", () => {
 
   it("requires the full ingestion suite before building or configuring/uploading Pages artifacts", () => {
     const steps = workflow.jobs.build.steps;
-    const ingestion = steps.findIndex(
-      (step) => step.run === "npm run test:ingestion"
+    const ingestion = workflow.jobs["ingestion-checks"];
+    expect(dependencies(workflow.jobs.build)).toContain("ingestion-checks");
+    expect(workflow.jobs.build.if).toContain(
+      "needs.ingestion-checks.result == 'success'"
     );
-    expect(ingestion).toBeGreaterThan(-1);
-    expect(steps[ingestion].if).toBeUndefined();
-    expect(steps[ingestion]["continue-on-error"]).toBeUndefined();
+    const check = ingestion.steps.find((step) =>
+      step.run?.includes("npm run test:ingestion")
+    );
+    expect(check).toBeDefined();
+    expect(check?.if).toBeUndefined();
+    expect(check?.["continue-on-error"]).toBeUndefined();
     const build = steps.findIndex((step) =>
       step.run?.includes("NODE_ENV=production")
     );
@@ -232,7 +239,7 @@ describe("legacy Pages publisher mode isolation", () => {
       step.uses?.startsWith("actions/upload-pages-artifact@")
     );
     for (const index of [build, configure, upload]) {
-      expect(index).toBeGreaterThan(ingestion);
+      expect(index).toBeGreaterThanOrEqual(0);
       // Default success() must suppress every later build/publication step
       // when the complete ingestion command fails.
       expect(steps[index].if).toBeUndefined();
@@ -294,6 +301,24 @@ describe("legacy Pages publisher mode isolation", () => {
         expect(effectTrace(result, "push")).toEqual([]);
         expect(effectTrace(result, "pull_request")).toEqual([]);
       }
+    }
+  );
+});
+
+describe("Pages ingestion join", () => {
+  it.each(["success", "failure", "cancelled", "skipped"])(
+    "allows build only after ingestion %s",
+    (result) => {
+      expect(dependencies(workflow.jobs.build)).toEqual([
+        "publisher-mode",
+        "ingestion-checks",
+      ]);
+      expect(condition(workflow.jobs.build, "legacy", "push", result)).toBe(
+        result === "success"
+      );
+      expect(condition(workflow.jobs.build, "controlled", "push", result)).toBe(
+        false
+      );
     }
   );
 });
