@@ -277,6 +277,22 @@ export async function createRecoveryGmailCaptureRuntimeFixture(
     throw new Error(
       "Composed pending batches cannot pre-review the second message"
     );
+  const timingEnabled = process.env.ZIVV_PROFILE_SELECTED_LOAD === "1";
+  let timingStart = performance.now();
+  const timed = (phase: string) => {
+    const now = performance.now();
+    if (timingEnabled)
+      console.error(
+        "ZIVV_TEST_TIMING",
+        JSON.stringify({
+          schemaVersion: 1,
+          area: "capture-runtime-fixture",
+          phase,
+          elapsedMs: Math.round(now - timingStart),
+        })
+      );
+    timingStart = now;
+  };
   const base = mkdtempSync(
     join(tmpdir(), "zivv-recovery-gmail-capture-runtime-")
   );
@@ -322,6 +338,7 @@ export async function createRecoveryGmailCaptureRuntimeFixture(
       bootstrapLedger({ events: [], artists: [], venues: [] }, Date.now()),
       true
     );
+    timed("worker-copy-and-empty-store");
     const recoveryKey = loadBackupKey(operator, true);
     // Synthetic fixture evidence remains decryptable if a failed test preserves
     // this private directory after deleting the original operator installation.
@@ -805,8 +822,10 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
       });
       retainedOriginal = { oldRoot: root, oldNpmCli: npmCli, authority };
     }
+    timed("tool-source-capture-and-ready-receipts");
     const out = join(base, "retired-operator.enc");
     await retireAndCaptureOperatorRecovery({ root, out, npmCli });
+    timed("retire-and-capture");
     const archive = readFileSync(out);
     const retirementReceipt = readFileSync(`${out}.retirement.json`);
     const replacement = join(base, "relocated npm");
@@ -834,6 +853,7 @@ if(process.argv[2]==='--version') console.log('11.6.0'); else {
       !options.withoutSelectedLoadFraming
     )
       await prepareOperatorRecoveryRuntime(input);
+    timed("relocate-and-prepare-runtime");
     return {
       input,
       batchIds,
