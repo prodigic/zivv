@@ -17,3 +17,6 @@ data/ingestion/backups/*.enc binary
 
 # Preserve byte-for-byte Census evidence and its recorded SHA-256 receipts.
 data/research/venue-maps/census-*.csv -text
+
+# Verbatim renderer exports are checked against their captured byte receipts.
+apps/zivv-bot/src/fixtures/*.raw.txt -text

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "zivv-bot",
+  "server": {
+    "dir": "dist",
+    "entry": "index.cjs"
+  },
+  "settings": {
+    "subreddit": {
+      "localActs": {
+        "type": "boolean",
+        "label": "Include Local Acts",
+        "defaultValue": true
+      },
+      "recentlyAdded": {
+        "type": "boolean",
+        "label": "Include Recently Added",
+        "defaultValue": true
+      },
+      "testBayArea": {
+        "type": "boolean",
+        "label": "Preview the Bay Area edition in r/zivvtest",
+        "defaultValue": false,
+        "helpText": "Only used in r/zivvtest. Production communities select their own region automatically."
+      }
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Preview Zivv newsletter",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/preview"
+      }
+    ]
+  },
+  "forms": {
+    "zivvSource": "/internal/form/preview",
+    "zivvPreview": "/internal/form/close"
+  },
+  "permissions": {
+    "reddit": {
+      "enable": false
+    },
+    "http": {
+      "enable": false
+    }
+  }
+}
