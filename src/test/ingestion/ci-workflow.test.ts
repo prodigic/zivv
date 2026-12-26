@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url);
 const eslintRequire = createRequire(require.resolve("eslint/package.json"));
 const { load } = eslintRequire("js-yaml") as { load(source: string): unknown };
 interface Job {
+  "continue-on-error"?: boolean;
   strategy?: {
     "fail-fast"?: boolean;
     matrix?: { partition?: string[] };
@@ -42,6 +43,46 @@ const bash =
     : "/bin/bash";
 
 describe("PR ingestion and semantic workflow gates", () => {
+  it("keeps Pages partitions equivalent to the complete maintained inventory before build", () => {
+    const pages = load(
+      readFileSync(".github/workflows/deploy.yml", "utf8")
+    ) as {
+      jobs: Record<string, Job & { permissions?: Record<string, string> }>;
+    };
+    const source = workflow.jobs["ingestion-tests"];
+    const partition = pages.jobs["ingestion-checks"];
+    expect(partition).toBeDefined();
+    expect(partition.strategy).toEqual(source.strategy);
+    expect(partition.steps).toEqual(source.steps);
+    expect(partition.permissions).toEqual({ contents: "read" });
+    expect(partition["continue-on-error"]).toBeUndefined();
+    expect(partition.needs).toBe("publisher-mode");
+    expect(partition.if).toBe(
+      "needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy'"
+    );
+    const command = (job: Job) =>
+      job.steps.find((step) => step.run?.includes("npm run test:ingestion"));
+    expect(command(partition)?.run).toBe(command(source)?.run);
+    expect(command(partition)?.env).toEqual(command(source)?.env);
+    expect(command(partition)?.if).toBeUndefined();
+    expect(command(partition)?.["continue-on-error"]).toBeUndefined();
+    expect(pages.jobs.build.needs).toEqual([
+      "publisher-mode",
+      "ingestion-checks",
+    ]);
+    expect(pages.jobs.build.if).toContain(
+      "needs.ingestion-checks.result == 'success'"
+    );
+    expect(
+      pages.jobs.build.steps.some(
+        (step) => step.run === "npm run test:ingestion"
+      )
+    ).toBe(false);
+    expect(
+      pages.jobs.build.steps.some((step) => step.run === "npm run test:run")
+    ).toBe(true);
+  });
+
   it("runs on stacked PR targets with read-only repository permission", () => {
     expect(Object.hasOwn(workflow.on, "pull_request")).toBe(true);
     expect(workflow.on.pull_request?.branches).toBeUndefined();
