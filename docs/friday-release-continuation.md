@@ -108,9 +108,8 @@ The first binding is immutable for that run. Observation queries only that run
 and main ref, checks repository/workflow/event/branch/commit/attempt, and reports
 supersession or failure. Even success returns
 `EXACT_ARTIFACT_AND_LIVE_AUTHORITY_REQUIRED`. It cannot fabricate controlled
-publisher authority or ACK legacy production. An exact legacy artifact/live
-verification and ACK adapter remains engineering work before this mode is
-unattended end to end.
+publisher authority or ACK legacy production. The explicit verified adapter
+below provides a separate authority path for an approved installation.
 
 ## Disabled scheduler plan and rehearsal
 
@@ -138,10 +137,176 @@ are internal only; they do not prove real Gmail or Pages credentials.
 
 Activation remains blocked on approved config discovery/provisioning, supported
 Reddit authority, composed restart/uncertain-submit and failure/rollback/alert
-rehearsals, full recovery gaps and the legacy bridge or an approved publisher mode
+rehearsals, full recovery gaps and reviewed main publication or an approved publisher mode
 transition. Inspect native config/task presence under the intended principal;
 never ask for secrets in chat or alter Windows ACLs. The root thread owns separate
 readiness and Dec25 watchdog checks, so do not create duplicates here.
+
+## Verified legacy Pages continuation
+
+An approved installation can explicitly select `legacy-verified` while the two
+controlled-publisher flags remain unset or disabled/false, respectively:
+
+```json
+{
+  "kind": "legacy-verified",
+  "binding": {
+    "sourceCommit": "<40 hex>",
+    "runId": 123,
+    "runAttempt": 1,
+    "candidateId": "<64 hex>",
+    "manifestSha256": "<64 hex>"
+  },
+  "prior": {
+    "directory": "<absolute private retained last-good public tree>",
+    "inventorySha256": "<64 hex>",
+    "manifestSha256": "<64 hex>"
+  }
+}
+```
+
+The exact binding stays pinned to the existing run and candidate. The adapter
+uses genuine GitHub API evidence: all four main-push workflows at that commit,
+the exact Pages run/attempt and successful build/deploy jobs, and a current
+successful github-pages deployment whose log URL identifies that deploy job. It
+also verifies reviewed source ancestry, sealed weekly/configuration bytes and
+the matching encrypted snapshot at that commit. Repository publication variables
+are rechecked independently. A newer pending main cannot substitute its run or a
+latest-green result. A failed, changed, ambiguous or superseded deployment leaves
+the cutoff unchanged.
+
+The downloaded github-pages ZIP must match GitHub's SHA-256 digest, contain one
+bounded artifact.tar, and reproduce every sealed candidate file exactly. Links,
+unsafe paths, duplicate entries, changed bytes and incomplete inventories are
+refused. Before browser verification the verified ZIP is retained privately with
+an authenticated receipt bound to this run, candidate and deployment intent.
+Retries can use these bytes after provider artifact retention expires, while
+rechecking all workflow, source, mode and current deployment evidence. An expired
+artifact without an authenticated retained copy still requires attention.
+
+The prior tree seeds ordinary cached clients only; it grants no current release
+authority. Select it from the preceding verified publication's private retained
+bytes. The approved config pins the complete sorted `{path,size,sha256}` inventory
+using the maintained canonical promotion digest, plus its manifest hash. Its
+weekly cutoff must equal the current ledger's prior published cutoff. The reader
+requires local storage outside Git, bounded regular files and no links. This
+avoids depending on last week's artifact still being downloadable. A sealed
+candidate bundle retains the corresponding complete tree at `workspace/public`.
+
+The adapter checks the complete live inventory both before and after actual fresh
+and cached desktop/mobile route and newsletter verification, then rechecks the
+exact GitHub deployment. Distinct authenticated journal artifacts record this
+legacy authority; no controlled-publisher state/history is fabricated. ACK intent
+is durable before the guarded weekly file update. A retry after that update
+reconciles the original cutoff exactly without another import or deployment.
+The existing backup stage follows authenticated ACK and records any limited
+recovery scope separately.
+
+This mode observes an already approved main publication; it does not create or
+merge a data PR, deploy, roll back, send email, or interact with Reddit. The
+read-only `legacy-main` mode is unchanged. Both modes are optional and mutually
+exclusive with controlled publishing. Native config accepts no transport or
+browser test doubles. No scheduler is enabled by adding this adapter.
+
+Isolated protocol rehearsals cover pending/superseding main, exact success and
+repeat, interruption after retention or ACK, expired retained bytes, changed
+prior cache/source/deployment and tampered ACK authentication. They use real
+loaded/sealed fixture candidates and the maintained Friday continuation entry,
+with synthetic GitHub/live/browser transports. Separate tests invoke the actual
+supervised file-backed CLI and retained recovery worker. These do not establish
+real native credential availability, a hosted successful deployment, or a full
+activation rehearsal. Production activation still requires the remaining #38
+acceptance evidence and the owner's approved native config.
+
+## Dec25 manual fallback readiness checkpoint (Dec22)
+
+Production scheduling remains disabled. Until the native acceptance gates pass,
+use the maintained operator intake/publication procedure from the current
+reviewed main checkout. The December18 publication and exact-cutoff ACK proved
+that manual catalog/site path on this Windows principal; this does not prove a
+December25 source or future delivery outcome.
+
+Before the Friday operation, verify the current main checkout, canonical store
+location and ledger status, previous published cutoff, encrypted snapshot/key
+verification, absence of competing workers, source/account access, and local
+preview/browser availability. Keep private operator artifacts outside Git. Do not
+reimport December18 or invent a December25 source. On arrival preserve the exact
+December25 source and corrections, load once under the existing lease, freeze
+only after review, and retain the exact Raw = Copy newsletter exports immediately.
+Keep Local Acts, Recently Added, the SF groupings, Steve's credit and regional
+footers. Continue archive and exact artifact/live publication verification before
+ACK; label a limited backup separately from full recovery.
+
+Reddit delivery requires the operator's supported authenticated account and
+resolution of the human-verification restriction. The native catalog/site runner
+cannot establish that authority. Reconcile every destination receipt before a
+manual submission or retry. Existing instructions for external email require the
+applicable draft approval; this readiness work sends no email or keys.
+
+The minimum owner input for the unattended native setup is the local path to an
+already approved private wake configuration and continuation configuration under
+the intended Windows principal, together with confirmation that their existing
+credential-directory references belong to that principal's DPAPI store. If they
+do not exist, the owner must provision the approved credentials through the
+maintained private stdin flow, rather than pasting secrets in chat. A metadata
+presence check finding no pointer does not prove credentials are absent elsewhere.
+The reviewed task principal, host availability after logout/restart, exact task
+definitions and successful composed rehearsal must then be evidenced before
+registration/activation. No new grants or ACL changes are part of this checkpoint.
+
+Outstanding readiness blockers: the 180-second controlled-resume failure also
+reproduced on unchanged #347; the retained selected-load scope rejection; exact
+hosted checks on the repaired draft heads; supported Reddit authority; complete
+restart/uncertain-submit/failed-deployment/rollback/alert acceptance; and the full
+operator-capsule #36 gap. These prevent an unattended-ready claim. The Dec22
+checkpoint is an operator fallback plan with explicit day-of checks, not an
+enabled Dec25 schedule or a full delivery guarantee.
+
+## Dec24 catalog and drafts acceptance decision
+
+Dec22 evidence: no-config manual Windows CLI loads and repeats isolated synthetic
+source once without moving a weekly cutoff; the local controlled resume test can
+complete within its unchanged 180-second limit, but earlier timeouts remain
+unexplained. Optional test-only stage timings distinguish separate invocations.
+This is progress, not proof of reliable unattended delivery.
+
+By Dec23, retain a successful real supervised Windows catalog/drafts rehearsal
+with exact Raw = Copy = clipboard bodies, restart after freeze, repeat trigger,
+stable source/run/candidate/member identities and unchanged publication cutoff.
+Reconcile the selected-load scope refusal using its retained fixture; do not
+reuse an expired signed start or relax its boundary. Refresh main into draft
+branches normally and require checks for the resulting exact heads. #349's
+hosted green and Windows local failure must both be considered before readiness.
+
+By Dec24 noon Pacific, decide against the following evidence, independently for
+catalog preparation and publication: approved native source config/credential
+references under the intended principal; proven source profile; source-absent
+6pm alert and through-Sunday catch-up; one edition lease; restart/repeated-trigger
+and unconfirmed-effect reconciliation; actual exact newsletter receipt; exact
+candidate CI/main/Pages/live coverage and ACK; last-good retained on deployment
+failure; verified recovery scope. Retain the attempt and exact gate results.
+No blind task activation based on a passing build or prepared XML.
+
+The agent can prepare non-secret configs/task definitions, inspect existing
+config metadata, validate provided existing paths/account status, run isolated
+fixtures and land eligible reviewed code within standing authorization. OAuth
+consent, a new grant, secret-manager input and any changes to Windows permissions
+remain owner actions. The maintained provisioning command is
+`node scripts/steve-gmail.js provision --credential-dir <approved-private-dir>`;
+its input comes from the owner's private stdin pipe, never chat, arguments or
+environment variables. That command secures a directory with Windows ACLs;
+the current no-ACL-change instruction means the agent must not invoke it.
+An existing valid grant/config may be inspected and used within authorized scope
+without asking for another grant. No credential availability is inferred from a
+top-level presence check.
+
+If any activation gate remains unmet, keep Dec25 production tasks disabled and
+prepare the separately recoverable manual catalog/site route. Explicitly report
+that unattended delivery is blocked and which stage requires owner/operator
+input. No approved source config means no unattended Gmail acquisition; a manual
+source file does not change that fact. Reddit stays suspended pending supported
+authority. The catalog/drafts rehearsal grants no Reddit/email authority. Full
+recovery #36 and the future observed-Friday acceptance remain separately open.
 
 ## Independent archive and draft status
 

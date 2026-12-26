@@ -10,7 +10,10 @@ import {
   readSqliteLedger,
 } from "../../lib/ingestion/sqlite-store.js";
 import { assertOperatorNotQuarantined } from "../../lib/ingestion/private-artifacts.js";
-import { createRecoveryFrozenFixture } from "./fixtures/recovery-frozen-fixture.js";
+import {
+  realToolchainManifest,
+  createRecoveryFrozenFixture,
+} from "./fixtures/recovery-frozen-fixture.js";
 
 vi.setConfig({ testTimeout: 600_000, hookTimeout: 240_000 });
 
@@ -180,4 +183,25 @@ describe("frozen recovery using real npm, TypeScript and Vite", () => {
       expect(f.refs()).toBe(refs);
     });
   }
+});
+
+it("pins publication compile dependencies in the captured toolchain rather than ancestor node_modules", () => {
+  const { manifest, lock } = realToolchainManifest();
+  const installed = lock.packages as Record<string, unknown>;
+  const main = JSON.parse(readFileSync("package-lock.json", "utf8")) as {
+    packages: Record<string, { version: string }>;
+  };
+  for (const name of ["fflate", "playwright"]) {
+    const declared = {
+      ...manifest.dependencies,
+      ...manifest.devDependencies,
+    } as Record<string, string>;
+    expect(declared[name]).toBe(main.packages["node_modules/" + name].version);
+    expect(installed["node_modules/" + name]).toEqual(
+      main.packages["node_modules/" + name]
+    );
+  }
+  expect(installed["node_modules/playwright-core"]).toEqual(
+    main.packages["node_modules/playwright-core"]
+  );
 });

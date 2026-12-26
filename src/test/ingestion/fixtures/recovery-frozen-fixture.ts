@@ -91,7 +91,14 @@ export function realToolchainManifest() {
   const original = JSON.parse(
     readFileSync(resolve("package-lock.json"), "utf8")
   ) as { packages: Record<string, LockEntry> };
-  const names = ["postal-mime", "typescript", "vite", "@types/node"];
+  const names = [
+    "postal-mime",
+    "fflate",
+    "playwright",
+    "typescript",
+    "vite",
+    "@types/node",
+  ];
   const selected = new Map<string, LockEntry>();
   function dependencyLocation(owner: string, name: string): string {
     let scope = owner;
@@ -131,8 +138,12 @@ export function realToolchainManifest() {
     version: "1.0.0",
     private: true,
     type: "module",
-    dependencies: { "postal-mime": versions["postal-mime"] },
+    dependencies: {
+      "postal-mime": versions["postal-mime"],
+      fflate: versions.fflate,
+    },
     devDependencies: {
+      playwright: versions.playwright,
       typescript: versions.typescript,
       vite: versions.vite,
       "@types/node": versions["@types/node"],

@@ -42,6 +42,10 @@ import {
   parsePromotionControl,
   validatePromotionAppend,
 } from "./promotion-control.js";
+import {
+  readAuthenticatedLegacyWeeklyArtifact,
+  type WeeklyLegacyPublicationOptions,
+} from "./legacy-weekly-delivery.js";
 import type { WeeklyPublicationOptions } from "./weekly-publication.js";
 import type { WeeklyCandidateBuildOptions } from "./weekly-candidate-runner.js";
 import {
@@ -68,7 +72,12 @@ export interface FridayReleaseConfig {
   publication:
     | { kind: "catalog" }
     | { kind: "controlled"; workflowCommit: string }
-    | { kind: "legacy-main"; binding: LegacyMainBinding };
+    | { kind: "legacy-main"; binding: LegacyMainBinding }
+    | {
+        kind: "legacy-verified";
+        binding: LegacyMainBinding;
+        prior: WeeklyLegacyPublicationOptions["prior"];
+      };
 }
 export interface FridayReleaseReport {
   editionId: string;
@@ -89,6 +98,7 @@ export interface FridayReleaseDependencies {
   publication?: (candidate: Buffer) => WeeklyPublicationOptions;
   drafts?: typeof captureFridayReleaseDrafts;
   legacyFetch?: typeof fetch;
+  legacyPublication?: (candidate: Buffer) => WeeklyLegacyPublicationOptions;
   onProgress?: Parameters<typeof runWeeklyImport>[0]["onProgress"];
 }
 function record(value: unknown): Record<string, unknown> {
@@ -173,6 +183,26 @@ export function parseFridayReleaseConfig(bytes: Buffer): FridayReleaseConfig {
       selected = {
         kind: "legacy-main",
         binding: parseLegacyMainBinding(publication.binding),
+      };
+    } else if (publication.kind === "legacy-verified") {
+      keys(publication, ["kind", "binding", "prior"]);
+      const prior = record(publication.prior);
+      keys(prior, ["directory", "inventorySha256", "manifestSha256"]);
+      if (
+        typeof prior.manifestSha256 !== "string" ||
+        !/^[a-f0-9]{64}$/.test(prior.manifestSha256) ||
+        typeof prior.inventorySha256 !== "string" ||
+        !/^[a-f0-9]{64}$/.test(prior.inventorySha256)
+      )
+        throw Error();
+      selected = {
+        kind: "legacy-verified",
+        binding: parseLegacyMainBinding(publication.binding),
+        prior: {
+          directory: privatePath(prior.directory),
+          inventorySha256: prior.inventorySha256,
+          manifestSha256: prior.manifestSha256,
+        },
       };
     } else throw Error();
     return {
@@ -338,8 +368,15 @@ async function backupRelease(
     key = loadBackupKey(home);
   const saved = artifact(home, state, "acknowledge");
   if (!saved) throw Error("FRIDAY_RELEASE_ACK_PROOF_MISSING");
-  const ack = record(JSON.parse(saved.toString("utf8"))),
-    intent = record(ack.intent);
+  const raw = record(JSON.parse(saved.toString("utf8")));
+  const ack = Object.hasOwn(raw, "mac")
+    ? readAuthenticatedLegacyWeeklyArtifact(saved, key, {
+        stage: "acknowledge",
+        runId: state.runId,
+        candidateId: candidate.candidateId,
+      })
+    : raw;
+  const intent = record(ack.intent);
   if (
     intent.runId !== state.runId ||
     intent.candidateId !== candidate.candidateId ||
@@ -615,7 +652,12 @@ export async function continueFridayRelease(
           }
         : { ...report, status: "prepared", stage };
     stage = "publication";
-    if (config.publication.kind === "legacy-main") {
+    if (["legacy-main", "legacy-verified"].includes(config.publication.kind)) {
+      if (
+        config.publication.kind !== "legacy-main" &&
+        config.publication.kind !== "legacy-verified"
+      )
+        throw Error("FRIDAY_RELEASE_CONFIG_INVALID");
       const binding = config.publication.binding;
       if (
         binding.candidateId !== candidate.candidateId ||
@@ -642,50 +684,101 @@ export async function continueFridayRelease(
         fetcher: dependencies.legacyFetch,
         token: process.env.GITHUB_TOKEN,
       });
-      return {
-        ...report,
-        status:
-          observed.status === "pending" ? "pending" : "attention-required",
-        stage,
-        reason: observed.reason,
-      };
+      if (
+        config.publication.kind === "legacy-main" ||
+        observed.status !== "verification-required"
+      )
+        return {
+          ...report,
+          status:
+            observed.status === "pending" ? "pending" : "attention-required",
+          stage,
+          reason: observed.reason,
+        };
     }
-    if (
-      process.env.ZIVV_CONTROLLED_PUBLISHING !== "enabled" ||
-      process.env.ZIVV_MANUAL_PUBLISHER_JOINED !== "true"
-    )
-      return {
-        ...report,
-        status: "attention-required",
-        stage,
-        reason: "CONTROLLED_DELIVERY_NOT_ENABLED",
-      };
     const bytes = Buffer.from(canonicalJson(candidate) + "\n");
-    const publication = dependencies.publication
-      ? dependencies.publication(bytes)
-      : nativePublication(root, bytes, config.publication.workflowCommit);
-    if (
-      !publication.candidate.equals(bytes) ||
-      publication.workflowCommit !== config.publication.workflowCommit
-    )
-      throw Error("FRIDAY_RELEASE_PUBLICATION_CHANGED");
-    const completed = await runWeeklyImport({
-      root,
-      runId: state.runId,
-      stopAfter: "acknowledge",
-      assertSourceCurrent: assertCurrentSource,
-      publication,
-      controlledPublishing: process.env.ZIVV_CONTROLLED_PUBLISHING,
-      manualPublisherJoined: process.env.ZIVV_MANUAL_PUBLISHER_JOINED,
-      onProgress: async (event) => {
-        if (
-          ["deploy", "verify", "acknowledge"].includes(event.stage) &&
-          event.phase === "started"
-        )
-          assertCurrentSource();
-        await dependencies.onProgress?.(event);
-      },
-    });
+    const progress: Parameters<
+      typeof runWeeklyImport
+    >[0]["onProgress"] = async (event) => {
+      if (
+        ["deploy", "verify", "acknowledge"].includes(event.stage) &&
+        event.phase === "started"
+      )
+        assertCurrentSource();
+      await dependencies.onProgress?.(event);
+    };
+    let completed: WeeklyRunState;
+    if (config.publication.kind === "legacy-verified") {
+      if (
+        ![undefined, "disabled"].includes(
+          process.env.ZIVV_CONTROLLED_PUBLISHING
+        ) ||
+        ![undefined, "false"].includes(process.env.ZIVV_MANUAL_PUBLISHER_JOINED)
+      )
+        throw Error("LEGACY_DELIVERY_NOT_ENABLED");
+      const binding = {
+        sourceCommit: config.publication.binding.sourceCommit,
+        runId: config.publication.binding.runId,
+        runAttempt: config.publication.binding.runAttempt,
+      };
+      const publication = dependencies.legacyPublication
+        ? dependencies.legacyPublication(bytes)
+        : {
+            candidate: bytes,
+            binding,
+            prior: config.publication.prior,
+            browserExecutable: config.browserExecutable,
+            githubToken: process.env.GITHUB_TOKEN,
+          };
+      if (
+        !publication.candidate.equals(bytes) ||
+        canonicalJson(publication.binding) !== canonicalJson(binding) ||
+        canonicalJson(publication.prior) !==
+          canonicalJson(config.publication.prior)
+      )
+        throw Error("FRIDAY_RELEASE_PUBLICATION_CHANGED");
+      completed = await runWeeklyImport({
+        root,
+        runId: state.runId,
+        stopAfter: "acknowledge",
+        assertSourceCurrent: assertCurrentSource,
+        legacyPublication: publication,
+        controlledPublishing: process.env.ZIVV_CONTROLLED_PUBLISHING,
+        manualPublisherJoined: process.env.ZIVV_MANUAL_PUBLISHER_JOINED,
+        onProgress: progress,
+      });
+    } else {
+      if (config.publication.kind !== "controlled")
+        throw Error("FRIDAY_RELEASE_CONFIG_INVALID");
+      if (
+        process.env.ZIVV_CONTROLLED_PUBLISHING !== "enabled" ||
+        process.env.ZIVV_MANUAL_PUBLISHER_JOINED !== "true"
+      )
+        return {
+          ...report,
+          status: "attention-required",
+          stage,
+          reason: "CONTROLLED_DELIVERY_NOT_ENABLED",
+        };
+      const publication = dependencies.publication
+        ? dependencies.publication(bytes)
+        : nativePublication(root, bytes, config.publication.workflowCommit);
+      if (
+        !publication.candidate.equals(bytes) ||
+        publication.workflowCommit !== config.publication.workflowCommit
+      )
+        throw Error("FRIDAY_RELEASE_PUBLICATION_CHANGED");
+      completed = await runWeeklyImport({
+        root,
+        runId: state.runId,
+        stopAfter: "acknowledge",
+        assertSourceCurrent: assertCurrentSource,
+        publication,
+        controlledPublishing: process.env.ZIVV_CONTROLLED_PUBLISHING,
+        manualPublisherJoined: process.env.ZIVV_MANUAL_PUBLISHER_JOINED,
+        onProgress: progress,
+      });
+    }
     if (
       completed.stages.find((item) => item.stage === "acknowledge")?.status !==
       "succeeded"
