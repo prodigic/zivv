@@ -111,7 +111,8 @@
     "src/vite-env.d.ts",
     "src/test/ingestion/windows-friday-task-plan.test.ts",
     "src/test/ingestion/legacy-pages-artifact.test.ts",
-    "src/test/ingestion/legacy-pages-github.test.ts"
+    "src/test/ingestion/legacy-pages-github.test.ts",
+    "src/test/ingestion/native-case-group-plan.test.ts"
   ],
   "exclude": []
 }

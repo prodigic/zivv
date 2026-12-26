@@ -44,10 +44,50 @@ jobs:
               ;;
           esac
 
-  # Build job
-  build:
+  ingestion-checks:
     needs: publisher-mode
     if: needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy'
+    permissions:
+      contents: read
+    name: Pages ingestion checks (${{ matrix.partition }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [native-1, native-2, native-3, native-4, core-1, core-2]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.19.0"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Every maintained case runs in exactly one required partition. Native
+      # groups use separate jobs and serial fixtures; signed deadlines are unchanged.
+      - name: Run complete maintained ingestion partition
+        run: |
+          case "$INGESTION_PARTITION" in
+            native-[1-4])
+              node scripts/run-selected-load-native-case-group.mjs --group "${INGESTION_PARTITION#native-}/4"
+              ;;
+            core-1) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --shard 1/2 --maxWorkers 1 ;;
+            core-2) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --shard 2/2 --maxWorkers 1 ;;
+            *) echo "Unknown ingestion partition" >&2; exit 1 ;;
+          esac
+        env:
+          INGESTION_PARTITION: ${{ matrix.partition }}
+          NATIVE_CLI_TEST: src/test/ingestion/recovery-gmail-selected-load-next-operator-native.test.ts
+
+  # Build job
+  build:
+    needs: [publisher-mode, ingestion-checks]
+    if: needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy' && needs.ingestion-checks.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -84,9 +124,6 @@ jobs:
 
       - name: Run tests
         run: npm run test:run
-
-      - name: Run ingestion and publication checks
-        run: npm run test:ingestion
 
       - name: Build
         run: |
