@@ -4,7 +4,7 @@ import {
   createCoreShardPlan,
   gapFile,
   nativeFile,
-} from "./plan-core-shards.mjs";
+} from "../../../scripts/plan-core-shards.mjs";
 const a = "src/test/ingestion/a.test.ts",
   b = "src/test/ingestion/b.test.ts";
 const files = [a, b, gapFile];
@@ -97,7 +97,7 @@ test("CLI refuses execution mode and wrong GitHub head before collecting", async
   const { spawnSync } = await import("node:child_process");
   const { fileURLToPath } = await import("node:url");
   const entry = fileURLToPath(
-    new URL("./plan-core-shards.mjs", import.meta.url)
+    new URL("../../../scripts/plan-core-shards.mjs", import.meta.url)
   );
   for (const [args, env, expected] of [
     [["--run"], process.env, "INVALID_CORE_SHARD_ARGUMENTS"],

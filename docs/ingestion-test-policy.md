@@ -114,7 +114,7 @@ exact GITHUB_SHA and clean tracked files. There is deliberately no execution
 mode, case selector, workflow edit or change to any deadline, fixture or gate.
 
 Run the dependency-free refusal/conservation checks with
-`node --test scripts/core-shard-plan.test.mjs`. Six checks passed, covering
+`node --test src/test/ci/core-shard-plan.test.mjs`. Six checks passed, covering
 order independence, platform cases, missing/duplicate/foreign files or cases,
 path traversal, changed assumptions, execution-mode refusal and a stale CI head.
 The actual Windows entrypoint collected241 core files and2298 cases: old case
