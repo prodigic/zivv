@@ -110,7 +110,8 @@
     "src/test/ingestion/native-case-group-plan.test.ts",
     "src/test/ingestion/legacy-main-observation.test.ts",
     "src/test/ingestion/friday-release-cli.test.ts",
-    "src/test/ingestion/windows-friday-task-plan.test.ts"
+    "src/test/ingestion/windows-friday-task-plan.test.ts",
+    "src/test/ingestion/friday-acquisition-attention.test.ts"
   ],
   "exclude": []
 }

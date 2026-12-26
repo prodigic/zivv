@@ -148,8 +148,11 @@ Each wake creates one empty `friday-mailbox-wake-active` directory in the
 canonical private operator store. A second wake sees
 `FRIDAY_MAILBOX_WAKE_OCCUPIED` before it starts a mailbox worker. The first
 wake owns the marker through mailbox polling and retained-source load. A
-confirmed return clears the marker. An exception or uncertain result leaves
-it in place for reconciliation, including across restarts.
+confirmed return clears the marker. A confirmed native worker failure can also
+clear it after a configured acquisition-attention notice is durably queued and
+read back; see [acquisition failures](friday-acquisition-failures.md). Other
+exceptions or uncertain results leave it in place for reconciliation, including
+across restarts.
 
 If the marker persists, confirm that the launcher and its Windows job have
 terminated. Reconcile the private credential state, retained capture and load
