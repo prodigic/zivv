@@ -1,3 +1,14 @@
+import { prepareSteveBatch } from "../../lib/ingestion/imports.js";
+import {
+  reconcileCandidates,
+  saveLedgerAtomic,
+} from "../../lib/ingestion/ledger.js";
+import {
+  ledgerDigest,
+  canonicalJson,
+} from "../../lib/ingestion/sqlite-store.js";
+import { markWeeklyEditionPublished } from "../../lib/ingestion/weekly.js";
+import type { WebSourceEdition } from "../../types/data.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   mkdirSync,
@@ -614,4 +625,77 @@ describe("private candidate bundles", () => {
     );
     expect(existsSync(buildInput.privateDirectory)).toBe(false);
   });
+});
+
+it("seals a distinct frozen web export and rejects a missing public source disclosure", async () => {
+  const { root, input } = await inputs(),
+    hash = (bytes: Buffer | string) =>
+      createHash("sha256").update(bytes).digest("hex"),
+    weekly = markWeeklyEditionPublished(
+      JSON.parse(
+        input.configuration["ingestion/weekly-editions.json"]!.toString()
+      ),
+      input.editionId
+    ).ledger;
+  const weeklyBytes = Buffer.from(serializeWeeklyLedger(weekly));
+  writeFileSync(join(root, "data/ingestion/weekly-editions.json"), weeklyBytes);
+  const source =
+      "Upcoming shows of Interest December 24, 2026\njan 1 fri Synthetic Web Band at Test Hall, S.F. a/a $10 8pm\n",
+    batch = prepareSteveBatch(
+      input.ledger,
+      source,
+      Date.parse("2026-12-26T00:00Z")
+    );
+  batch.sourceId = "steveslist-web:jon.luini.com:2026-12-24";
+  batch.sourceUrl = "https://jon.luini.com/thelist/thelist.txt";
+  batch.contentHash = hash(source);
+  batch.runId = hash("web-candidate-synthetic");
+  const next = reconcileCandidates(input.ledger, batch);
+  expect(next.report.newEventIds).toHaveLength(1);
+  const run = next.ledger.runs.find((r) => r.runId === batch.runId)!;
+  run.status = "committed";
+  run.committedAtEpochMs = Date.now();
+  await saveLedgerAtomic(join(root, "data/ingestion/ledger.json"), next.ledger);
+  const frozen: WebSourceEdition = {
+    schemaVersion: 1,
+    kind: "steve-web-frozen",
+    sourceDate: "2026-12-24",
+    releaseDate: "2026-12-25",
+    sourceId: batch.sourceId,
+    sourceUrl: batch.sourceUrl,
+    sourceSha256: hash(source),
+    batchSha256: hash(canonicalJson(batch)),
+    decisionSha256: hash("reviewed-synthetic"),
+    runId: batch.runId,
+    ledgerRevision: ledgerDigest(next.ledger),
+    weeklySha256: hash(weeklyBytes),
+    publishedCutoffEpochMs: weekly.publishedCutoffEpochMs!,
+    frozenAtEpochMs: Date.now(),
+    eventIds: run.newEventIds,
+  };
+  const frozenBytes = Buffer.from(canonicalJson(frozen) + "\n");
+  writeFileSync(join(root, "data/ingestion/web-edition.json"), frozenBytes);
+  expect((await new ETLProcessor(root).processData()).success).toBe(true);
+  const files = new Map(input.publicFiles);
+  for (const name of readdirSync(join(root, "public/data")))
+    files.set("data/" + name, readFileSync(join(root, "public/data", name)));
+  const webInput = {
+    ...input,
+    ledger: next.ledger,
+    snapshot: encryptLedgerSnapshot(next.ledger, key),
+    configuration: {
+      ...input.configuration,
+      "ingestion/weekly-editions.json": weeklyBytes,
+      "ingestion/web-edition.json": frozenBytes,
+    },
+    editionId: frozen.releaseDate,
+    publicFiles: files,
+  };
+  const candidate = sealReleaseCandidate(webInput);
+  expect(candidate.editionId).toBe("2026-12-25");
+  expect(candidate.membershipSha256).toBe(hash(canonicalJson(run.newEventIds)));
+  const manifest = JSON.parse(files.get("data/manifest.json")!.toString());
+  delete manifest.webSourceEdition;
+  files.set("data/manifest.json", Buffer.from(JSON.stringify(manifest)));
+  expect(() => sealReleaseCandidate(webInput)).toThrow("web source disclosure");
 });

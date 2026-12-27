@@ -2,6 +2,7 @@
  * Main application shell with responsive layout and navigation
  */
 
+import { webSourceLabel } from "../../utils/web-source.js";
 import React, { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { Header } from "./Header.tsx";
@@ -19,6 +20,7 @@ import { SearchFilterToolbar } from "@/components/filters";
 
 export const AppShell: React.FC = () => {
   const location = useLocation();
+  const webSource = useAppStore((state) => state.manifest?.webSourceEdition);
   const initialize = useAppStore((state) => state.initialize);
   const loading = useAppStore((state) => state.loading);
   const errors = useAppStore((state) => state.errors);
@@ -170,6 +172,14 @@ export const AppShell: React.FC = () => {
                 msOverflowStyle: "none", // IE/Edge
               }}
             >
+              {webSource && (
+                <aside
+                  className="border-b border-amber-500 bg-amber-50 text-amber-950 px-4 py-3 text-sm"
+                  aria-label="Catalog source"
+                >
+                  {webSourceLabel(webSource)}
+                </aside>
+              )}
               <ErrorBoundary>
                 <Outlet />
               </ErrorBoundary>

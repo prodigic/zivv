@@ -1,3 +1,4 @@
+import { webSourceLabel } from "../utils/web-source.js";
 /**
  * Newsletter — Reddit-ready weekly digest of local act shows + newly announced events
  */
@@ -580,6 +581,8 @@ export default function NewsletterPage() {
       ) ?? "this week";
 
     lines.push(`## ${cityConfig.label} Shows — Week of ${weekStr}`);
+    if (manifest?.webSourceEdition)
+      lines.push("", "> " + webSourceLabel(manifest.webSourceEdition));
     lines.push("");
 
     // Section 1: Local acts
@@ -721,6 +724,7 @@ export default function NewsletterPage() {
     venues,
     nowMs,
     weekHeadingEpochMs,
+    manifest?.webSourceEdition,
     eventSourceAttribution,
     cityConfig,
   ]);

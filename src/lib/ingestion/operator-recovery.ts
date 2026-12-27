@@ -95,6 +95,7 @@ const operatorTrees = [
   "email-acquisition",
   "email-intake",
   "weekly-candidates",
+  "web-source-admissions",
   "weekly-publication",
   "rollback",
 ];
@@ -123,6 +124,7 @@ const checkoutFiles = [
 ].sort();
 const checkoutTrees = [
   "data/ingestion/reports",
+  "data/web-source-admissions",
   "dist/lib",
   "dist/types",
   "dist/utils",

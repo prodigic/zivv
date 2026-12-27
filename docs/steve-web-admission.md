@@ -46,3 +46,59 @@ replay, ownership/baseline/cutoff refusal, tamper/impersonation rejection and
 post-commit receipt/snapshot repair. They do not prove an actual production import,
 deployed release or a complete recovery restore. Keep this optional path unrun on
 production until the new exact head is reviewed, green and authorized.
+
+## Freeze, export and exact site acknowledgement
+
+The same reviewed branch now supplies the separate web view and maintained CLI:
+
+    node scripts/web-site-release.js freeze --root <reviewed-checkout> --admission 2026-12-24 --manifest-sha256 <reviewed-registry-file-digest>
+
+Freeze requires the existing admission source/batch/decision and committed run,
+the production journal fence and ingestion transaction, unchanged canonical weekly
+bytes, and exact membership. An immutable private intent precedes the single
+data/ingestion/web-edition.json effect. It never changes weekly-editions.json.
+Replays verify every source/date/hash field and repair the same effect/receipt.
+The encrypted snapshot refreshes before and after the guarded operation.
+
+ETL captures the new optional configuration, verifies the active frozen ledger/run
+identity, and emits webSourceEdition plus the exact web weekly membership. The
+site and both Raw/Copy Markdown exports use the same explicit dated web label.
+The next canonical email edition at or after the release date supersedes this
+view, without having consumed or advanced its email cutoff. Candidate validation
+also checks this captured source identity. No reviewed fixture is promoted.
+
+After the normal reviewed data PR and exact main Test/Pages success, retain the
+complete actual Pages artifact and previously verified last-good site privately.
+Prepare a secret-free binding JSON with sourceCommit, runId, runAttempt,
+testRunId, testRunAttempt, artifactId, manifestSha256 and candidateId.
+candidateId is SHA256(canonical JSON of {frozenSha256, manifestSha256});
+frozenSha256 hashes the exact web-edition.json bytes. Then:
+
+    node scripts/web-site-release.js ack --root <reviewed-checkout> --binding <private-binding-json> --site <private-complete-Pages-site> --prior <private-verified-last-good-site> --browser-executable <installed-Chromium>
+
+ACK uses the installed supported gh client only to download the pinned artifact;
+it never extracts or prints credentials. GitHub must supply the matching run,
+commit, github-pages artifact identity and ZIP digest. Bounded in-memory ZIP/tar
+reading rejects links, traversal, duplicates and incomplete/extra inventory.
+The supplied site must exactly match that whole artifact. Both exact main runs,
+all six partitions and deployment/build jobs must succeed, main must still match,
+and the committed manifest must match. No latest-green selection is accepted.
+
+The complete live inventory is checked before and after fresh/cached desktop and
+mobile browser verification. Every checked route must show the web source label.
+Private rollback/current artifact bytes and the immutable publication intent are
+retained first. Verification retains its original plan/time; later retries run
+fresh checks independently and preserve the original proof and ACK receipt.
+Final ACK holds the ingestion transaction and checks context again. No command
+in this route calls weekly mark-published or writes the email cutoff. Unknown,
+failed, superseded or differing evidence stops before acknowledgement. It does
+not itself deploy or roll back; a failed live check requires the normal reviewed
+last-good restoration path, with no blind replacement deployment.
+
+Recovery inventory now includes web-source-admissions and the reviewed registry
+alongside the frozen configuration. A catalog snapshot alone is still not a full
+operator capsule. Run the maintained capsule capture/staging verification after
+release and report any existing #36 gap; do not claim full recovery from these
+synthetic tests. Full-size live artifact acquisition, real deployment, live ACK
+and a complete production restore remain unverified until deliberately performed
+through this merged path. No scheduler, email or Reddit action is added.

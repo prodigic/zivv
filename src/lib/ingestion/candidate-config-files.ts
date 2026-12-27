@@ -10,6 +10,7 @@ export const CANDIDATE_CONFIG_FILES = [
   "event-slug-redirects.json",
   "local-artist-verification.json",
   "ingestion/weekly-editions.json",
+  "ingestion/web-edition.json",
   "events.txt",
   "venues.txt",
 ] as const;

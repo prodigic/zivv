@@ -25,6 +25,24 @@ export interface RecentAdditionsIndex {
   }[];
 }
 
+export interface WebSourceEdition {
+  schemaVersion: 1;
+  kind: "steve-web-frozen";
+  sourceDate: string;
+  releaseDate: string;
+  sourceUrl: string;
+  sourceId: string;
+  sourceSha256: string;
+  batchSha256: string;
+  decisionSha256: string;
+  runId: string;
+  ledgerRevision: string;
+  weeklySha256: string;
+  publishedCutoffEpochMs: number;
+  frozenAtEpochMs: number;
+  eventIds: EventId[];
+}
+
 export interface WeeklyEditionSummary {
   editionId: string;
   startEpochMs: number;
@@ -44,6 +62,7 @@ export interface DataManifest {
   lastUpdated: number; // epoch milliseconds
   latestIngestionDate: string; // ISO date of the most recent event batch (YYYY-MM-DD)
   weeklyEdition?: WeeklyEditionSummary;
+  webSourceEdition?: WebSourceEdition;
 
   // Statistics
   totalEvents: number;

@@ -4,6 +4,7 @@ import { validateLedger } from "./ledger.js";
 import { decryptLedgerSnapshot } from "./encrypted-backup.js";
 import { canonicalJson, ledgerDigest } from "./sqlite-store.js";
 import { parseWeeklyEditionLedger } from "./weekly.js";
+import { activeWebEdition, webWeeklySummary } from "./web-site-edition.js";
 import { normalizeSiteBase } from "../../utils/site-base.js";
 import { localDateKey } from "../discovery.js";
 import {
@@ -91,6 +92,7 @@ function required(files: ReadonlyMap<string, Buffer>, path: string): Buffer {
   if (!bytes) throw new Error(`Missing candidate file: ${path}`);
   return bytes;
 }
+export { allowed as isReleasePublicPath };
 function allowed(path: string): boolean {
   if (
     [
@@ -153,14 +155,22 @@ export function sealReleaseCandidate(input: CandidateInputs): ReleaseCandidate {
   const weekly = parseWeeklyEditionLedger(
     JSON.parse(weeklyBytes.toString("utf8"))
   );
-  const edition = weekly.editions.find(
-    (item) => item.editionId === input.editionId
-  );
-  if (!edition) throw new Error("Frozen edition not found");
   const latest = [...weekly.editions].sort(
     (a, b) => b.endEpochMs - a.endEpochMs
   )[0];
-  same(latest.editionId, edition.editionId, "exported edition selection");
+  const web = activeWebEdition(
+    configurationJson(input.configuration, "ingestion/web-edition.json"),
+    input.ledger,
+    weeklyBytes,
+    latest ? { ...latest, eventIds: latest.eventIds.map(Number) } : undefined
+  );
+  const edition = web
+    ? webWeeklySummary(web)
+    : weekly.editions.find((item) => item.editionId === input.editionId);
+  if (!edition || edition.editionId !== input.editionId)
+    throw new Error("Frozen edition not found");
+  if (!web)
+    same(latest.editionId, edition.editionId, "exported edition selection");
   const eventIds = new Set(
     input.ledger.events.map((event) => Number(event.id))
   );
@@ -206,6 +216,7 @@ export function sealReleaseCandidate(input: CandidateInputs): ReleaseCandidate {
     },
     "frozen edition"
   );
+  same(manifest.webSourceEdition ?? null, web, "web source disclosure");
   const chunks = object(manifest.chunks);
   if (!Array.isArray(chunks.events)) throw new Error("Missing event chunks");
   for (const [kind, filename] of Object.entries({
