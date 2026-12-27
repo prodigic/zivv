@@ -604,6 +604,52 @@
     },
     {
       "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        164120160
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-06-16",
+      "dateEpochMs": 1813147200000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 164120160,
+      "id": 969926454,
+      "isFree": false,
+      "priceMax": 19.06,
+      "priceMin": 19.06,
+      "provenanceConflicts": [],
+      "slug": "2027-06-16-uncle-strut-kilowatt",
+      "sourceLineNumber": 941,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:c3a6eac1edee4149",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1433810567,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1813197600000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1433810567,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
       "ageRestriction": "all-ages",
       "announcedAtEpochMs": null,
       "artistIds": [
@@ -846,6 +892,52 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1797638670552,
       "venueId": 1276498217,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1547273700
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-06-23",
+      "dateEpochMs": 1813752000000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1547273700,
+      "id": 843707656,
+      "isFree": false,
+      "priceMax": 24.72,
+      "priceMin": 24.72,
+      "provenanceConflicts": [],
+      "slug": "2027-06-23-vlad-holiday-kilowatt",
+      "sourceLineNumber": 948,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:a2fcd2e3febd8470",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1433810567,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1813802400000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1433810567,
       "venueType": "club"
     },
     {
