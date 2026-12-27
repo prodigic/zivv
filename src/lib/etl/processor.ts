@@ -37,6 +37,10 @@ import type { LocalArtistVerificationLedger } from "../ingestion/local-artist-ve
 import { withIngestionLock } from "../ingestion/lock.js";
 import { isEventUpcoming, localDateKey } from "../discovery.js";
 import { DataIndexer, DataChunker, SearchIndexBuilder } from "./indexer.js";
+import {
+  activeWebEdition,
+  webWeeklySummary,
+} from "../ingestion/web-site-edition.js";
 
 /** Export the durable ledger. Rebuilding is deliberately not an import. */
 export class ETLProcessor {
@@ -199,6 +203,16 @@ export class ETLProcessor {
             eventIds: edition.eventIds.map(Number),
             datasetVersion: edition.datasetVersion,
           };
+      }
+      const web = activeWebEdition(
+        configurationJson(configuration, "ingestion/web-edition.json"),
+        ledger,
+        configuration["ingestion/weekly-editions.json"],
+        manifest.weeklyEdition
+      );
+      if (web) {
+        manifest.webSourceEdition = web;
+        manifest.weeklyEdition = webWeeklySummary(web);
       }
       const verification: LocalArtistVerificationLedger =
         configuration["local-artist-verification.json"] !== null
