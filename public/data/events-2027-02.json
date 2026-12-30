@@ -1240,6 +1240,56 @@
     },
     {
       "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1807643850,
+        465883601,
+        1933281492,
+        1862741530,
+        399184895
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-02-05",
+      "dateEpochMs": 1801828800000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1807643850,
+      "id": 1429933870,
+      "isFree": false,
+      "priceMax": 10,
+      "priceMin": 10,
+      "provenanceConflicts": [],
+      "slug": "2027-02-05-stand-tall-guitar-wars",
+      "sourceLineNumber": 349,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:b3bd4494911192f2",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1917599447,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1801882800000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1917599447,
+      "venueType": "diy"
+    },
+    {
+      "addedDateProvenance": "observed",
       "ageRestriction": "21+",
       "announcedAtEpochMs": null,
       "artistIds": [
@@ -1812,6 +1862,55 @@
     },
     {
       "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1315370567,
+        44830907,
+        530023808,
+        1851045720
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-02-06",
+      "dateEpochMs": 1801915200000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1315370567,
+      "id": 1111517260,
+      "isFree": false,
+      "notes": "Nick Medvedeff Memorial",
+      "priceMax": 20,
+      "priceMin": 15,
+      "provenanceConflicts": [],
+      "slug": "2027-02-06-yea-ming-and-the-rumours-kilowatt",
+      "sourceLineNumber": 359,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:423663bf29637c69",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1433810567,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1433810567,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
       "ageRestriction": "all-ages",
       "announcedAtEpochMs": null,
       "artistIds": [
@@ -2098,6 +2197,54 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1797638670552,
       "venueId": 1393740940,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1975546676,
+        814804347,
+        629131816
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-02-07",
+      "dateEpochMs": 1802001600000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1975546676,
+      "id": 25982874,
+      "isFree": true,
+      "provenanceConflicts": [],
+      "slug": "2027-02-07-dopamine-drive-kilowatt",
+      "sourceLineNumber": 369,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:cba930de1555b50d",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1433810567,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1802055600000,
+      "status": "confirmed",
+      "tags": [
+        "free"
+      ],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1433810567,
       "venueType": "club"
     },
     {
@@ -2627,6 +2774,56 @@
       "ageRestriction": "all-ages",
       "announcedAtEpochMs": null,
       "artistIds": [
+        998448729,
+        147420795,
+        544965270,
+        399184895,
+        776659870
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-02-09",
+      "dateEpochMs": 1802174400000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 998448729,
+      "id": 473836072,
+      "isFree": false,
+      "priceMax": 15,
+      "priceMin": 15,
+      "provenanceConflicts": [],
+      "slug": "2027-02-09-altar-no-label-gallery-5891-san-pablo",
+      "sourceLineNumber": 372,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:3f0aee6051891638",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 2001974617,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1802228400000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 2001974617,
+      "venueType": "diy"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
         1662510823
       ],
       "createdAtEpochMs": 1795221288328,
@@ -2853,6 +3050,54 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1797638670552,
       "venueId": 383449139,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        995005466,
+        1605826946,
+        990465302
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-02-10",
+      "dateEpochMs": 1802260800000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 995005466,
+      "id": 1395841146,
+      "isFree": true,
+      "provenanceConflicts": [],
+      "slug": "2027-02-10-edgar-kilowatt",
+      "sourceLineNumber": 386,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:ff856ef654d3f476",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1433810567,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1802318400000,
+      "status": "confirmed",
+      "tags": [
+        "free"
+      ],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1433810567,
       "venueType": "club"
     },
     {
@@ -3301,6 +3546,55 @@
       "updatedAtEpochMs": 1797638670552,
       "venueId": 463728167,
       "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1663401978,
+        569410479,
+        183257584
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-02-11",
+      "dateEpochMs": 1802347200000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1663401978,
+      "id": 1224307659,
+      "isFree": false,
+      "notes": "Becky'S 40th Birthday",
+      "priceMax": 23.48,
+      "priceMin": 23.48,
+      "provenanceConflicts": [],
+      "slug": "2027-02-11-eggcorn-the-ivy-room",
+      "sourceLineNumber": 390,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:b8150a1c6a03f315",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1689618485,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1802403000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1689618485,
+      "venueType": "club"
     },
     {
       "addedDateProvenance": "observed",
@@ -3922,6 +4216,55 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1797638670552,
       "venueId": 1217828948,
+      "venueType": "diy"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1861563088,
+        666383622,
+        628670164,
+        1861964478
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-02-12",
+      "dateEpochMs": 1802433600000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1861563088,
+      "id": 1641489390,
+      "isFree": false,
+      "priceMax": 21,
+      "priceMin": 15,
+      "provenanceConflicts": [],
+      "slug": "2027-02-12-hemotoxin-the-dna-lounge",
+      "sourceLineNumber": 404,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:fdf963b9d7862d4b",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 405307007,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1802489400000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 405307007,
       "venueType": "diy"
     },
     {
@@ -4973,6 +5316,59 @@
     },
     {
       "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1027583203,
+        291402994,
+        1500327557,
+        996751151,
+        1511499031,
+        2025401283,
+        1755852926,
+        194366139
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-02-14",
+      "dateEpochMs": 1802606400000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1027583203,
+      "id": 1150414207,
+      "isFree": false,
+      "priceMax": 32.96,
+      "priceMin": 32.96,
+      "provenanceConflicts": [],
+      "slug": "2027-02-14-monty-neysmith-kilowatt",
+      "sourceLineNumber": 427,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:682da2303d4b7314",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1433810567,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1802664000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1433810567,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
       "ageRestriction": "all-ages",
       "announcedAtEpochMs": null,
       "artistIds": [
@@ -5758,6 +6154,54 @@
       "updatedAtEpochMs": 1797638670552,
       "venueId": 1080825327,
       "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        888798307,
+        903264376,
+        289669662
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-02-18",
+      "dateEpochMs": 1802952000000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 888798307,
+      "id": 148848031,
+      "isFree": false,
+      "priceMax": 38,
+      "priceMin": 26,
+      "provenanceConflicts": [],
+      "slug": "2027-02-18-beyond-creation-the-dna-lounge",
+      "sourceLineNumber": 441,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:4137d302c3f8e849",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 405307007,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1803007800000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 405307007,
+      "venueType": "diy"
     },
     {
       "addedDateProvenance": "legacy-batch",

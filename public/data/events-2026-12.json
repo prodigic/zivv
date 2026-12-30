@@ -22277,6 +22277,61 @@
       "venueType": "major"
     },
     {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        144851308,
+        629133014,
+        465680477,
+        1062798255,
+        1221431290,
+        447140656,
+        1109259582,
+        296592542,
+        1971311387
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2026-12-26",
+      "dateEpochMs": 1798286400000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 144851308,
+      "id": 1403007566,
+      "isFree": true,
+      "provenanceConflicts": [],
+      "slug": "2026-12-26-durango-dogs-winters-tavern",
+      "sourceLineNumber": 11,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:9e4eb90928e26eb2",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 170296881,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1798329600000,
+      "status": "confirmed",
+      "tags": [
+        "free",
+        "matinee"
+      ],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 170296881,
+      "venueType": "club"
+    },
+    {
       "addedDateProvenance": "legacy-batch",
       "ageRestriction": "all-ages",
       "announcedAtEpochMs": null,
@@ -22671,6 +22726,154 @@
       "ageRestriction": "all-ages",
       "announcedAtEpochMs": null,
       "artistIds": [
+        748047182,
+        1239356274,
+        930325524
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2026-12-27",
+      "dateEpochMs": 1798372800000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 748047182,
+      "id": 1137026361,
+      "isFree": false,
+      "provenanceConflicts": [],
+      "slug": "2026-12-27-persephone-924-gilman-street",
+      "sourceLineNumber": 14,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:66243ffa514dab3c",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 888749966,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1798426800000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 888749966,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        984803941,
+        1219566382
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2026-12-27",
+      "dateEpochMs": 1798372800000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 984803941,
+      "id": 434953855,
+      "isFree": true,
+      "notes": "comedy",
+      "provenanceConflicts": [],
+      "slug": "2026-12-27-petra-bric-a-brac",
+      "sourceLineNumber": 17,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:8aac87167f6d4b4b",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 413292306,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1798430400000,
+      "status": "confirmed",
+      "tags": [
+        "free"
+      ],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 413292306,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1813932083,
+        455124586,
+        230067772,
+        815512427,
+        1221627086,
+        1420000601,
+        1415949667,
+        950356672,
+        1404913637
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2026-12-27",
+      "dateEpochMs": 1798372800000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1813932083,
+      "id": 1963100862,
+      "isFree": false,
+      "priceMax": 31.71,
+      "priceMin": 31.71,
+      "provenanceConflicts": [],
+      "slug": "2026-12-27-ben-morrison-hopmonk",
+      "sourceLineNumber": 20,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:d7a04e1f750a478a",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 410740820,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1798423200000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 410740820,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
         373964695,
         211843476,
         1971712862
@@ -22909,6 +23112,49 @@
       "timezone": "America/Los_Angeles",
       "updatedAtEpochMs": 1794017623435,
       "venueId": 410740820,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "21+",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1705634842
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2026-12-29",
+      "dateEpochMs": 1798545600000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1705634842,
+      "id": 142644215,
+      "isFree": false,
+      "provenanceConflicts": [],
+      "slug": "2026-12-29-boney-james-yoshis",
+      "sourceLineNumber": 22,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:d5a8800036769276",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 174354249,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 174354249,
       "venueType": "club"
     },
     {
@@ -24605,6 +24851,109 @@
       "updatedAtEpochMs": 1797046058345,
       "venueId": 1080825327,
       "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1441432690,
+        123278146,
+        1684478805,
+        985992636,
+        823112536,
+        1284728383
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2026-12-31",
+      "dateEpochMs": 1798718400000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1441432690,
+      "id": 1245999955,
+      "isFree": true,
+      "notes": "message bands for location",
+      "provenanceConflicts": [],
+      "slug": "2026-12-31-daly-rose-the-meadow",
+      "sourceLineNumber": 39,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:af5c5aee4b0e0564",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1987644684,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1798772400000,
+      "status": "confirmed",
+      "tags": [
+        "free"
+      ],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1987644684,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        656275654,
+        235405002,
+        994429922,
+        131616782,
+        1424007461
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2026-12-31",
+      "dateEpochMs": 1798718400000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 656275654,
+      "id": 61400933,
+      "isFree": true,
+      "notes": "message bands for location",
+      "provenanceConflicts": [],
+      "slug": "2026-12-31-insoms-somewhere",
+      "sourceLineNumber": 54,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:228b01fd2440f817",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1038152615,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1798772400000,
+      "status": "confirmed",
+      "tags": [
+        "free"
+      ],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1038152615,
+      "venueType": "club"
     }
   ]
 }
