@@ -239,6 +239,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install checksum-pinned actionlint
         env:
@@ -253,6 +255,23 @@ jobs:
           echo "$ACTIONLINT_SHA256  actionlint.tar.gz" | sha256sum --check --strict
           tar -xzf actionlint.tar.gz actionlint
           echo "$tool_directory" >> "$GITHUB_PATH"
+
+      - name: Setup audit Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.19.0"
+
+      - name: Audit exact data-only boundary (does not reuse tests)
+        env:
+          AUDIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          AUDIT_HEAD: ${{ github.sha }}
+        run: |
+          node --test src/test/ci/data-release-audit.test.mjs
+          if [ -z "$AUDIT_BASE" ] || [ "$AUDIT_BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo 'No comparison base: full validation required.'
+          else
+            node scripts/audit-data-release.mjs --root . --base "$AUDIT_BASE" --head "$AUDIT_HEAD"
+          fi
 
       - name: Validate all workflow semantics
         run: actionlint -shellcheck= -pyflakes=
