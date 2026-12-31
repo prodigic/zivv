@@ -471,6 +471,61 @@ describe("offline operator recovery capsules", () => {
       "UNCLASSIFIED_OPERATOR_ARTIFACT"
     );
   });
+  it.each([
+    ["historical-looking directory", "friday-2026-10-16", "receipt.json"],
+    ["known-prefix lookalike", "email-intake-legacy", "receipt.json"],
+    [
+      "source-wake ownership marker",
+      "friday-mailbox-wake-active",
+      "owner.json",
+    ],
+    ["unknown recovery-key sibling", "recovery", "historical-receipt.json"],
+  ])(
+    "keeps %s unclassified through the actual capture CLI without dropping or relocating evidence",
+    async (_label, family, filename) => {
+      loadBackupKey(operator, true); // New synthetic fixture key; never the live operator key.
+      const path = join(operator, family, filename),
+        bytes = Buffer.from('{"kind":"synthetic-unproven-history"}\n');
+      write(path, bytes);
+      const before = readSqliteLedger(join(operator, "ledger.sqlite")),
+        out = join(directory, "must-not-exist.enc");
+      const result = spawnSync(
+        process.execPath,
+        [
+          resolve("scripts/operator-recovery.js"),
+          "capture",
+          "--root",
+          root,
+          "--out",
+          out,
+        ],
+        {
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 15000,
+          env: { ...process.env, ZIVV_LEDGER_HOME: operator },
+        }
+      );
+      expect(result.error).toBeUndefined();
+      expect(result.stdout).toBe("");
+      expect(result.status, result.stdout + result.stderr).toBe(1);
+      expect(result.stderr).toContain("UNCLASSIFIED_OPERATOR_ARTIFACT");
+      expect(result.stderr).not.toContain(family);
+      expect(result.stderr).not.toContain(path);
+      expect(existsSync(out)).toBe(false);
+      expect(readFileSync(path)).toEqual(bytes);
+      expect(readSqliteLedger(join(operator, "ledger.sqlite"))).toEqual(before);
+      const journal = new WeeklyRunJournal(operator),
+        lease = journal.acquire("prodigic/zivv/production");
+      try {
+        journal.checkOwnership(lease);
+        expect(readFileSync(path)).toEqual(bytes);
+      } finally {
+        journal.release(lease);
+        journal.close();
+      }
+    }
+  );
   it("refuses a journal run whose retained original source artifact was removed", async () => {
     const db = new DatabaseSync(join(operator, "weekly-runs.sqlite"));
     try {

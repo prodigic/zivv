@@ -99,6 +99,10 @@ designated recovery-key directory stop capture for classification. Arbitrary
 standalone review directories outside these roots are not silently treated as
 recoverable worker state: referenced external work directories stop validation.
 
+The [classification audit](operator-recovery-classification-audit.md) records the
+source-contract boundaries and missing evidence for historical families. It does
+not admit unknown names or authorize production inspection/capture.
+
 Every admitted source needs its retained raw MIME, text and exact receipt;
 correction approval files must match journal evidence. Successful loads need the
 original report digest, not merely a report filename. Successful exports need
