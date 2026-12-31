@@ -17,7 +17,15 @@ import { PROMOTION_DESTINATIONS } from "./promotion-control.js";
 import { fridayDeliveryTimes } from "./weekly.js";
 import { readVerifiedFridayWatchdogEvidence } from "./friday-independent-watchdog.js";
 
-export type FridayNotice = FridayMonitorNotice | FridayRunAttentionNotice;
+import {
+  fridayAcquisitionAttention,
+  readFridayAcquisitionAttention,
+  type FridayAcquisitionAttentionNotice,
+} from "./friday-acquisition-attention.js";
+export type FridayNotice =
+  | FridayMonitorNotice
+  | FridayRunAttentionNotice
+  | FridayAcquisitionAttentionNotice;
 
 type PublicationEvidence = Parameters<typeof inspectFridayVerifiedRelease>[0];
 type CoverageEvidence = Parameters<
@@ -73,7 +81,7 @@ function invalid(): never {
 function validKey(value: unknown): value is string {
   return (
     typeof value === "string" &&
-    /^friday\/\d{4}-\d{2}-\d{2}\/(?:(?:missing-source|missed-start)\/[1-9]\d{0,15}|stage\/[a-f0-9]{64})$/.test(
+    /^friday\/\d{4}-\d{2}-\d{2}\/(?:(?:missing-source|missed-start)\/[1-9]\d{0,15}|stage\/[a-f0-9]{64}|acquisition\/[A-Z_]{3,64})$/.test(
       value
     )
   );
@@ -102,6 +110,8 @@ function noticeFromJson(key: string, json: unknown): FridayNotice {
   try {
     const [prefix, editionId, kind, epoch] = key.split("/");
     if (kind === "stage") return readFridayRunAttentionNotice(key, json);
+    if (kind === "acquisition")
+      return readFridayAcquisitionAttention(key, json);
     const dueAtEpochMs = Number(epoch);
     if (
       prefix !== "friday" ||
@@ -419,6 +429,15 @@ export class FridayNoticeOutbox {
     input: Parameters<typeof planFridayRunAttention>[0]
   ): FridayNoticeOutboxRecord | null {
     return this.#recordMonitor(planFridayRunAttention(input));
+  }
+
+  recordAcquisitionAttention(
+    editionId: string,
+    reasonCode: string
+  ): FridayNoticeOutboxRecord {
+    return this.#recordMonitor(
+      fridayAcquisitionAttention(editionId, reasonCode)
+    )!;
   }
 
   #recordMonitor(notice: FridayNotice | null): FridayNoticeOutboxRecord | null {

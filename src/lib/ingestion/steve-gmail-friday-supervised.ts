@@ -6,6 +6,38 @@ import { resolveSeparateGmailStorage } from "./steve-gmail-credential-poll.js";
 import { pollFridayGmailWithWindowsCredentials } from "./steve-gmail-friday-poll.js";
 import { fridayDeliveryTimes } from "./weekly.js";
 
+import { safeFridayAcquisitionReason } from "./friday-acquisition-attention.js";
+
+const confirmedFailures = new WeakMap<Error, Buffer>();
+class ConfirmedFridayGmailFailure extends Error {
+  readonly editionId: string;
+  constructor(editionId: string, code: string) {
+    super(safeFridayAcquisitionReason(code));
+    this.editionId = editionId;
+    Object.freeze(this);
+  }
+}
+/** Only errors minted after this supervisor confirms native worker exit qualify. */
+export function isConfirmedFridayGmailFailure(
+  error: unknown,
+  frame: Buffer
+): error is ConfirmedFridayGmailFailure {
+  return (
+    error instanceof Error &&
+    Buffer.isBuffer(frame) &&
+    confirmedFailures.get(error) === frame
+  );
+}
+/** Spend only the exact poll invocation's proof; it cannot authorize a later claim. */
+export function consumeConfirmedFridayGmailFailure(
+  error: unknown,
+  frame: Buffer
+): error is ConfirmedFridayGmailFailure {
+  if (!isConfirmedFridayGmailFailure(error, frame)) return false;
+  confirmedFailures.delete(error);
+  return true;
+}
+
 const frameLimit = 16 * 1024;
 const frameFields = [
   "credentialDirectory",
@@ -274,7 +306,16 @@ export async function pollFridayGmailInWindowsJob(
       /(?:^|\n)\{"pollError":"([A-Z][A-Z0-9_]{2,95})"\}\r?(?:\n|$)/u.exec(
         result.stderr.toString("utf8")
       )?.[1];
-    throw Error(code ?? "FRIDAY_GMAIL_WORKER_FAILED");
+    if (result.code === 220 && !result.signal) {
+      const failure = new ConfirmedFridayGmailFailure(
+        input.expectedEditionId,
+        code ?? "FRIDAY_GMAIL_WORKER_FAILED"
+      );
+      // Registration belongs to the verified native result, not a copyable constructor.
+      confirmedFailures.set(failure, bytes);
+      throw failure;
+    }
+    throw Error("FRIDAY_GMAIL_WORKER_REPORT_UNVERIFIED");
   }
   return readReport(result.stdout, input);
 }

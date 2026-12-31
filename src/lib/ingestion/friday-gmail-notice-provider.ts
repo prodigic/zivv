@@ -1,3 +1,4 @@
+import { readFridayAcquisitionAttention } from "./friday-acquisition-attention.js";
 import { createHash } from "node:crypto";
 import type { FridayNotice } from "./friday-notice-outbox.js";
 import { writeFridayRunAttentionNotice } from "./friday-run-attention.js";
@@ -101,6 +102,17 @@ const stageActions = {
 } as const;
 
 function noticeMessage(notice: Readonly<FridayNotice>) {
+  if (notice.kind === "acquisition-attention") {
+    try {
+      readFridayAcquisitionAttention(notice.key, JSON.stringify(notice));
+    } catch {
+      return fail("GMAIL_NOTICE_CONFIGURATION_INVALID");
+    }
+    return {
+      subject: `Zivv Friday ${notice.editionId}: source acquisition failed`,
+      body: `Source acquisition for ${notice.editionId} failed (${notice.reasonCode}) after the supervised worker exited. Check supported mailbox access and the private intake result. Keep the last verified release. The next wake may retry only after durable notice recording and normal ownership checks. If a wake remains occupied, reconcile its launcher, Windows job and retained batches before retrying; never remove an uncertain owner's marker.`,
+    };
+  }
   if (notice.kind === "run-attention") {
     try {
       writeFridayRunAttentionNotice(notice);
