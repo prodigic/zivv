@@ -112,6 +112,7 @@
     "src/test/ingestion/friday-release-cli.test.ts",
     "src/test/ingestion/windows-friday-task-plan.test.ts",
     "src/test/ingestion/steve-web-admission.test.ts",
+    "src/test/ingestion/same-run-pages-authority.test.ts",
     "src/test/ingestion/friday-acquisition-attention.test.ts"
   ],
   "exclude": []

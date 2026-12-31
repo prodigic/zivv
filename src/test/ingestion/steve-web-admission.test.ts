@@ -1,4 +1,6 @@
 import { zipSync } from "fflate";
+import { sameRunFixture } from "./helpers/same-run-pages-fixture.js";
+import { CURRENT_PARTITIONS } from "../../lib/ingestion/pages-validation-policy.js";
 import { createPagesPublicArchive } from "../../lib/ingestion/pages-candidate-runner.js";
 import { readWebPagesArtifactZip } from "../../lib/ingestion/web-pages-artifact.js";
 import {
@@ -336,7 +338,7 @@ async function loaded() {
   expect(f.run().status).toBe(0);
   return f;
 }
-async function released() {
+async function released(singleRun = false) {
   const f = await loaded();
   const frozen = await guarded(f, () =>
     freezeSteveWebEdition(f.root, f.decision)
@@ -367,7 +369,7 @@ async function released() {
     runId: 700,
     artifactId: 800,
     runAttempt: 1,
-    testRunId: 701,
+    testRunId: singleRun ? 700 : 701,
     testRunAttempt: 1,
     manifestSha256: sha(manifest),
     candidateId: sha(
@@ -380,6 +382,7 @@ async function released() {
   const zip = Buffer.from(
     zipSync({ "artifact.tar": createPagesPublicArchive(files) })
   );
+  const sameRun = singleRun ? sameRunFixture(binding, zip) : undefined;
   let changed = "",
     sweeps = 0;
   const fetcher: typeof fetch = async (input) => {
@@ -398,6 +401,15 @@ async function released() {
         conclusion: changed === "failed" ? "failure" : "success",
       });
     if (url.endsWith("/.github/ingestion-partitions.json")) {
+      if (singleRun)
+        return new Response(
+          JSON.stringify({
+            schemaVersion: 2,
+            topology: "same-run",
+            partitions: CURRENT_PARTITIONS,
+          }),
+          { status: 200 }
+        );
       if (changed === "legacy-policy")
         return new Response(null, { status: 404 });
       if (changed === "policy-failed")
@@ -424,6 +436,8 @@ async function released() {
         { status: 200 }
       );
     }
+    if (sameRun && (url.includes("/actions/") || url.includes("/git/commits/")))
+      return sameRun.fetcher(input);
     let body: unknown;
     if (url.includes("/actions/artifacts/800"))
       body = {
@@ -495,7 +509,8 @@ async function released() {
     return new Response(JSON.stringify(body), { status: 200 });
   };
   const dependencies = {
-    downloadArtifact: () => zip,
+    downloadArtifact: (id: number) =>
+      sameRun ? sameRun.downloadArtifact(id) : zip,
     fetcher,
     inventory: async (
       options: Parameters<
@@ -724,10 +739,15 @@ it.each([
       ).toBe(f.weekly);
   }
 );
-it.each(["intent", "verified", "acknowledged"] as const)(
-  "resumes ACK interruption after %s exactly without another load",
-  async (phase) => {
-    const f = await released(),
+it.each(
+  (["intent", "verified", "acknowledged"] as const).flatMap((phase) => [
+    { phase, singleRun: false },
+    { phase, singleRun: true },
+  ])
+)(
+  "resumes ACK interruption after $phase (same-run=$singleRun) exactly without another load",
+  async ({ phase, singleRun }) => {
+    const f = await released(singleRun),
       before = readCanonicalSqliteLedgerReadOnly(
         join(f.operator, "ledger.sqlite")
       );
@@ -941,4 +961,37 @@ it("replays the authenticated historical six-group contract without requiring ne
   expect(replay.receipt).toEqual(first.receipt);
   expect(replay.replay).toBe(true);
   expect(first.receipt.cutoffUnchanged).toBe(true);
+}, 15000);
+
+it("acknowledges same-run schema2 proof with identical replay and unchanged email ledger", async () => {
+  const f = await released(true),
+    before = readCanonicalSqliteLedgerReadOnly(
+      join(f.operator, "ledger.sqlite")
+    );
+  const first = await f.ack(),
+    second = await f.ack();
+  expect(first.replay).toBe(false);
+  expect(second.replay).toBe(true);
+  expect(first.receipt).toEqual(second.receipt);
+  expect(first.receipt.canonicalEmailCutoffEpochMs).toBe(1000);
+  const evidencePath = join(
+    f.operator,
+    "web-source-admissions",
+    f.frozen.decisionSha256,
+    "releases",
+    f.binding.candidateId,
+    "verification.json"
+  );
+  const evidence = JSON.parse(readFileSync(evidencePath, "utf8"));
+  expect(evidence.authority.format).toBe("same-run-v2");
+  expect(evidence.authority.producerArtifactId).toBe(801);
+  evidence.authority.producerArtifactId = 999;
+  writeFileSync(evidencePath, JSON.stringify(evidence));
+  await expect(f.ack()).rejects.toThrow();
+  expect(
+    readCanonicalSqliteLedgerReadOnly(join(f.operator, "ledger.sqlite"))
+  ).toEqual(before);
+  expect(
+    readFileSync(join(f.root, "data/ingestion/weekly-editions.json"), "utf8")
+  ).toBe(f.weekly);
 }, 15000);
