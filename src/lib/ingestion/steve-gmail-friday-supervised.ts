@@ -14,7 +14,6 @@ class ConfirmedFridayGmailFailure extends Error {
   constructor(editionId: string, code: string) {
     super(safeFridayAcquisitionReason(code));
     this.editionId = editionId;
-    confirmedFailures.add(this);
     Object.freeze(this);
   }
 }
@@ -293,11 +292,15 @@ export async function pollFridayGmailInWindowsJob(
       /(?:^|\n)\{"pollError":"([A-Z][A-Z0-9_]{2,95})"\}\r?(?:\n|$)/u.exec(
         result.stderr.toString("utf8")
       )?.[1];
-    if (result.code === 220 && !result.signal)
-      throw new ConfirmedFridayGmailFailure(
+    if (result.code === 220 && !result.signal) {
+      const failure = new ConfirmedFridayGmailFailure(
         input.expectedEditionId,
         code ?? "FRIDAY_GMAIL_WORKER_FAILED"
       );
+      // Registration belongs to the verified native result, not a copyable constructor.
+      confirmedFailures.add(failure);
+      throw failure;
+    }
     throw Error("FRIDAY_GMAIL_WORKER_REPORT_UNVERIFIED");
   }
   return readReport(result.stdout, input);

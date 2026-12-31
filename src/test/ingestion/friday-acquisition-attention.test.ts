@@ -317,3 +317,19 @@ it("keeps a confirmed failure occupied when no outbox is configured", async () =
   ).rejects.toThrow("GMAIL_TRANSPORT_FAILED");
   expect(existsSync(f.marker)).toBe(true);
 });
+
+it("does not let a copied failure constructor manufacture confirmed-exit authority", async () => {
+  const f = await fixture();
+  mocked.run.mockResolvedValue(terminal());
+  let confirmed: unknown;
+  try {
+    await pollFridayGmailInWindowsJob(f.frame, 5000);
+  } catch (error) {
+    confirmed = error;
+  }
+  expect(isConfirmedFridayGmailFailure(confirmed)).toBe(true);
+  const copiedConstructor = Object.getPrototypeOf(confirmed)
+    .constructor as new (editionId: string, code: string) => Error;
+  const forged = new copiedConstructor(editionId, "GMAIL_TRANSPORT_FAILED");
+  expect(isConfirmedFridayGmailFailure(forged)).toBe(false);
+});
