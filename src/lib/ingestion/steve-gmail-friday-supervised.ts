@@ -8,7 +8,7 @@ import { fridayDeliveryTimes } from "./weekly.js";
 
 import { safeFridayAcquisitionReason } from "./friday-acquisition-attention.js";
 
-const confirmedFailures = new WeakSet<Error>();
+const confirmedFailures = new WeakMap<Error, Buffer>();
 class ConfirmedFridayGmailFailure extends Error {
   readonly editionId: string;
   constructor(editionId: string, code: string) {
@@ -19,9 +19,23 @@ class ConfirmedFridayGmailFailure extends Error {
 }
 /** Only errors minted after this supervisor confirms native worker exit qualify. */
 export function isConfirmedFridayGmailFailure(
-  error: unknown
+  error: unknown,
+  frame: Buffer
 ): error is ConfirmedFridayGmailFailure {
-  return error instanceof Error && confirmedFailures.has(error);
+  return (
+    error instanceof Error &&
+    Buffer.isBuffer(frame) &&
+    confirmedFailures.get(error) === frame
+  );
+}
+/** Spend only the exact poll invocation's proof; it cannot authorize a later claim. */
+export function consumeConfirmedFridayGmailFailure(
+  error: unknown,
+  frame: Buffer
+): error is ConfirmedFridayGmailFailure {
+  if (!isConfirmedFridayGmailFailure(error, frame)) return false;
+  confirmedFailures.delete(error);
+  return true;
 }
 
 const frameLimit = 16 * 1024;
@@ -298,7 +312,7 @@ export async function pollFridayGmailInWindowsJob(
         code ?? "FRIDAY_GMAIL_WORKER_FAILED"
       );
       // Registration belongs to the verified native result, not a copyable constructor.
-      confirmedFailures.add(failure);
+      confirmedFailures.set(failure, bytes);
       throw failure;
     }
     throw Error("FRIDAY_GMAIL_WORKER_REPORT_UNVERIFIED");

@@ -23,7 +23,7 @@ import {
   summarizeRetainedSteveEmailLoad,
 } from "./steve-email-load.js";
 import {
-  isConfirmedFridayGmailFailure,
+  consumeConfirmedFridayGmailFailure,
   pollFridayGmailInWindowsJob,
   verifyFridayGmailMissingScan,
 } from "./steve-gmail-friday-supervised.js";
@@ -267,9 +267,9 @@ export async function runFridayMailboxWake(
     report = await poll(frame, workerBudgetMs);
   } catch (error) {
     if (
-      isConfirmedFridayGmailFailure(error) &&
-      error.editionId === editionId &&
-      config.missingSourceNotice
+      config.missingSourceNotice &&
+      consumeConfirmedFridayGmailFailure(error, frame) &&
+      error.editionId === editionId
     ) {
       try {
         recordOperatorFridayAcquisitionFailure(

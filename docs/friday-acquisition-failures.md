@@ -4,8 +4,10 @@ The optional wake now preserves a confirmed failed native worker exit through
 the polling wrapper. Only the native supervisor's exited/code220/no-signal
 result can mint that in-process proof. An error string, copied object, unexpected
 exit, stopped worker, transport failure or uncertain termination cannot do so.
-Proof registration occurs only in the verified native-result branch; rebuilding
-a caught error through its constructor cannot register another object.
+Proof registration occurs only in the verified native-result branch, bound to
+the exact input-frame object and consumed once by its wake. Rebuilding a caught
+error or rethrowing a genuine failure from an earlier same-edition poll cannot
+authorize a different wake. This in-process proof is not persisted crash authority.
 Provider reason codes are reduced to an allowlist; arbitrary details become
 FRIDAY_GMAIL_WORKER_FAILED.
 

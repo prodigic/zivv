@@ -34,6 +34,7 @@ vi.mock("../../lib/ingestion/recovery-windows-job-runner.js", () => ({
 import {
   pollFridayGmailInWindowsJob,
   isConfirmedFridayGmailFailure,
+  consumeConfirmedFridayGmailFailure,
 } from "../../lib/ingestion/steve-gmail-friday-supervised.js";
 import { runFridayMailboxWake } from "../../lib/ingestion/steve-gmail-friday-wake.js";
 const editionId = "2026-10-16",
@@ -118,6 +119,7 @@ async function fixture() {
     base,
     operatorDirectory,
     outboxDirectory,
+    config,
     frame,
     wake,
     marker,
@@ -174,9 +176,12 @@ it("retains ownership if notice persistence fails before release", async () => {
   await expect(f.wake()).rejects.toThrow("FRIDAY_MAILBOX_WAKE_OCCUPIED");
 });
 it("does not accept forged error text as confirmed termination", async () => {
-  expect(isConfirmedFridayGmailFailure(Error("GMAIL_TRANSPORT_FAILED"))).toBe(
-    false
-  );
+  expect(
+    isConfirmedFridayGmailFailure(
+      Error("GMAIL_TRANSPORT_FAILED"),
+      Buffer.alloc(0)
+    )
+  ).toBe(false);
   const f = await fixture();
   await expect(
     runFridayMailboxWake(
@@ -211,7 +216,7 @@ it("sanitizes confirmed provider failure and rejects nonnative exit authority", 
     await pollFridayGmailInWindowsJob(f.frame, 5000);
     throw Error("EXPECTED_FAILURE");
   } catch (error) {
-    expect(isConfirmedFridayGmailFailure(error)).toBe(false);
+    expect(isConfirmedFridayGmailFailure(error, f.frame)).toBe(false);
   }
 });
 
@@ -327,9 +332,50 @@ it("does not let a copied failure constructor manufacture confirmed-exit authori
   } catch (error) {
     confirmed = error;
   }
-  expect(isConfirmedFridayGmailFailure(confirmed)).toBe(true);
+  expect(isConfirmedFridayGmailFailure(confirmed, f.frame)).toBe(true);
   const copiedConstructor = Object.getPrototypeOf(confirmed)
     .constructor as new (editionId: string, code: string) => Error;
   const forged = new copiedConstructor(editionId, "GMAIL_TRANSPORT_FAILED");
-  expect(isConfirmedFridayGmailFailure(forged)).toBe(false);
+  expect(isConfirmedFridayGmailFailure(forged, f.frame)).toBe(false);
+});
+
+it("does not reuse a genuine failure from an earlier same-edition poll to release a new wake", async () => {
+  const f = await fixture();
+  mocked.run.mockResolvedValue(terminal());
+  let retained: unknown;
+  try {
+    await pollFridayGmailInWindowsJob(f.frame, 5000);
+  } catch (error) {
+    retained = error;
+  }
+  expect(isConfirmedFridayGmailFailure(retained, f.frame)).toBe(true);
+  await expect(
+    runFridayMailboxWake(join(f.base, "checkout"), f.config, 5000, {
+      clock: () => now,
+      poll: async () => {
+        throw retained;
+      },
+      load: f.load,
+    })
+  ).rejects.toThrow("GMAIL_TRANSPORT_FAILED");
+  expect(existsSync(f.marker)).toBe(true);
+  expect(f.load).not.toHaveBeenCalled();
+});
+
+it("binds and consumes failure authority once for the exact frame object", async () => {
+  const f = await fixture();
+  mocked.run.mockResolvedValue(terminal());
+  let failure: unknown;
+  try {
+    await pollFridayGmailInWindowsJob(f.frame, 5000);
+  } catch (error) {
+    failure = error;
+  }
+  expect(isConfirmedFridayGmailFailure(failure, f.frame)).toBe(true);
+  expect(
+    consumeConfirmedFridayGmailFailure(failure, Buffer.from(f.frame))
+  ).toBe(false);
+  expect(consumeConfirmedFridayGmailFailure(failure, f.frame)).toBe(true);
+  expect(consumeConfirmedFridayGmailFailure(failure, f.frame)).toBe(false);
+  expect(isConfirmedFridayGmailFailure(failure, f.frame)).toBe(false);
 });
