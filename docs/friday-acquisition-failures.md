@@ -94,3 +94,31 @@ the job containment behavior separately; they do not establish this combined
 wake/journal boundary. A real device reboot and production marker access are
 outside that exercise. Until durable attempt/owner evidence is designed and
 reviewed, no automated recovery can claim to distinguish a rebooted owner safely.
+
+### Deterministic native interruption prerequisite
+
+The existing Windows native test harness retains handles to its self-created
+parent/supervisor/workers and proves their termination, but it runs a generic
+worker rather than a notice-writing mailbox wake. The wake's production failure
+path has no test-only pause or controller handshake between notice commit,
+readback and marker release; those operations are synchronous. Observing SQLite
+from another process and then killing a PID cannot establish the exact boundary.
+This packet therefore does not attempt that interruption or claim a combined
+native crash proof. No production instrumentation is added.
+
+Two further fixtures inject exceptions through a test-only spy immediately
+before recordAcquisitionAttention runs and immediately after its real SQLite
+transaction returns committed, before the caller's independent readback. The
+recording function's database still closes through its existing finally block.
+Restarted wakes refuse the retained marker without another poll or load, the
+fixture ledger is unchanged, and the reopened outbox contains respectively zero
+or one notice. Re-recording the already committed notice preserves the count of
+one. These are ordinary exception/fault-injection tests, not abrupt process
+termination, power-loss durability, native job-empty or reboot evidence.
+
+A future combined native test needs a fixture-only deterministic handshake at
+both transaction boundaries, bound to the exact self-created launcher's retained
+process handle and isolated operator root. The controller must establish its
+observer handles before any termination, await the exact supervisor/job result,
+and preserve uncertain fixture state on failure. Such a harness requires its own
+review; production marker policy must not be relaxed to make the test pass.

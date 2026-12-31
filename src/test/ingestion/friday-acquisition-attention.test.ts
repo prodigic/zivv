@@ -308,6 +308,51 @@ it("preserves a replacement marker after terminal proof and durable notice", asy
     db.close();
   }
 });
+it.each(["before-commit", "after-commit"] as const)(
+  "retains restart refusal when notice recording is interrupted %s",
+  async (boundary) => {
+    const f = await fixture();
+    const ledger = join(f.operatorDirectory, "ledger.sqlite");
+    const before = readCanonicalSqliteLedgerReadOnly(ledger);
+    const record = FridayNoticeOutbox.prototype.recordAcquisitionAttention;
+    const interrupted = vi
+      .spyOn(FridayNoticeOutbox.prototype, "recordAcquisitionAttention")
+      .mockImplementation(function (this: FridayNoticeOutbox, ...args) {
+        if (boundary === "after-commit") record.apply(this, args);
+        throw Error("SYNTHETIC_NOTICE_BOUNDARY_INTERRUPTION");
+      });
+    mocked.run.mockResolvedValue(terminal());
+    await expect(f.wake()).rejects.toThrow(
+      "FRIDAY_GMAIL_FAILURE_NOTICE_UNVERIFIED"
+    );
+    interrupted.mockRestore();
+    expect(existsSync(f.marker)).toBe(true);
+    for (let attempt = 0; attempt < 2; attempt++)
+      await expect(f.wake()).rejects.toThrow("FRIDAY_MAILBOX_WAKE_OCCUPIED");
+    expect(mocked.run).toHaveBeenCalledTimes(1);
+    expect(f.load).not.toHaveBeenCalled();
+    expect(readCanonicalSqliteLedgerReadOnly(ledger)).toEqual(before);
+    const db = new DatabaseSync(
+      join(f.outboxDirectory, "friday-notices.sqlite")
+    );
+    try {
+      const count = () =>
+        db.prepare("SELECT count(*) AS n FROM friday_notice").get()?.n;
+      expect(count()).toBe(boundary === "after-commit" ? 1 : 0);
+      if (boundary === "after-commit") {
+        const outbox = new FridayNoticeOutbox(db);
+        for (let read = 0; read < 2; read++)
+          outbox.recordAcquisitionAttention(
+            editionId,
+            "GMAIL_TRANSPORT_FAILED"
+          );
+        expect(count()).toBe(1);
+      }
+    } finally {
+      db.close();
+    }
+  }
+);
 it("rejects notice tampering and sanitizes arbitrary provider codes", () => {
   const notice = fridayAcquisitionAttention(
     editionId,
