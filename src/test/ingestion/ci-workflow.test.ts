@@ -14,7 +14,7 @@ interface Job {
     "fail-fast"?: boolean;
     matrix?: { partition?: string[] };
   };
-  needs?: string[];
+  needs?: string | string[];
   if?: string;
   steps: {
     run?: string;
@@ -23,7 +23,7 @@ interface Job {
     env?: Record<string, string>;
   }[];
 }
-const workflow = load(readFileSync(".github/workflows/test.yml", "utf8")) as {
+const workflow = load(readFileSync(".github/workflows/deploy.yml", "utf8")) as {
   on: Record<string, { branches?: string[] } | null>;
   permissions: Record<string, string>;
   jobs: Record<string, Job>;
@@ -43,44 +43,47 @@ const bash =
     : "/bin/bash";
 
 describe("PR ingestion and semantic workflow gates", () => {
-  it("keeps Pages partitions equivalent to the complete maintained inventory before build", () => {
-    const pages = load(
-      readFileSync(".github/workflows/deploy.yml", "utf8")
-    ) as {
-      jobs: Record<string, Job & { permissions?: Record<string, string> }>;
-    };
-    const source = workflow.jobs["ingestion-tests"];
-    const partition = pages.jobs["ingestion-checks"];
-    expect(partition).toBeDefined();
+  it("conserves the complete manual ingestion inventory once and joins every gate before deployment", () => {
+    const manual = load(
+      readFileSync(".github/workflows/test.yml", "utf8")
+    ) as typeof workflow;
+    const source = manual.jobs["ingestion-tests"],
+      partition = workflow.jobs["ingestion-tests"];
     expect(partition.strategy).toEqual(source.strategy);
-    expect(partition.steps).toEqual(source.steps);
-    expect(partition.permissions).toEqual({ contents: "read" });
+    const normalized = partition.steps.map((step) => {
+      const copy = structuredClone(step) as Record<string, unknown>;
+      if (String(copy.uses).startsWith("actions/checkout@")) {
+        expect(copy.with).toEqual({ ref: "${{ github.sha }}" });
+        delete copy.with;
+      }
+      return copy;
+    });
+    expect(normalized).toEqual(source.steps);
     expect(partition["continue-on-error"]).toBeUndefined();
-    expect(partition.needs).toBe("publisher-mode");
-    expect(partition.if).toBe(
-      "needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy'"
-    );
-    const command = (job: Job) =>
-      job.steps.find((step) => step.run?.includes("npm run test:ingestion"));
-    expect(command(partition)?.run).toBe(command(source)?.run);
-    expect(command(partition)?.env).toEqual(command(source)?.env);
-    expect(command(partition)?.if).toBeUndefined();
-    expect(command(partition)?.["continue-on-error"]).toBeUndefined();
-    expect(pages.jobs.build.needs).toEqual([
-      "publisher-mode",
-      "ingestion-checks",
-    ]);
-    expect(pages.jobs.build.if).toContain(
-      "needs.ingestion-checks.result == 'success'"
-    );
+    expect(partition.if).toBeUndefined();
+    expect(partition.needs).toBeUndefined();
+    expect(workflow.jobs["build-test"].needs).toBe("publisher-mode");
     expect(
-      pages.jobs.build.steps.some(
-        (step) => step.run === "npm run test:ingestion"
+      workflow.jobs["build-test"].steps.some(
+        (s) => s.run === "npm run test:run"
       )
     ).toBe(false);
-    expect(
-      pages.jobs.build.steps.some((step) => step.run === "npm run test:run")
-    ).toBe(true);
+    expect(workflow.jobs["test-summary"].needs).toContain("ingestion-tests");
+    expect(workflow.jobs["test-summary"].needs).toContain("artifact-check");
+    expect(workflow.jobs.deploy.needs).toEqual([
+      "publisher-mode",
+      "build-test",
+      "artifact-check",
+      "test-summary",
+      "pages-configuration",
+    ]);
+    expect(workflow.jobs.deploy.if).toContain(
+      "needs.test-summary.result == 'success'"
+    );
+    expect(workflow.jobs.deploy.if).toContain(
+      "needs.artifact-check.result == 'success'"
+    );
+    expect(Object.keys(manual.on)).toEqual(["workflow_dispatch"]);
   });
 
   it("runs on stacked PR targets with read-only repository permission", () => {
@@ -121,7 +124,12 @@ describe("PR ingestion and semantic workflow gates", () => {
       const policy = JSON.parse(
         readFileSync(".github/ingestion-partitions.json", "utf8")
       ) as { schemaVersion: number; partitions: string[] };
-      expect(policy.schemaVersion).toBe(1);
+      expect(policy.schemaVersion).toBe(2);
+      expect(policy).toEqual({
+        schemaVersion: 2,
+        topology: "same-run",
+        partitions,
+      });
       expect(policy.partitions).toEqual(partitions);
       expect(job.strategy?.["fail-fast"]).toBe(false);
       const step = job.steps.find((s) =>
@@ -382,8 +390,14 @@ describe("PR ingestion and semantic workflow gates", () => {
     expect(job.steps.every((s) => !s.if && !s["continue-on-error"])).toBe(true);
   });
 
+  const allRequired = [
+    "publisher-mode",
+    ...required,
+    "artifact-check",
+    "pages-configuration",
+  ];
   const outcomes: [string, string, number][] = [
-    ...required.map((job): [string, string, number] => [job, "failure", 1]),
+    ...allRequired.map((job): [string, string, number] => [job, "failure", 1]),
     ["ingestion-tests", "cancelled", 1],
     ["workflow-validation", "skipped", 1],
     ["none", "success", 0],
@@ -393,18 +407,61 @@ describe("PR ingestion and semantic workflow gates", () => {
     (affected, status, exitCode) => {
       const job = workflow.jobs["test-summary"];
       expect(job.if).toBe("always()");
-      expect(job.needs).toEqual(required);
-      const script = job.steps[0].run!.replace(
-        /\$\{\{ needs\.([\w-]+)\.result \}\}/g,
-        (_, name: string) => (name === affected ? String(status) : "success")
+      expect(job.needs).toEqual(allRequired);
+      const source = {
+        source_commit: "a".repeat(40),
+        source_tree: "b".repeat(40),
+        run_id: "101",
+        run_attempt: "1",
+        event: "push",
+        ref: "refs/heads/main",
+      };
+      const needs = Object.fromEntries(
+        allRequired.map((name) => [
+          name,
+          {
+            result: name === affected ? status : "success",
+            outputs: {} as Record<string, string>,
+          },
+        ])
       );
-      expect(script).not.toContain("${{");
-      const result = spawnSync(bash, ["-e", "-o", "pipefail", "-c", script], {
-        encoding: "utf8",
-        windowsHide: true,
-      });
+      needs["publisher-mode"]!.outputs.mode = "legacy";
+      const artifact = {
+        ...source,
+        artifact_id: "501",
+        artifact_name: "github-pages-101-1",
+        archive_sha256: "c".repeat(64),
+      };
+      needs["build-test"]!.outputs = {
+        ...artifact,
+        producer_artifact_id: "502",
+      };
+      needs["artifact-check"]!.outputs = { ...artifact, verified: "true" };
+      const step = job.steps.find((s) =>
+        s.run?.endsWith("same-run-pages-proof.mjs summary")
+      );
+      expect(step).toBeDefined();
+      const result = spawnSync(
+        process.execPath,
+        [resolve("scripts/same-run-pages-proof.mjs"), "summary"],
+        {
+          encoding: "utf8",
+          windowsHide: true,
+          env: {
+            ...process.env,
+            GITHUB_OUTPUT: "",
+            GITHUB_SHA: source.source_commit,
+            GITHUB_RUN_ID: source.run_id,
+            GITHUB_RUN_ATTEMPT: source.run_attempt,
+            GITHUB_EVENT_NAME: source.event,
+            GITHUB_REF: source.ref,
+            SAME_RUN_MODE: "legacy",
+            SAME_RUN_NEEDS: JSON.stringify(needs),
+          },
+        }
+      );
       if (result.error) throw result.error;
-      expect(result.status).toBe(exitCode);
+      expect(result.status, result.stderr).toBe(exitCode);
     }
   );
 });

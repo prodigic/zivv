@@ -1,12 +1,19 @@
 import { spawnSync } from "node:child_process";
 import { unzipSync } from "fflate";
 import { sha256 } from "./steve-preflight.js";
+import {
+  sameRunPagesArtifactName,
+  sameRunProducerArtifactName,
+} from "./pages-validation-policy.js";
 const fail = (): never => {
   throw Error("WEB_PAGES_ARTIFACT_REFUSED");
 };
 const maxBytes = 128 * 1024 * 1024;
 /** Read regular public tar members in memory; never extract paths onto disk. */
-export function readWebPagesArtifactZip(zip: Buffer): Map<string, Buffer> {
+export function readWebPagesArtifactZip(
+  zip: Buffer,
+  expectedArchiveSha256?: string
+): Map<string, Buffer> {
   if (zip.length > 32 * 1024 * 1024) return fail();
   let count = 0;
   const entries = unzipSync(zip, {
@@ -22,6 +29,12 @@ export function readWebPagesArtifactZip(zip: Buffer): Map<string, Buffer> {
   });
   const tar = Buffer.from(entries["artifact.tar"] ?? []);
   if (count !== 1 || !tar.length || tar.length > maxBytes || tar.length % 512)
+    return fail();
+  if (
+    expectedArchiveSha256 !== undefined &&
+    (!/^[a-f0-9]{64}$/.test(expectedArchiveSha256) ||
+      sha256(tar) !== expectedArchiveSha256)
+  )
     return fail();
   const files = new Map<string, Buffer>(),
     paths = new Set<string>();
@@ -136,7 +149,12 @@ export function downloadWebPagesArtifact(artifactId: number): Buffer {
   if (!Number.isSafeInteger(artifactId) || artifactId < 1) return fail();
   const result = spawnSync(
     "gh",
-    ["api", "repos/prodigic/zivv/actions/artifacts/" + artifactId + "/zip"],
+    [
+      "api",
+      "--hostname",
+      "github.com",
+      "repos/prodigic/zivv/actions/artifacts/" + artifactId + "/zip",
+    ],
     {
       windowsHide: true,
       timeout: 120000,
@@ -147,10 +165,11 @@ export function downloadWebPagesArtifact(artifactId: number): Buffer {
   if (result.status !== 0 || !result.stdout.length) return fail();
   return result.stdout;
 }
-export function verifyWebArtifactMetadata(
+function verifyArtifactMetadata(
   value: unknown,
   binding: { artifactId: number; runId: number; sourceCommit: string },
-  zip: Buffer
+  zip: Buffer,
+  expectedName: string
 ) {
   const a = value as {
     id?: number;
@@ -163,7 +182,7 @@ export function verifyWebArtifactMetadata(
   if (
     !a ||
     a.id !== binding.artifactId ||
-    a.name !== "github-pages" ||
+    a.name !== expectedName ||
     a.expired !== false ||
     a.digest !== "sha256:" + sha256(zip) ||
     a.size_in_bytes !== zip.length ||
@@ -178,4 +197,36 @@ export function verifyWebArtifactMetadata(
     runId: binding.runId,
     sourceCommit: binding.sourceCommit,
   };
+}
+
+export function verifyWebArtifactMetadata(
+  value: unknown,
+  binding: {
+    artifactId: number;
+    runId: number;
+    sourceCommit: string;
+    runAttempt?: number;
+  },
+  zip: Buffer,
+  format?: "same-run-v2"
+) {
+  if (format !== undefined && format !== "same-run-v2") return fail();
+  const name =
+    format === "same-run-v2"
+      ? sameRunPagesArtifactName(binding.runId, binding.runAttempt!)
+      : "github-pages";
+  return verifyArtifactMetadata(value, binding, zip, name);
+}
+export function verifyProducerArtifactMetadata(
+  value: unknown,
+  binding: { runId: number; runAttempt: number; sourceCommit: string },
+  artifactId: number,
+  zip: Buffer
+) {
+  return verifyArtifactMetadata(
+    value,
+    { ...binding, artifactId },
+    zip,
+    sameRunProducerArtifactName(binding.runId, binding.runAttempt)
+  );
 }

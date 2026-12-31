@@ -1,3 +1,5 @@
+import { parsePagesValidationPolicy } from "./pages-validation-policy.js";
+import { verifySingleRunPagesAuthority } from "./same-run-pages-authority.js";
 import { isReleasePublicPath } from "./release-candidate.js";
 import {
   verifySteveWebAdmission,
@@ -99,7 +101,8 @@ async function json(response: Response): Promise<Record<string, unknown>> {
 export async function verifyWebMainAuthority(
   binding: WebSiteBinding,
   manifest: Buffer,
-  fetcher: typeof fetch = fetch
+  fetcher: typeof fetch = fetch,
+  downloadArtifact: (id: number) => Buffer = downloadWebPagesArtifact
 ) {
   const { testRunId, testRunAttempt, artifactId, ...legacy } = binding;
   if (
@@ -122,83 +125,75 @@ export async function verifyWebMainAuthority(
         headers: { Accept: "application/vnd.github+json" },
       })
     );
-  const test = await get("actions/runs/" + testRunId);
-  if (
-    test.id !== testRunId ||
-    test.run_attempt !== testRunAttempt ||
-    test.head_sha !== binding.sourceCommit ||
-    test.head_branch !== "main" ||
-    test.event !== "push" ||
-    test.path !== ".github/workflows/test.yml" ||
-    test.status !== "completed" ||
-    test.conclusion !== "success" ||
-    (test.repository as { full_name?: string })?.full_name !== "prodigic/zivv"
-  )
-    return fail();
-  // Policy is fetched from the authenticated exact release commit, never latest.
-  // Its absence at an older commit preserves that source's six-group contract.
   const policyResponse = await fetcher(
     "https://raw.githubusercontent.com/prodigic/zivv/" +
       binding.sourceCommit +
       "/.github/ingestion-partitions.json",
     { redirect: "error", signal: AbortSignal.timeout(15000) }
   );
-  const historical = [
-    "native-1",
-    "native-2",
-    "native-3",
-    "native-4",
-    "core-1",
-    "core-2",
-  ];
-  const current = [
-    ...historical.slice(0, 4),
-    "recovery-1",
-    "recovery-2",
-    "recovery-3",
-    "recovery-4",
-    ...historical.slice(4),
-  ];
-  let partitions = historical;
-  if (policyResponse.status !== 404) {
-    if (policyResponse.status !== 200) return fail();
-    const policy = await json(policyResponse);
-    if (
-      policy.schemaVersion !== 1 ||
-      JSON.stringify(policy.partitions) !== JSON.stringify(current)
-    )
-      return fail();
-    partitions = current;
+  let policy;
+  try {
+    policy = parsePagesValidationPolicy(
+      policyResponse.status,
+      policyResponse.status === 200 ? await json(policyResponse) : undefined
+    );
+  } catch {
+    return fail();
   }
-  for (const [id, prefix] of [
-    [binding.runId, "Pages ingestion checks"],
-    [testRunId, "Ingestion Tests"],
-  ] as const) {
-    const result = await get("actions/runs/" + id + "/jobs?per_page=100"),
-      jobs = result.jobs as {
-        name: string;
-        status: string;
-        conclusion: string;
-      }[];
+  const partitions = policy.partitions;
+  let singleRun:
+    | Awaited<ReturnType<typeof verifySingleRunPagesAuthority>>
+    | undefined;
+  if (policy.kind === "same-run-v2")
+    singleRun = await verifySingleRunPagesAuthority(
+      binding,
+      fetcher,
+      downloadArtifact
+    );
+  else {
+    const test = await get("actions/runs/" + testRunId);
     if (
-      !Array.isArray(jobs) ||
-      jobs.length !== result.total_count ||
-      jobs.some((j) => j.status !== "completed" || j.conclusion !== "success")
+      test.id !== testRunId ||
+      test.run_attempt !== testRunAttempt ||
+      test.head_sha !== binding.sourceCommit ||
+      test.head_branch !== "main" ||
+      test.event !== "push" ||
+      test.path !== ".github/workflows/test.yml" ||
+      test.status !== "completed" ||
+      test.conclusion !== "success" ||
+      (test.repository as { full_name?: string })?.full_name !== "prodigic/zivv"
     )
       return fail();
-    for (const part of partitions) {
+    for (const [id, prefix] of [
+      [binding.runId, "Pages ingestion checks"],
+      [testRunId, "Ingestion Tests"],
+    ] as const) {
+      const result = await get("actions/runs/" + id + "/jobs?per_page=100"),
+        jobs = result.jobs as {
+          name: string;
+          status: string;
+          conclusion: string;
+        }[];
       if (
-        jobs.filter((j) => j.name === prefix + " (" + part + ")").length !== 1
+        !Array.isArray(jobs) ||
+        jobs.length !== result.total_count ||
+        jobs.some((j) => j.status !== "completed" || j.conclusion !== "success")
+      )
+        return fail();
+      for (const part of partitions) {
+        if (
+          jobs.filter((j) => j.name === prefix + " (" + part + ")").length !== 1
+        )
+          return fail();
+      }
+      if (
+        id === binding.runId &&
+        ["build", "deploy", "publisher-mode"].some(
+          (name) => jobs.filter((j) => j.name === name).length !== 1
+        )
       )
         return fail();
     }
-    if (
-      id === binding.runId &&
-      ["build", "deploy", "publisher-mode"].some(
-        (name) => jobs.filter((j) => j.name === name).length !== 1
-      )
-    )
-      return fail();
   }
   const response = await fetcher(
     "https://raw.githubusercontent.com/prodigic/zivv/" +
@@ -213,6 +208,7 @@ export async function verifyWebMainAuthority(
     sha256(manifest) !== binding.manifestSha256
   )
     return fail();
+  return singleRun ?? { format: "legacy" as const };
 }
 /** Record publication of only this separate web view; no canonical weekly write exists here.
  * Test dependencies emulate the same closed remote authorities; the CLI exposes none. */
@@ -328,7 +324,12 @@ export async function acknowledgeSteveWebSite(
       return fail();
   };
   context();
-  await verifyWebMainAuthority(binding, manifestBytes, dependencies.fetcher);
+  const authority = await verifyWebMainAuthority(
+    binding,
+    manifestBytes,
+    dependencies.fetcher,
+    dependencies.downloadArtifact
+  );
   const zip = (dependencies.downloadArtifact ?? downloadWebPagesArtifact)(
     binding.artifactId
   );
@@ -339,8 +340,16 @@ export async function acknowledgeSteveWebSite(
       { redirect: "error", signal: AbortSignal.timeout(15000) }
     )
   );
-  const artifact = verifyWebArtifactMetadata(metadata, binding, zip),
-    artifactFiles = readWebPagesArtifactZip(zip);
+  const artifact = verifyWebArtifactMetadata(
+      metadata,
+      binding,
+      zip,
+      authority.format === "same-run-v2" ? "same-run-v2" : undefined
+    ),
+    artifactFiles = readWebPagesArtifactZip(
+      zip,
+      authority.format === "same-run-v2" ? authority.archiveSha256 : undefined
+    );
   if (
     canonicalJson(webReleaseInventory(artifactFiles)) !==
     canonicalJson(inventory)
@@ -369,7 +378,13 @@ export async function acknowledgeSteveWebSite(
   });
   const after = await check(options);
   context();
-  await verifyWebMainAuthority(binding, manifestBytes, dependencies.fetcher);
+  const afterAuthority = await verifyWebMainAuthority(
+    binding,
+    manifestBytes,
+    dependencies.fetcher,
+    dependencies.downloadArtifact
+  );
+  if (canonicalJson(afterAuthority) !== canonicalJson(authority)) return fail();
   const evidencePath = join(directory, "verification.json");
   if (!existsSync(evidencePath))
     retainWebReleaseFile(
@@ -377,6 +392,7 @@ export async function acknowledgeSteveWebSite(
       Buffer.from(
         canonicalJson({
           binding,
+          ...(authority.format === "same-run-v2" ? { authority } : {}),
           observedAtEpochMs: Date.now(),
           planEpochMs,
           plan,
@@ -393,6 +409,8 @@ export async function acknowledgeSteveWebSite(
     route.expectedText.push(webSourceLabel(web));
   if (
     canonicalJson(saved.binding) !== canonicalJson(binding) ||
+    (authority.format === "same-run-v2" &&
+      canonicalJson(saved.authority) !== canonicalJson(authority)) ||
     !Number.isSafeInteger(saved.planEpochMs) ||
     saved.planEpochMs > saved.observedAtEpochMs ||
     saved.observedAtEpochMs > Date.now() ||
