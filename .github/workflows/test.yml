@@ -7,9 +7,6 @@ on:
         description: "Generate Linux screenshots for review"
         type: boolean
         default: false
-  push:
-    branches: [main, develop]
-  pull_request:
 
 permissions:
   contents: read
@@ -203,7 +200,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partition: [native-1, native-2, native-3, native-4, core-1, core-2]
+        partition:
+          [
+            native-1,
+            native-2,
+            native-3,
+            native-4,
+            recovery-1,
+            recovery-2,
+            recovery-3,
+            recovery-4,
+            core-1,
+            core-2,
+          ]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -225,13 +234,18 @@ jobs:
             native-[1-4])
               node scripts/run-selected-load-native-case-group.mjs --group "${INGESTION_PARTITION#native-}/4"
               ;;
-            core-1) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --shard 1/2 --maxWorkers 1 ;;
-            core-2) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --shard 2/2 --maxWorkers 1 ;;
+            recovery-[1-4])
+              node scripts/run-slow-recovery-case-group.mjs --group "${INGESTION_PARTITION#recovery-}/4"
+              ;;
+            core-1) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --exclude "$RECOVERY_GAP_TEST" --exclude "$RECOVERY_INTENT_TEST" --shard 1/2 --maxWorkers 1 ;;
+            core-2) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --exclude "$RECOVERY_GAP_TEST" --exclude "$RECOVERY_INTENT_TEST" --shard 2/2 --maxWorkers 1 ;;
             *) echo "Unknown ingestion partition" >&2; exit 1 ;;
           esac
         env:
           INGESTION_PARTITION: ${{ matrix.partition }}
           NATIVE_CLI_TEST: src/test/ingestion/recovery-gmail-selected-load-next-operator-native.test.ts
+          RECOVERY_GAP_TEST: src/test/ingestion/recovery-gmail-selected-load-next-gap-native.test.ts
+          RECOVERY_INTENT_TEST: src/test/ingestion/recovery-gmail-selected-pending-intent-native.test.ts
 
   workflow-validation:
     name: Workflow Validation
@@ -239,6 +253,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install checksum-pinned actionlint
         env:
@@ -253,6 +269,23 @@ jobs:
           echo "$ACTIONLINT_SHA256  actionlint.tar.gz" | sha256sum --check --strict
           tar -xzf actionlint.tar.gz actionlint
           echo "$tool_directory" >> "$GITHUB_PATH"
+
+      - name: Setup audit Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.19.0"
+
+      - name: Audit exact data-only boundary (does not reuse tests)
+        env:
+          AUDIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          AUDIT_HEAD: ${{ github.sha }}
+        run: |
+          node --test src/test/ci/data-release-audit.test.mjs src/test/ci/slow-recovery-case-groups.test.mjs src/test/ci/core-shard-plan.test.mjs
+          if [ -z "$AUDIT_BASE" ] || [ "$AUDIT_BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo 'No comparison base: full validation required.'
+          else
+            node scripts/audit-data-release.mjs --root . --base "$AUDIT_BASE" --head "$AUDIT_HEAD"
+          fi
 
       - name: Validate all workflow semantics
         run: actionlint -shellcheck= -pyflakes=

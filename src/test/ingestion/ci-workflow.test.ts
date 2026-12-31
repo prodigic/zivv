@@ -14,7 +14,7 @@ interface Job {
     "fail-fast"?: boolean;
     matrix?: { partition?: string[] };
   };
-  needs?: string[];
+  needs?: string | string[];
   if?: string;
   steps: {
     run?: string;
@@ -23,7 +23,7 @@ interface Job {
     env?: Record<string, string>;
   }[];
 }
-const workflow = load(readFileSync(".github/workflows/test.yml", "utf8")) as {
+const workflow = load(readFileSync(".github/workflows/deploy.yml", "utf8")) as {
   on: Record<string, { branches?: string[] } | null>;
   permissions: Record<string, string>;
   jobs: Record<string, Job>;
@@ -43,44 +43,47 @@ const bash =
     : "/bin/bash";
 
 describe("PR ingestion and semantic workflow gates", () => {
-  it("keeps Pages partitions equivalent to the complete maintained inventory before build", () => {
-    const pages = load(
-      readFileSync(".github/workflows/deploy.yml", "utf8")
-    ) as {
-      jobs: Record<string, Job & { permissions?: Record<string, string> }>;
-    };
-    const source = workflow.jobs["ingestion-tests"];
-    const partition = pages.jobs["ingestion-checks"];
-    expect(partition).toBeDefined();
+  it("conserves the complete manual ingestion inventory once and joins every gate before deployment", () => {
+    const manual = load(
+      readFileSync(".github/workflows/test.yml", "utf8")
+    ) as typeof workflow;
+    const source = manual.jobs["ingestion-tests"],
+      partition = workflow.jobs["ingestion-tests"];
     expect(partition.strategy).toEqual(source.strategy);
-    expect(partition.steps).toEqual(source.steps);
-    expect(partition.permissions).toEqual({ contents: "read" });
+    const normalized = partition.steps.map((step) => {
+      const copy = structuredClone(step) as Record<string, unknown>;
+      if (String(copy.uses).startsWith("actions/checkout@")) {
+        expect(copy.with).toEqual({ ref: "${{ github.sha }}" });
+        delete copy.with;
+      }
+      return copy;
+    });
+    expect(normalized).toEqual(source.steps);
     expect(partition["continue-on-error"]).toBeUndefined();
-    expect(partition.needs).toBe("publisher-mode");
-    expect(partition.if).toBe(
-      "needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy'"
-    );
-    const command = (job: Job) =>
-      job.steps.find((step) => step.run?.includes("npm run test:ingestion"));
-    expect(command(partition)?.run).toBe(command(source)?.run);
-    expect(command(partition)?.env).toEqual(command(source)?.env);
-    expect(command(partition)?.if).toBeUndefined();
-    expect(command(partition)?.["continue-on-error"]).toBeUndefined();
-    expect(pages.jobs.build.needs).toEqual([
-      "publisher-mode",
-      "ingestion-checks",
-    ]);
-    expect(pages.jobs.build.if).toContain(
-      "needs.ingestion-checks.result == 'success'"
-    );
+    expect(partition.if).toBeUndefined();
+    expect(partition.needs).toBeUndefined();
+    expect(workflow.jobs["build-test"].needs).toBe("publisher-mode");
     expect(
-      pages.jobs.build.steps.some(
-        (step) => step.run === "npm run test:ingestion"
+      workflow.jobs["build-test"].steps.some(
+        (s) => s.run === "npm run test:run"
       )
     ).toBe(false);
-    expect(
-      pages.jobs.build.steps.some((step) => step.run === "npm run test:run")
-    ).toBe(true);
+    expect(workflow.jobs["test-summary"].needs).toContain("ingestion-tests");
+    expect(workflow.jobs["test-summary"].needs).toContain("artifact-check");
+    expect(workflow.jobs.deploy.needs).toEqual([
+      "publisher-mode",
+      "build-test",
+      "artifact-check",
+      "test-summary",
+      "pages-configuration",
+    ]);
+    expect(workflow.jobs.deploy.if).toContain(
+      "needs.test-summary.result == 'success'"
+    );
+    expect(workflow.jobs.deploy.if).toContain(
+      "needs.artifact-check.result == 'success'"
+    );
+    expect(Object.keys(manual.on)).toEqual(["workflow_dispatch"]);
   });
 
   it("runs on stacked PR targets with read-only repository permission", () => {
@@ -111,9 +114,23 @@ describe("PR ingestion and semantic workflow gates", () => {
         "native-2",
         "native-3",
         "native-4",
+        "recovery-1",
+        "recovery-2",
+        "recovery-3",
+        "recovery-4",
         "core-1",
         "core-2",
       ]);
+      const policy = JSON.parse(
+        readFileSync(".github/ingestion-partitions.json", "utf8")
+      ) as { schemaVersion: number; partitions: string[] };
+      expect(policy.schemaVersion).toBe(2);
+      expect(policy).toEqual({
+        schemaVersion: 2,
+        topology: "same-run",
+        partitions,
+      });
+      expect(policy.partitions).toEqual(partitions);
       expect(job.strategy?.["fail-fast"]).toBe(false);
       const step = job.steps.find((s) =>
         s.run?.includes("npm run test:ingestion")
@@ -123,6 +140,14 @@ describe("PR ingestion and semantic workflow gates", () => {
       expect(nativeFile).toBe(
         "src/test/ingestion/recovery-gmail-selected-load-next-operator-native.test.ts"
       );
+      const recoveryFiles = [
+        step?.env?.RECOVERY_GAP_TEST,
+        step?.env?.RECOVERY_INTENT_TEST,
+      ];
+      expect(recoveryFiles).toEqual([
+        "src/test/ingestion/recovery-gmail-selected-load-next-gap-native.test.ts",
+        "src/test/ingestion/recovery-gmail-selected-pending-intent-native.test.ts",
+      ]);
       expect(step?.if).toBeUndefined();
       expect(step?.["continue-on-error"]).toBeUndefined();
       const directory = mkdtempSync(join(tmpdir(), "zivv-ci-shards-"));
@@ -147,6 +172,8 @@ describe("PR ingestion and semantic workflow gates", () => {
                 ...process.env,
                 INGESTION_PARTITION: partition,
                 NATIVE_CLI_TEST: nativeFile!,
+                RECOVERY_GAP_TEST: recoveryFiles[0]!,
+                RECOVERY_INTENT_TEST: recoveryFiles[1]!,
                 CAPTURE: capture,
               },
             }
@@ -165,6 +192,14 @@ describe("PR ingestion and semantic workflow gates", () => {
               "scripts/run-selected-load-native-case-group.mjs",
               "--group",
               partition.slice("native-".length) + "/4",
+            ]);
+            return [];
+          }
+          if (partition.startsWith("recovery-")) {
+            expect(args).toEqual([
+              "scripts/run-slow-recovery-case-group.mjs",
+              "--group",
+              partition.slice("recovery-".length) + "/4",
             ]);
             return [];
           }
@@ -221,10 +256,18 @@ describe("PR ingestion and semantic workflow gates", () => {
         const full = list();
         const native = full.filter((file) => file.endsWith("/" + nativeFile));
         expect(native).toHaveLength(1);
+        const recovery = full.filter((file) =>
+          recoveryFiles.some((selected) => file.endsWith("/" + selected))
+        );
+        expect(recovery).toHaveLength(2);
         const selected = [list("core-1"), list("core-2")].flat();
         expect(new Set(selected).size).toBe(selected.length);
         expect([...selected].sort()).toEqual(
-          full.filter((file) => !native.includes(file)).sort()
+          full
+            .filter(
+              (file) => !native.includes(file) && !recovery.includes(file)
+            )
+            .sort()
         );
         const planResult = spawnSync(
           process.execPath,
@@ -267,6 +310,65 @@ describe("PR ingestion and semantic workflow gates", () => {
         });
         expect(new Set(grouped).size).toBe(grouped.length);
         expect(grouped.sort()).toEqual(names);
+        const recoveryPlanResult = spawnSync(
+          process.execPath,
+          [resolve("scripts/run-slow-recovery-case-group.mjs"), "--plan", "4"],
+          { encoding: "utf8", windowsHide: true, timeout: 60000 }
+        );
+        expect(recoveryPlanResult.status, recoveryPlanResult.stderr).toBe(0);
+        const recoveryPlan = JSON.parse(recoveryPlanResult.stdout) as {
+          inventory: { file: string; name: string }[];
+          groups: {
+            cases: { file: string; name: string }[];
+            pattern: string;
+          }[];
+        };
+        expect(recoveryPlan.groups).toHaveLength(4);
+        const recoveryInventory = spawnSync(
+          process.execPath,
+          [
+            resolve("node_modules/vitest/vitest.mjs"),
+            "list",
+            "--config",
+            "vitest.ingestion.config.ts",
+            "--configLoader",
+            "runner",
+            ...(recoveryFiles as string[]),
+            "--json",
+          ],
+          { encoding: "utf8", windowsHide: true, timeout: 60000 }
+        );
+        expect(recoveryInventory.status, recoveryInventory.stderr).toBe(0);
+        const realCases = JSON.parse(recoveryInventory.stdout) as {
+          file: string;
+          name: string;
+        }[];
+        const key = (item: { file: string; name: string }) =>
+          item.file.replaceAll("\\", "/") + ":" + item.name;
+        expect(realCases).toHaveLength(14);
+        expect(
+          realCases.filter((item) =>
+            item.file.replaceAll("\\", "/").endsWith("/" + recoveryFiles[0])
+          )
+        ).toHaveLength(9);
+        expect(
+          realCases.filter((item) =>
+            item.file.replaceAll("\\", "/").endsWith("/" + recoveryFiles[1])
+          )
+        ).toHaveLength(5);
+        const actualKeys = realCases.map(key).sort();
+        const routedKeys = recoveryPlan.groups.flatMap((group, index) => {
+          commandArgs("recovery-" + (index + 1));
+          const matched = realCases.filter((item) =>
+            new RegExp(group.pattern).test(item.name)
+          );
+          expect(matched.map((item) => item.name).sort()).toEqual(
+            group.cases.map((item) => item.name).sort()
+          );
+          return matched.map(key);
+        });
+        expect(new Set(routedKeys).size).toBe(routedKeys.length);
+        expect(routedKeys.sort()).toEqual(actualKeys);
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }
@@ -288,8 +390,14 @@ describe("PR ingestion and semantic workflow gates", () => {
     expect(job.steps.every((s) => !s.if && !s["continue-on-error"])).toBe(true);
   });
 
+  const allRequired = [
+    "publisher-mode",
+    ...required,
+    "artifact-check",
+    "pages-configuration",
+  ];
   const outcomes: [string, string, number][] = [
-    ...required.map((job): [string, string, number] => [job, "failure", 1]),
+    ...allRequired.map((job): [string, string, number] => [job, "failure", 1]),
     ["ingestion-tests", "cancelled", 1],
     ["workflow-validation", "skipped", 1],
     ["none", "success", 0],
@@ -299,18 +407,61 @@ describe("PR ingestion and semantic workflow gates", () => {
     (affected, status, exitCode) => {
       const job = workflow.jobs["test-summary"];
       expect(job.if).toBe("always()");
-      expect(job.needs).toEqual(required);
-      const script = job.steps[0].run!.replace(
-        /\$\{\{ needs\.([\w-]+)\.result \}\}/g,
-        (_, name: string) => (name === affected ? String(status) : "success")
+      expect(job.needs).toEqual(allRequired);
+      const source = {
+        source_commit: "a".repeat(40),
+        source_tree: "b".repeat(40),
+        run_id: "101",
+        run_attempt: "1",
+        event: "push",
+        ref: "refs/heads/main",
+      };
+      const needs = Object.fromEntries(
+        allRequired.map((name) => [
+          name,
+          {
+            result: name === affected ? status : "success",
+            outputs: {} as Record<string, string>,
+          },
+        ])
       );
-      expect(script).not.toContain("${{");
-      const result = spawnSync(bash, ["-e", "-o", "pipefail", "-c", script], {
-        encoding: "utf8",
-        windowsHide: true,
-      });
+      needs["publisher-mode"]!.outputs.mode = "legacy";
+      const artifact = {
+        ...source,
+        artifact_id: "501",
+        artifact_name: "github-pages-101-1",
+        archive_sha256: "c".repeat(64),
+      };
+      needs["build-test"]!.outputs = {
+        ...artifact,
+        producer_artifact_id: "502",
+      };
+      needs["artifact-check"]!.outputs = { ...artifact, verified: "true" };
+      const step = job.steps.find((s) =>
+        s.run?.endsWith("same-run-pages-proof.mjs summary")
+      );
+      expect(step).toBeDefined();
+      const result = spawnSync(
+        process.execPath,
+        [resolve("scripts/same-run-pages-proof.mjs"), "summary"],
+        {
+          encoding: "utf8",
+          windowsHide: true,
+          env: {
+            ...process.env,
+            GITHUB_OUTPUT: "",
+            GITHUB_SHA: source.source_commit,
+            GITHUB_RUN_ID: source.run_id,
+            GITHUB_RUN_ATTEMPT: source.run_attempt,
+            GITHUB_EVENT_NAME: source.event,
+            GITHUB_REF: source.ref,
+            SAME_RUN_MODE: "legacy",
+            SAME_RUN_NEEDS: JSON.stringify(needs),
+          },
+        }
+      );
       if (result.error) throw result.error;
-      expect(result.status).toBe(exitCode);
+      expect(result.status, result.stderr).toBe(exitCode);
     }
   );
 });

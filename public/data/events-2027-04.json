@@ -3188,6 +3188,52 @@
     },
     {
       "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1456745806
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-04-13",
+      "dateEpochMs": 1807617600000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1456745806,
+      "id": 464275089,
+      "isFree": false,
+      "priceMax": 33,
+      "priceMin": 23,
+      "provenanceConflicts": [],
+      "slug": "2027-04-13-council-hill-covers-the-dna-lounge",
+      "sourceLineNumber": 790,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:990b46d0a9c158cf",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 405307007,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1807669800000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 405307007,
+      "venueType": "club"
+    },
+    {
+      "addedDateProvenance": "observed",
       "ageRestriction": "21+",
       "announcedAtEpochMs": null,
       "artistIds": [
@@ -3533,6 +3579,54 @@
       "updatedAtEpochMs": 1797046058345,
       "venueId": 2093769319,
       "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        183754227,
+        199754814,
+        810934429
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-04-16",
+      "dateEpochMs": 1807876800000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 183754227,
+      "id": 420734963,
+      "isFree": false,
+      "priceMax": 45,
+      "priceMin": 31,
+      "provenanceConflicts": [],
+      "slug": "2027-04-16-powerman-5000-the-dna-lounge",
+      "sourceLineNumber": 798,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:ca3530425eb9762c",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 405307007,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1807929000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 405307007,
+      "venueType": "diy"
     },
     {
       "addedDateProvenance": "observed",
@@ -5441,6 +5535,53 @@
       "updatedAtEpochMs": 1797046058345,
       "venueId": 2093769319,
       "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1971446365,
+        1018505391
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-04-29",
+      "dateEpochMs": 1809000000000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1971446365,
+      "id": 1746412877,
+      "isFree": false,
+      "priceMax": 28.3,
+      "priceMin": 28.3,
+      "provenanceConflicts": [],
+      "slug": "2027-04-29-otep-the-ritz",
+      "sourceLineNumber": 837,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:5d9c9e89d1ed74ea",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 1253820046,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1809050400000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 1253820046,
+      "venueType": "diy"
     },
     {
       "addedDateProvenance": "observed",

@@ -35,7 +35,15 @@ function runRelease(failCommand: string, staleMain = false) {
   const trace = join(directory, "trace");
   const prefix = `
 record() { printf '%s\\n' "$1" >> "$TRACE"; [ "$1" != "$FAIL_COMMAND" ]; }
-npm() { record "npm:$*"; }
+npm() {
+  record "npm:$*" || return 42
+  if [[ "$1" == version ]]; then printf 'tracked package version changed' > "$TRACKED_VERSION_MUTATION"; fi
+  if [[ "$*" == "run test:ingestion" && -f "$TRACKED_VERSION_MUTATION" ]]; then
+    record "planner:dirty-tracked-tree"
+    return 43
+  fi
+  if [[ "$*" == "run build:full" && ! -f "$TRACKED_VERSION_MUTATION" ]]; then return 44; fi
+}
 npx() { record "npx:$*"; }
 git() {
   record "git:$*" || return 42
@@ -74,6 +82,10 @@ tar() {
           env: {
             ...process.env,
             TRACE: trace,
+            TRACKED_VERSION_MUTATION: join(
+              directory,
+              "tracked-version-mutation"
+            ),
             FAIL_COMMAND: failCommand,
             NEW_VERSION: "1.2.3",
             RELEASE_ARCHIVE: "zivv-1.2.3.tar.gz",
@@ -98,6 +110,7 @@ tar() {
 describe("legacy automated release gates", () => {
   it.each([
     "npm:ci",
+    "npm:version --no-git-tag-version --ignore-scripts 1.2.3",
     "npm:run lint",
     "npm:run format:check",
     "npm:run test:run",
@@ -139,6 +152,28 @@ describe("legacy automated release gates", () => {
     ]) {
       expect(result.trace.indexOf(gate)).toBeGreaterThan(-1);
       expect(result.trace.indexOf(gate)).toBeLessThan(push);
+    }
+  });
+
+  it("validates clean source before changing tracked package versions and validates the versioned artifact afterwards", () => {
+    const result = runRelease("");
+    expect(result.released).toBe(true);
+    expect(result.trace).not.toContain("planner:dirty-tracked-tree");
+    const source = result.trace.indexOf("npm:run test:ingestion");
+    const version = result.trace.indexOf(
+      "npm:version --no-git-tag-version --ignore-scripts 1.2.3"
+    );
+    expect(source).toBeGreaterThan(-1);
+    expect(version).toBeGreaterThan(source);
+    for (const gate of [
+      "npm:run lint",
+      "npm:run format:check",
+      "npm:run test:run",
+      "npm:run build:full",
+      "tar:-czf",
+      "tar:-tzf",
+    ]) {
+      expect(result.trace.indexOf(gate)).toBeGreaterThan(version);
     }
   });
 

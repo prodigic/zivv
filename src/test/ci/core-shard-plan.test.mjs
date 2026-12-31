@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   createCoreShardPlan,
+  auditCoreShardPlan,
+  coreWorkflowContract,
+  intentFile,
   gapFile,
   nativeFile,
 } from "../../../scripts/plan-core-shards.mjs";
@@ -116,4 +119,50 @@ test("CLI refuses execution mode and wrong GitHub head before collecting", async
     assert.notEqual(r.status, 0);
     assert(r.stderr.includes(expected));
   }
+});
+
+test("audits current core shards without moving a dedicated recovery file or dropping platform cases", () => {
+  const current = [
+    { file: a, name: "Linux" },
+    { file: b, name: "Windows only" },
+    { file: b, name: "Windows only" },
+  ];
+  const p = auditCoreShardPlan([a, b], [[a], [b]], current);
+  assert.deepEqual(p.groups, p.oldGroups);
+  assert.equal(p.caseCount, 3);
+  assert.equal(p.oldCaseInventorySha256, p.newCaseInventorySha256);
+  for (const dedicated of [nativeFile, gapFile, intentFile])
+    assert.throws(() =>
+      auditCoreShardPlan([a, b, dedicated], [[a], [b, dedicated]], current)
+    );
+});
+test("selects only the closed current canonical workflow contract", () => {
+  const policy = {
+    schemaVersion: 2,
+    topology: "same-run",
+    partitions: [
+      "native-1",
+      "native-2",
+      "native-3",
+      "native-4",
+      "recovery-1",
+      "recovery-2",
+      "recovery-3",
+      "recovery-4",
+      "core-1",
+      "core-2",
+    ],
+  };
+  assert.deepEqual(coreWorkflowContract(policy), {
+    workflowPath: ".github/workflows/deploy.yml",
+    excludes: [nativeFile, gapFile, intentFile],
+  });
+  for (const changed of [
+    { ...policy, schemaVersion: 1 },
+    { ...policy, topology: "dual" },
+    { ...policy, partitions: policy.partitions.slice(1) },
+    { ...policy, extra: true },
+    null,
+  ])
+    assert.throws(() => coreWorkflowContract(changed));
 });

@@ -2,7 +2,7 @@
   "chunkId": "2027-05",
   "dateRange": {
     "startEpochMs": 1809172800000,
-    "endEpochMs": 1811505600000
+    "endEpochMs": 1811592000000
   },
   "events": [
     {
@@ -2373,6 +2373,55 @@
       "ageRestriction": "all-ages",
       "announcedAtEpochMs": null,
       "artistIds": [
+        1642766278,
+        1524730809,
+        1341853519,
+        2033807321
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-05-11",
+      "dateEpochMs": 1810036800000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1642766278,
+      "id": 213183962,
+      "isFree": false,
+      "priceMax": 36,
+      "priceMin": 25,
+      "provenanceConflicts": [],
+      "slug": "2027-05-11-seven-spires-the-dna-lounge",
+      "sourceLineNumber": 885,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:f1da96c8747cd14c",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 405307007,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1810085400000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 405307007,
+      "venueType": "diy"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
         1643940931,
         1528809464
       ],
@@ -4717,6 +4766,50 @@
       "updatedAtEpochMs": 1797046058345,
       "venueId": 1531618194,
       "venueType": "major"
+    },
+    {
+      "addedDateProvenance": "observed",
+      "ageRestriction": "all-ages",
+      "announcedAtEpochMs": null,
+      "artistIds": [
+        1493415020
+      ],
+      "createdAtEpochMs": 1798314233724,
+      "date": "2027-05-29",
+      "dateEpochMs": 1811592000000,
+      "firstImportRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+      "firstImportedBy": "steveslist",
+      "firstObservedAtEpochMs": 1798314233724,
+      "headlinerArtistId": 1493415020,
+      "id": 1817323820,
+      "isFree": false,
+      "provenanceConflicts": [],
+      "slug": "2027-05-29-marc-scibilia-bimbos-365-club",
+      "sourceLineNumber": 929,
+      "sources": [
+        {
+          "canonicalUrl": null,
+          "contentHash": "fnv1a64:d94dfe35b3eb2e2c",
+          "evidence": null,
+          "externalEventId": null,
+          "firstSeenAtEpochMs": 1798314233724,
+          "firstSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "kind": "steveslist",
+          "lastSeenAtEpochMs": 1798314233724,
+          "lastSeenRunId": "f0643182781c87a082173725511ecb8060d2aae5ac957a9692169fdd54837017",
+          "originalVenueId": 697962111,
+          "session": null,
+          "sourceId": "steveslist-web:jon.luini.com:2026-12-24"
+        }
+      ],
+      "startTimeEpochMs": 1811646000000,
+      "status": "confirmed",
+      "tags": [],
+      "timeBasis": "instant",
+      "timezone": "America/Los_Angeles",
+      "updatedAtEpochMs": 1798314233724,
+      "venueId": 697962111,
+      "venueType": "club"
     }
   ]
 }

@@ -122,6 +122,12 @@ describe("offline operator recovery capsules", () => {
     rmSync(directory, { recursive: true, force: true });
   });
   it("captures, encrypts and stages catalog, journal, evidence and empty attempts without activation", async () => {
+    write(
+      join(operator, "web-source-admissions/fixture/source.txt"),
+      "synthetic web source\n"
+    );
+    write(join(root, "data/web-source-admissions/2026-12-24.json"), "{}\n");
+    write(join(root, "data/ingestion/web-edition.json"), "{}\n");
     const checkpoint = await captureOperatorRecoveryCheckpoint(root),
       key = randomBytes(32);
     expect(checkpoint.version).toBe(1);
@@ -130,6 +136,20 @@ describe("offline operator recovery capsules", () => {
     expect(archive.includes(Buffer.from("private fixture claim"))).toBe(false);
     const decoded = decryptOperatorRecovery(archive, key);
     expect(decoded).toEqual(checkpoint);
+    expect(
+      decoded.files.find(
+        (f) =>
+          f.area === "operator" &&
+          f.path === "web-source-admissions/fixture/source.txt"
+      )?.bytes
+    ).toBe(Buffer.from("synthetic web source\n").toString("base64"));
+    expect(
+      decoded.files.find(
+        (f) =>
+          f.area === "checkout" &&
+          f.path === "data/web-source-admissions/2026-12-24.json"
+      )?.bytes
+    ).toBe(Buffer.from("{}\n").toString("base64"));
     const target = join(directory, "restored");
     await stageOperatorRecovery(decoded, target, key);
     expect(
