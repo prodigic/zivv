@@ -10,6 +10,7 @@ import {
   readSync,
   readdirSync,
   appendFileSync,
+  writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -232,6 +233,8 @@ export function verifySummary(needs, mode, context) {
       !artifact ||
       artifact.verified !== "true" ||
       !id(build.artifact_id) ||
+      !id(build.producer_artifact_id) ||
+      build.producer_artifact_id === build.artifact_id ||
       !digest(build.archive_sha256) ||
       build.artifact_name !==
         `github-pages-${context.runId}-${context.runAttempt}` ||
@@ -258,6 +261,19 @@ export function main(args, env = process.env, root = process.cwd()) {
     args[3] === "--artifact-id"
   ) {
     const binding = sealArchive(root, args[2], args[4], context);
+    if (env.PAGES_PROOF_FILE) {
+      if (env.PAGES_PUBLISHER_MODE !== "legacy") reject();
+      writeFileSync(
+        env.PAGES_PROOF_FILE,
+        JSON.stringify({
+          schemaVersion: 1,
+          kind: "same-run-pages",
+          publisherMode: "legacy",
+          binding,
+        }),
+        { flag: "wx", mode: 0o600 }
+      );
+    }
     result = {
       ...outputs(context, binding.sourceTree),
       binding: JSON.stringify(binding),

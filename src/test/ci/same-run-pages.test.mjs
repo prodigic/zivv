@@ -89,6 +89,7 @@ function needs(context, tree, mode = "legacy") {
   n["build-test"].outputs = {
     ...source,
     artifact_id: "501",
+    producer_artifact_id: "502",
     artifact_name: `github-pages-${context.runId}-${context.runAttempt}`,
     archive_sha256: "a".repeat(64),
   };
@@ -191,6 +192,14 @@ for (const key of summaryJobs)
       })
     );
 for (const [name, mutate] of [
+  [
+    "missing producer proof",
+    (n) => delete n["build-test"].outputs.producer_artifact_id,
+  ],
+  [
+    "same producer and Pages ID",
+    (n) => (n["build-test"].outputs.producer_artifact_id = "501"),
+  ],
   ["missing required result", (n) => delete n["ingestion-tests"]],
   ["missing publisher mode", (n) => delete n["publisher-mode"].outputs.mode],
   [
@@ -325,6 +334,18 @@ test("inactive candidate conserves all validation steps and ten partitions once"
     candidate.jobs.deploy.concurrency,
     pages.jobs.deploy.concurrency
   );
+  const producerUpload = build.steps.find(
+    (s) => s.name === "Upload producer proof"
+  );
+  assert.equal(
+    producerUpload.with.name,
+    "pages-proof-${{ github.run_id }}-${{ github.run_attempt }}"
+  );
+  assert.equal(
+    producerUpload.if,
+    "needs.publisher-mode.outputs.mode == 'legacy'"
+  );
+  assert.equal(producerUpload.with["if-no-files-found"], "error");
   const download = candidate.jobs["artifact-check"].steps.find((s) =>
     s.uses?.startsWith("actions/download-artifact@")
   );
@@ -438,3 +459,36 @@ test("snapshot-only automatic input is rejected by the actual workflow shell", (
     assert.equal(r.status, expected, r.stderr);
   }
 });
+
+test("actual seal CLI emits a durable exact producer record and refuses overwrite or controlled mode", () =>
+  fixture((f) => {
+    const script = join(repo, "scripts/same-run-pages-proof.mjs"),
+      proof = join(f.root, "producer.json");
+    const invoke = (mode) =>
+      spawnSync(
+        process.execPath,
+        [script, "seal", "--archive", f.archive, "--artifact-id", "501"],
+        {
+          cwd: f.root,
+          encoding: "utf8",
+          windowsHide: true,
+          env: {
+            ...process.env,
+            ...f.env,
+            GITHUB_OUTPUT: "",
+            PAGES_PROOF_FILE: proof,
+            PAGES_PUBLISHER_MODE: mode,
+          },
+        }
+      );
+    assert.notEqual(invoke("controlled").status, 0);
+    assert.equal(invoke("legacy").status, 0);
+    const record = JSON.parse(readFileSync(proof, "utf8"));
+    assert.deepEqual(record, {
+      schemaVersion: 1,
+      kind: "same-run-pages",
+      publisherMode: "legacy",
+      binding: f.binding,
+    });
+    assert.notEqual(invoke("legacy").status, 0);
+  }));

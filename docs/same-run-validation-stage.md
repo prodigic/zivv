@@ -1,7 +1,8 @@
 # Same-run validation consolidation: inactive implementation stage (#39)
 
 Status: implemented as a call-only candidate with no caller. Active test.yml,
-deploy.yml, publisher policy and publication consumers are unchanged. No test
+deploy.yml and the active publisher policy are unchanged. The maintained web ACK
+now contains an inactive source-policy-selected migration. No test
 execution, required context or production effect is skipped by this stage. It
 cannot currently reduce live CI time; activation has the prerequisites below.
 
@@ -72,8 +73,9 @@ credentials are involved.
 
 ## Activation prerequisites: code migration, not a new permission request
 
-1. Finish #360's exact current checks and normal merge; reconcile this stage to
-   that reviewed main. No competing full CI or PR was opened while it ran.
+1. #360 is merged as ca997787. This stage is reconciled to that reviewed main.
+   Main was rechecked read-only on December 31: same commit, unprotected, no
+   applicable branch rules. No repository settings changed.
 2. Add a closed source-versioned single-run policy and consumer tests. Current
    web ACK explicitly requires one deploy.yml run and another test.yml run, plus
    separate ingestion prefixes and a github-pages artifact. Do not fake a second
@@ -100,9 +102,8 @@ credentials are involved.
    tree. Merge only through normal gates, then verify the exact main run and live
    artifact with existing maintained consumers. No forced rebuild/deployment.
 
-This stage deliberately leaves those activation changes unmade. The current
-historical consumers would reject a single-run or attempt-named artifact, so
-activating the candidate alone would strand acknowledgement. A first hosted
+This stage deliberately leaves automatic trigger and policy activation unmade.
+The historical contracts still require their original dual-run artifact. A first hosted
 failure-only retry retaining an older artifact also fails closed; regenerate the
 complete same-run proof in a fresh full attempt. This is separate from any future
 authenticated cross-workflow or PR-to-main result reuse; none is granted here.
@@ -110,3 +111,39 @@ authenticated cross-workflow or PR-to-main result reuse; none is granted here.
 Official interfaces inspected: [upload-pages-artifact](https://github.com/actions/upload-pages-artifact/blob/v3/action.yml),
 [download-artifact](https://github.com/actions/download-artifact/blob/d3f86a106a0bac45b974a628896c90dbdf5c8093/action.yml),
 [deploy-pages](https://github.com/actions/deploy-pages/blob/v4/action.yml).
+
+## Consumer bridge checkpoint (inactive)
+
+The source-versioned parser preserves absent-policy/six-group and schema1/ten-group
+dual-run releases. A closed schema2 policy with topology `same-run` selects the
+new contract; unknown fields/topologies/partitions refuse. The repository still
+publishes schema1. No caller can select the new topology with a CLI flag.
+
+Under schema2, both run binding fields must identify the same exact run and
+attempt. The maintained web ACK requires the successful main-push deploy.yml
+run, all twenty exact jobs from that attempt, successful critical steps including
+Summary/artifact proof, and GitHub's exact commit/tree. A small producer receipt
+is uploaded under `pages-proof-RUN-ATTEMPT`; its provider artifact ID, run/source,
+size and ZIP digest are verified before its source/tree/Pages-ID/name/TAR-digest
+binding is accepted. Both the Pages artifact and producer receipt must occur
+once under their exact attempt-derived names in a complete artifact listing.
+The run is checked again after evidence acquisition. This is a same-run producer
+record, not permission to trust arbitrary JSON or reuse another workflow's tests.
+
+The candidate uploads that receipt only in legacy mode and Summary refuses a
+missing or invalid producer artifact ID. Deployment explicitly selects the
+attempt-derived Pages artifact name. Missing/duplicate archives, links, wrong
+source/tree/attempt/event/ref, publisher mismatch and unsuccessful checks refuse.
+The consumer hashes the complete inner TAR against the receipt before retaining
+the existing full file inventory, source manifest, fresh/cached desktop/mobile,
+rollback, ACK replay and canonical-email-cutoff checks. Synthetic fixtures exercise
+the maintained acknowledgement and interruption/restart phases with no production
+store, credentials or real source. Historical replay tests remain in the suite.
+
+Still required before activation: audit every maintained release/recovery/manual
+consumer and old required-check assumption; switch canonical deploy.yml and
+automatic test.yml triggers together without changing controlled publication;
+migrate workflow tests/coverage planners where needed; review the complete
+activation diff, obtain exact fresh hosted Linux proof, and observe the actual
+provider receipt/artifact on an ordinary run. No hosted single-run proof or
+wall-clock gain has been demonstrated by this checkpoint.

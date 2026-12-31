@@ -205,6 +205,16 @@ jobs:
           "$UPLOADED_ARTIFACT_ID"
         env:
           UPLOADED_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          PAGES_PROOF_FILE: ${{ runner.temp }}/producer.json
+          PAGES_PUBLISHER_MODE: ${{ needs.publisher-mode.outputs.mode }}
+      - name: Upload producer proof
+        id: producer-upload
+        if: needs.publisher-mode.outputs.mode == 'legacy'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/producer.json
+          if-no-files-found: error
     needs: publisher-mode
     if: needs.publisher-mode.result == 'success'
     permissions:
@@ -219,6 +229,7 @@ jobs:
       ref: ${{ steps.source.outputs.ref }}
       binding: ${{ steps.seal.outputs.binding }}
       artifact_id: ${{ steps.seal.outputs.artifact_id }}
+      producer_artifact_id: ${{ steps.producer-upload.outputs.artifact-id }}
       archive_sha256: ${{ steps.seal.outputs.archive_sha256 }}
       artifact_name: ${{ steps.seal.outputs.artifact_name }}
   ingestion-tests:
