@@ -140,8 +140,11 @@ export function main(args) {
     ],
     { cwd: root, encoding: "utf8", windowsHide: true }
   );
-  if (compiled.status !== 0 || compiled.signal || compiled.error)
+  if (compiled.status !== 0 || compiled.signal || compiled.error) {
+    process.stderr.write((compiled.stdout ?? "").slice(-8192));
+    process.stderr.write((compiled.stderr ?? "").slice(-8192));
     throw Error("RECOVERY_CASE_BUILD_FAILED");
+  }
   const collected = spawnSync(
     process.execPath,
     [

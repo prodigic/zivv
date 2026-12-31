@@ -397,6 +397,33 @@ async function released() {
         status: "completed",
         conclusion: changed === "failed" ? "failure" : "success",
       });
+    if (url.endsWith("/.github/ingestion-partitions.json")) {
+      if (changed === "legacy-policy")
+        return new Response(null, { status: 404 });
+      if (changed === "policy-failed")
+        return new Response(null, { status: 503 });
+      return new Response(
+        JSON.stringify({
+          schemaVersion: 1,
+          partitions: [
+            "native-1",
+            "native-2",
+            "native-3",
+            "native-4",
+            "recovery-1",
+            "recovery-2",
+            "recovery-3",
+            "recovery-4",
+            "core-1",
+            "core-2",
+          ],
+        }).replace(
+          changed === "policy-malformed" ? "recovery-3" : "NO_MATCH",
+          "foreign-group"
+        ),
+        { status: 200 }
+      );
+    }
     let body: unknown;
     if (url.includes("/actions/artifacts/800"))
       body = {
@@ -442,6 +469,10 @@ async function released() {
             p +
             ")"
         );
+      if (changed === "legacy-policy") {
+        for (let i = names.length - 1; i >= 0; i--)
+          if (names[i]!.includes("(recovery-")) names.splice(i, 1);
+      }
       if (!test) names.push("build", "deploy", "publisher-mode");
       if (changed === "missing-gate") names.pop();
       if (changed === "missing-recovery-gate")
@@ -660,6 +691,8 @@ it.each([
   "superseded",
   "source",
   "missing-gate",
+  "policy-failed",
+  "policy-malformed",
   "missing-recovery-gate",
   "failed-recovery-gate",
   "live",
@@ -899,3 +932,13 @@ it.runIf(process.env.ZIVV_WEB_BROWSER_TESTS === "1")(
   },
   120000
 );
+
+it("replays the authenticated historical six-group contract without requiring newer jobs", async () => {
+  const f = await released();
+  f.change("legacy-policy");
+  const first = await f.ack();
+  const replay = await f.ack();
+  expect(replay.receipt).toEqual(first.receipt);
+  expect(replay.replay).toBe(true);
+  expect(first.receipt.cutoffUnchanged).toBe(true);
+}, 15000);

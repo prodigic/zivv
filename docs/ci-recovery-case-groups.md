@@ -45,8 +45,12 @@ maintained file exactly once. The original native group conservation and
 Windows-only case checks remain. The new groups must select the complete real
 two-file collection without overlap. Workflow Validation runs the new bounded
 Node planner/refusal tests. Pages still waits for every matrix job; web
-publication verification explicitly requires all ten exact successful groups
-in both main workflows and refuses missing or failed recovery groups.
+publication verification reads the closed group policy from the exact release
+commit and requires all ten successful groups in both main workflows. Missing
+or failed recovery jobs refuse ACK. An authenticated 404 for this policy at
+a historical source retains its original six-group contract; failed or malformed
+policy responses never fall back. The workflow regression binds the committed
+policy to both actual matrices. This preserves replay of pre-split releases.
 
 Local Windows validation proved the actual plan and complete workflow
 inventory without running the long native cases on tiny. Hosted Linux jobs

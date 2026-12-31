@@ -118,6 +118,11 @@ describe("PR ingestion and semantic workflow gates", () => {
         "core-1",
         "core-2",
       ]);
+      const policy = JSON.parse(
+        readFileSync(".github/ingestion-partitions.json", "utf8")
+      ) as { schemaVersion: number; partitions: string[] };
+      expect(policy.schemaVersion).toBe(1);
+      expect(policy.partitions).toEqual(partitions);
       expect(job.strategy?.["fail-fast"]).toBe(false);
       const step = job.steps.find((s) =>
         s.run?.includes("npm run test:ingestion")
