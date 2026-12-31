@@ -6,6 +6,9 @@ import {
   writeFileSync,
   existsSync,
   rmSync,
+  renameSync,
+  utimesSync,
+  lstatSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname, basename } from "node:path";
@@ -245,6 +248,64 @@ it("keeps a crash-after-notice marker occupied without duplicating its durable n
     ).toBe(1);
   } finally {
     reopened.close();
+  }
+});
+it.each([false, true])(
+  "never expires an old marker after restart (durable notice: %s)",
+  async (hasNotice) => {
+    const f = await fixture();
+    const db = new DatabaseSync(
+      join(f.outboxDirectory, "friday-notices.sqlite")
+    );
+    try {
+      if (hasNotice)
+        new FridayNoticeOutbox(db).recordAcquisitionAttention(
+          editionId,
+          "GMAIL_TRANSPORT_FAILED"
+        );
+      mkdirSync(f.marker);
+      const old = new Date("2000-01-01T00:00:00Z");
+      utimesSync(f.marker, old, old);
+      const claimed = lstatSync(f.marker, { bigint: true });
+      for (let attempt = 0; attempt < 2; attempt++)
+        await expect(f.wake()).rejects.toThrow("FRIDAY_MAILBOX_WAKE_OCCUPIED");
+      expect(lstatSync(f.marker, { bigint: true }).ino).toBe(claimed.ino);
+      expect(mocked.run).not.toHaveBeenCalled();
+      expect(f.load).not.toHaveBeenCalled();
+      expect(
+        db.prepare("SELECT count(*) AS n FROM friday_notice").get()?.n
+      ).toBe(hasNotice ? 1 : 0);
+    } finally {
+      db.close();
+    }
+  }
+);
+it("preserves a replacement marker after terminal proof and durable notice", async () => {
+  const f = await fixture();
+  const displaced = join(f.base, "displaced-original-marker");
+  mocked.run.mockImplementation(async () => {
+    renameSync(f.marker, displaced);
+    mkdirSync(f.marker);
+    return terminal();
+  });
+  await expect(f.wake()).rejects.toThrow(
+    "FRIDAY_MAILBOX_WAKE_RELEASE_UNVERIFIED"
+  );
+  expect(existsSync(displaced)).toBe(true);
+  expect(existsSync(f.marker)).toBe(true);
+  expect(lstatSync(f.marker, { bigint: true }).ino).not.toBe(
+    lstatSync(displaced, { bigint: true }).ino
+  );
+  await expect(f.wake()).rejects.toThrow("FRIDAY_MAILBOX_WAKE_OCCUPIED");
+  expect(mocked.run).toHaveBeenCalledTimes(1);
+  expect(f.load).not.toHaveBeenCalled();
+  const db = new DatabaseSync(join(f.outboxDirectory, "friday-notices.sqlite"));
+  try {
+    expect(db.prepare("SELECT count(*) AS n FROM friday_notice").get()?.n).toBe(
+      1
+    );
+  } finally {
+    db.close();
   }
 });
 it("rejects notice tampering and sanitizes arbitrary provider codes", () => {
