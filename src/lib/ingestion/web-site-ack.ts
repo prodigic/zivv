@@ -95,7 +95,7 @@ async function json(response: Response): Promise<Record<string, unknown>> {
   }
   return JSON.parse(Buffer.concat(parts).toString()) as Record<string, unknown>;
 }
-/** Exact runs and all six partitions, never a latest-green lookup. */
+/** Exact runs and all required partitions, never a latest-green lookup. */
 export async function verifyWebMainAuthority(
   binding: WebSiteBinding,
   manifest: Buffer,
@@ -156,6 +156,10 @@ export async function verifyWebMainAuthority(
       "native-2",
       "native-3",
       "native-4",
+      "recovery-1",
+      "recovery-2",
+      "recovery-3",
+      "recovery-4",
       "core-1",
       "core-2",
     ]) {

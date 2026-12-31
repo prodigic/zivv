@@ -111,6 +111,10 @@ describe("PR ingestion and semantic workflow gates", () => {
         "native-2",
         "native-3",
         "native-4",
+        "recovery-1",
+        "recovery-2",
+        "recovery-3",
+        "recovery-4",
         "core-1",
         "core-2",
       ]);
@@ -123,6 +127,14 @@ describe("PR ingestion and semantic workflow gates", () => {
       expect(nativeFile).toBe(
         "src/test/ingestion/recovery-gmail-selected-load-next-operator-native.test.ts"
       );
+      const recoveryFiles = [
+        step?.env?.RECOVERY_GAP_TEST,
+        step?.env?.RECOVERY_INTENT_TEST,
+      ];
+      expect(recoveryFiles).toEqual([
+        "src/test/ingestion/recovery-gmail-selected-load-next-gap-native.test.ts",
+        "src/test/ingestion/recovery-gmail-selected-pending-intent-native.test.ts",
+      ]);
       expect(step?.if).toBeUndefined();
       expect(step?.["continue-on-error"]).toBeUndefined();
       const directory = mkdtempSync(join(tmpdir(), "zivv-ci-shards-"));
@@ -147,6 +159,8 @@ describe("PR ingestion and semantic workflow gates", () => {
                 ...process.env,
                 INGESTION_PARTITION: partition,
                 NATIVE_CLI_TEST: nativeFile!,
+                RECOVERY_GAP_TEST: recoveryFiles[0]!,
+                RECOVERY_INTENT_TEST: recoveryFiles[1]!,
                 CAPTURE: capture,
               },
             }
@@ -165,6 +179,14 @@ describe("PR ingestion and semantic workflow gates", () => {
               "scripts/run-selected-load-native-case-group.mjs",
               "--group",
               partition.slice("native-".length) + "/4",
+            ]);
+            return [];
+          }
+          if (partition.startsWith("recovery-")) {
+            expect(args).toEqual([
+              "scripts/run-slow-recovery-case-group.mjs",
+              "--group",
+              partition.slice("recovery-".length) + "/4",
             ]);
             return [];
           }
@@ -221,10 +243,18 @@ describe("PR ingestion and semantic workflow gates", () => {
         const full = list();
         const native = full.filter((file) => file.endsWith("/" + nativeFile));
         expect(native).toHaveLength(1);
+        const recovery = full.filter((file) =>
+          recoveryFiles.some((selected) => file.endsWith("/" + selected))
+        );
+        expect(recovery).toHaveLength(2);
         const selected = [list("core-1"), list("core-2")].flat();
         expect(new Set(selected).size).toBe(selected.length);
         expect([...selected].sort()).toEqual(
-          full.filter((file) => !native.includes(file)).sort()
+          full
+            .filter(
+              (file) => !native.includes(file) && !recovery.includes(file)
+            )
+            .sort()
         );
         const planResult = spawnSync(
           process.execPath,
@@ -267,6 +297,65 @@ describe("PR ingestion and semantic workflow gates", () => {
         });
         expect(new Set(grouped).size).toBe(grouped.length);
         expect(grouped.sort()).toEqual(names);
+        const recoveryPlanResult = spawnSync(
+          process.execPath,
+          [resolve("scripts/run-slow-recovery-case-group.mjs"), "--plan", "4"],
+          { encoding: "utf8", windowsHide: true, timeout: 60000 }
+        );
+        expect(recoveryPlanResult.status, recoveryPlanResult.stderr).toBe(0);
+        const recoveryPlan = JSON.parse(recoveryPlanResult.stdout) as {
+          inventory: { file: string; name: string }[];
+          groups: {
+            cases: { file: string; name: string }[];
+            pattern: string;
+          }[];
+        };
+        expect(recoveryPlan.groups).toHaveLength(4);
+        const recoveryInventory = spawnSync(
+          process.execPath,
+          [
+            resolve("node_modules/vitest/vitest.mjs"),
+            "list",
+            "--config",
+            "vitest.ingestion.config.ts",
+            "--configLoader",
+            "runner",
+            ...(recoveryFiles as string[]),
+            "--json",
+          ],
+          { encoding: "utf8", windowsHide: true, timeout: 60000 }
+        );
+        expect(recoveryInventory.status, recoveryInventory.stderr).toBe(0);
+        const realCases = JSON.parse(recoveryInventory.stdout) as {
+          file: string;
+          name: string;
+        }[];
+        const key = (item: { file: string; name: string }) =>
+          item.file.replaceAll("\\", "/") + ":" + item.name;
+        expect(realCases).toHaveLength(14);
+        expect(
+          realCases.filter((item) =>
+            item.file.replaceAll("\\", "/").endsWith("/" + recoveryFiles[0])
+          )
+        ).toHaveLength(9);
+        expect(
+          realCases.filter((item) =>
+            item.file.replaceAll("\\", "/").endsWith("/" + recoveryFiles[1])
+          )
+        ).toHaveLength(5);
+        const actualKeys = realCases.map(key).sort();
+        const routedKeys = recoveryPlan.groups.flatMap((group, index) => {
+          commandArgs("recovery-" + (index + 1));
+          const matched = realCases.filter((item) =>
+            new RegExp(group.pattern).test(item.name)
+          );
+          expect(matched.map((item) => item.name).sort()).toEqual(
+            group.cases.map((item) => item.name).sort()
+          );
+          return matched.map(key);
+        });
+        expect(new Set(routedKeys).size).toBe(routedKeys.length);
+        expect(routedKeys.sort()).toEqual(actualKeys);
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }

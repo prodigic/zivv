@@ -429,6 +429,10 @@ async function released() {
           "native-2",
           "native-3",
           "native-4",
+          "recovery-1",
+          "recovery-2",
+          "recovery-3",
+          "recovery-4",
           "core-1",
           "core-2",
         ].map(
@@ -440,12 +444,20 @@ async function released() {
         );
       if (!test) names.push("build", "deploy", "publisher-mode");
       if (changed === "missing-gate") names.pop();
+      if (changed === "missing-recovery-gate")
+        names.splice(
+          names.findIndex((name) => name.endsWith("(recovery-3)")),
+          1
+        );
       body = {
         total_count: names.length,
         jobs: names.map((name) => ({
           name,
           status: "completed",
-          conclusion: "success",
+          conclusion:
+            changed === "failed-recovery-gate" && name.endsWith("(recovery-2)")
+              ? "failure"
+              : "success",
         })),
       };
     } else body = run(url.endsWith("/701"));
@@ -648,6 +660,8 @@ it.each([
   "superseded",
   "source",
   "missing-gate",
+  "missing-recovery-gate",
+  "failed-recovery-gate",
   "live",
   "weekly-drift",
   "artifact-digest",
