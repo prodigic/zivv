@@ -175,9 +175,6 @@ jobs:
           fi
       - name: Test production build
         run: npm run preview &
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        if: needs.publisher-mode.outputs.mode == 'legacy'
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -207,7 +204,6 @@ jobs:
     if: needs.publisher-mode.result == 'success'
     permissions:
       contents: read
-      pages: write
     outputs:
       source_commit: ${{ steps.source.outputs.source_commit }}
       source_tree: ${{ steps.source.outputs.source_tree }}
@@ -220,6 +216,17 @@ jobs:
       producer_artifact_id: ${{ steps.producer-upload.outputs.artifact-id }}
       archive_sha256: ${{ steps.seal.outputs.archive_sha256 }}
       artifact_name: ${{ steps.seal.outputs.artifact_name }}
+  pages-configuration:
+    name: Pages Configuration
+    needs: publisher-mode
+    if: needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+    steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
   ingestion-tests:
     name: Ingestion Tests (${{ matrix.partition }})
     runs-on: ubuntu-24.04
@@ -322,6 +329,7 @@ jobs:
       - ingestion-tests
       - workflow-validation
       - artifact-check
+      - pages-configuration
     outputs:
       verified: ${{ steps.summary.outputs.verified }}
       source_commit: ${{ steps.summary.outputs.source_commit }}
@@ -427,9 +435,11 @@ jobs:
       - build-test
       - artifact-check
       - test-summary
+      - pages-configuration
     if: >-
       needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy' &&
       needs.build-test.result == 'success' && needs.artifact-check.result == 'success' &&
+      needs.pages-configuration.result == 'success' &&
       needs.test-summary.result == 'success' && needs.test-summary.outputs.verified == 'true' &&
       needs.test-summary.outputs.source_commit == github.sha && needs.test-summary.outputs.run_id ==
       github.run_id && needs.test-summary.outputs.run_attempt == github.run_attempt && github.ref ==

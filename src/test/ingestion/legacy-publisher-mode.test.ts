@@ -69,6 +69,7 @@ function condition(
     [`needs.${gateId}.outputs.mode`]: mode,
     [`needs.${gateId}.result`]: "success",
     "needs.build-test.result": "success",
+    "needs.pages-configuration.result": "success",
     "needs.artifact-check.result": "success",
     "needs.test-summary.result": ingestionResult,
     "needs.test-summary.outputs.verified": "true",
@@ -163,6 +164,12 @@ function effectTrace(
 ) {
   const trace: string[] = [];
   if (result.status !== 0) return trace;
+  if (condition(workflow.jobs["pages-configuration"], result.mode, event))
+    trace.push(
+      ...workflow.jobs["pages-configuration"].steps.flatMap((step) =>
+        step.uses ? [step.uses] : []
+      )
+    );
   if (condition(workflow.jobs["build-test"], result.mode, event)) {
     trace.push("build-test");
     trace.push(
@@ -201,7 +208,12 @@ describe("legacy Pages publisher mode isolation", () => {
       )
     ).toBe(true);
     expect(gate.outputs?.mode).toBe("${{ steps.mode.outputs.mode }}");
-    for (const name of ["build-test", "artifact-check", "deploy"]) {
+    for (const name of [
+      "build-test",
+      "artifact-check",
+      "pages-configuration",
+      "deploy",
+    ]) {
       const job = workflow.jobs[name];
       expect(dependencies(job)).toContain(gateId);
       if (name !== "build-test")
@@ -260,7 +272,16 @@ describe("legacy Pages publisher mode isolation", () => {
     expect(build).toBeGreaterThanOrEqual(0);
     expect(steps[build].if).toBeUndefined();
     expect(steps[build]["continue-on-error"]).toBeUndefined();
-    for (const action of ["configure-pages@", "upload-pages-artifact@"]) {
+    expect(workflow.jobs["build-test"].permissions).toEqual({
+      contents: "read",
+    });
+    expect(workflow.jobs["pages-configuration"].steps).toEqual([
+      { name: "Setup Pages", uses: "actions/configure-pages@v5" },
+    ]);
+    expect(dependencies(workflow.jobs["test-summary"])).toContain(
+      "pages-configuration"
+    );
+    for (const action of ["upload-pages-artifact@"]) {
       const step = steps.find((step) => step.uses?.includes(action));
       expect(step).toBeDefined();
       expect(step?.if).toBe("needs.publisher-mode.outputs.mode == 'legacy'");
@@ -351,4 +372,17 @@ describe("Pages ingestion join", () => {
       ).toBe(false);
     }
   );
+});
+
+it("keeps every effective controlled-mode job read-only and excludes the Pages-write configuration role", () => {
+  const result = runGate("enabled", "true");
+  expect(result).toEqual({ status: 0, mode: "controlled" });
+  for (const job of Object.values(workflow.jobs)) {
+    if (job.if && job.if !== "always()" && !condition(job, result.mode, "push"))
+      continue;
+    const permissions = job.permissions ?? workflow.permissions;
+    expect(Object.values(permissions).every((value) => value === "read")).toBe(
+      true
+    );
+  }
 });

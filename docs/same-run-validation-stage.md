@@ -28,16 +28,20 @@ semantic attestation: existing full dataset/artifact/live validation remains
 required by publication consumers.
 
 Test Summary always runs. It requires every validation result, the build and the
-artifact proof; missing, failed, skipped or cancelled required results refuse.
-Only explicitly selected controlled mode permits the legacy artifact proof to be
-skipped, while all code tests and build validation remain mandatory. Publisher
+artifact proof and legacy Pages configuration; missing, failed, skipped or
+cancelled required results refuse.
+Only explicitly selected controlled mode permits the legacy artifact proof and
+Pages configuration to be skipped, while all code tests and build validation remain mandatory. Publisher
 classification is copied from the existing fail-closed gate. Controlled mode
 never configures/uploads/deploys a legacy Pages artifact. Deployment requires
 successful same-run Summary and proof, exact source/run/attempt and a legacy main
 push. Automatic E2E always runs the full suite. The separate manual snapshot workflow
 has no Pages deployment and cannot authorize a main publication.
-The existing build/deployment job permissions are retained; test jobs stay read
-only. No user, repository or branch-protection permission is changed.
+The validation/artifact build keeps the former Test build’s read-only role.
+Pages configuration alone retains the former legacy build’s Pages-write role,
+runs only in legacy mode and has no checkout/npm/application steps. Deployment
+retains its existing legacy-only role. Every effective controlled-mode job is
+read-only; both skipped legacy roles are required by Summary to stay skipped. No user, repository or branch-protection permission is changed.
 
 Main build concurrency retains the legacy main key. PRs retain separate keys;
 develop and manual validation use separate non-production keys. Deployment keeps
@@ -84,7 +88,7 @@ For schema2 web ACK, `runId` and `testRunId` identify the **same** actual
 workflow run; both attempt fields identify that same current attempt. Operators
 must not invent a second run or use the latest unrelated green run. The
 consumer requires the exact successful main-push deploy.yml run, its complete
-attempt-scoped twenty-job inventory and successful critical steps, including
+attempt-scoped twenty-one-job inventory and successful critical steps, including
 Summary and artifact proof. GitHub commit/tree and artifact metadata bind the
 durable producer record to the reviewed producing source.
 

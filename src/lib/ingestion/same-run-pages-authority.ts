@@ -26,6 +26,7 @@ export const SINGLE_RUN_JOBS = Object.freeze([
   "Test Summary",
   "publisher-mode",
   "Pages Artifact Proof",
+  "Pages Configuration",
   "deploy",
   ...CURRENT_PARTITIONS.map((p) => `Ingestion Tests (${p})`),
 ]);
@@ -50,7 +51,6 @@ export const SINGLE_RUN_STEPS: Readonly<Record<string, readonly string[]>> =
       "Compile ETL runtime",
       "Build",
       "Test production build",
-      "Setup Pages",
       "Upload artifact",
       "Seal exact uploaded Pages archive",
       "Upload producer proof",
@@ -65,6 +65,7 @@ export const SINGLE_RUN_STEPS: Readonly<Record<string, readonly string[]>> =
       "Verify source run attempt and archive bytes",
     ],
     "publisher-mode": ["Select the publication mode"],
+    "Pages Configuration": ["Setup Pages"],
     deploy: ["Deploy to GitHub Pages"],
     ...Object.fromEntries(
       CURRENT_PARTITIONS.map((p) => [

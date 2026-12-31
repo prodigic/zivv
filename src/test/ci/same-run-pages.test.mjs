@@ -93,6 +93,7 @@ function needs(context, tree, mode = "legacy") {
     artifact_name: `github-pages-${context.runId}-${context.runAttempt}`,
     archive_sha256: "a".repeat(64),
   };
+  if (mode === "controlled") n["pages-configuration"].result = "skipped";
   n["artifact-check"] =
     mode === "controlled"
       ? { result: "skipped", outputs: {} }
@@ -357,6 +358,19 @@ test("canonical automatic DAG conserves validation and manual snapshots with ten
   );
   assert.equal(candidate.jobs["test-summary"].if, "always()");
   const build = candidate.jobs["build-test"];
+  assert.deepEqual(build.permissions, { contents: "read" });
+  const configuration = candidate.jobs["pages-configuration"];
+  assert.deepEqual(configuration.permissions, {
+    contents: "read",
+    pages: "write",
+  });
+  assert.equal(
+    configuration.if,
+    "needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy'"
+  );
+  assert.deepEqual(configuration.steps, [
+    { name: "Setup Pages", uses: "actions/configure-pages@v5" },
+  ]);
   assert.equal(build.needs, "publisher-mode");
   assert(!build.needs.includes("ingestion"));
   assert.equal(
@@ -434,6 +448,7 @@ function deployCondition(overrides = {}) {
   const expression = load("deploy.yml").jobs.deploy.if;
   const values = {
     "needs.publisher-mode.result": "success",
+    "needs.pages-configuration.result": "success",
     "needs.publisher-mode.outputs.mode": "legacy",
     "needs.build-test.result": "success",
     "needs.artifact-check.result": "success",
@@ -472,6 +487,7 @@ for (const [key, value] of [
   ["needs.test-summary.outputs.run_id", "102"],
   ["needs.test-summary.outputs.run_attempt", "2"],
   ["needs.artifact-check.result", "failure"],
+  ["needs.pages-configuration.result", "failure"],
   ["needs.build-test.result", "skipped"],
   ["needs.publisher-mode.outputs.mode", "controlled"],
   ["needs.publisher-mode.result", "failure"],

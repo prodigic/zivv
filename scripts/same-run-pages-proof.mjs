@@ -35,6 +35,7 @@ export const summaryJobs = Object.freeze([
   "ingestion-tests",
   "workflow-validation",
   "artifact-check",
+  "pages-configuration",
 ]);
 export function runContext(env) {
   const p = {
@@ -214,7 +215,10 @@ export function verifySummary(needs, mode, context) {
     reject();
   for (const key of summaryJobs) {
     const expected =
-      key === "artifact-check" && mode === "controlled" ? "skipped" : "success";
+      ["artifact-check", "pages-configuration"].includes(key) &&
+      mode === "controlled"
+        ? "skipped"
+        : "success";
     if (needs[key]?.result !== expected) reject();
   }
   if (needs["publisher-mode"].outputs?.mode !== mode) reject();

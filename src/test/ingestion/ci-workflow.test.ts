@@ -75,6 +75,7 @@ describe("PR ingestion and semantic workflow gates", () => {
       "build-test",
       "artifact-check",
       "test-summary",
+      "pages-configuration",
     ]);
     expect(workflow.jobs.deploy.if).toContain(
       "needs.test-summary.result == 'success'"
@@ -389,7 +390,12 @@ describe("PR ingestion and semantic workflow gates", () => {
     expect(job.steps.every((s) => !s.if && !s["continue-on-error"])).toBe(true);
   });
 
-  const allRequired = ["publisher-mode", ...required, "artifact-check"];
+  const allRequired = [
+    "publisher-mode",
+    ...required,
+    "artifact-check",
+    "pages-configuration",
+  ];
   const outcomes: [string, string, number][] = [
     ...allRequired.map((job): [string, string, number] => [job, "failure", 1]),
     ["ingestion-tests", "cancelled", 1],

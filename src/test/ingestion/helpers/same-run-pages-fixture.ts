@@ -29,7 +29,6 @@ export function sameRunFixture(
       "Compile ETL runtime",
       "Build",
       "Test production build",
-      "Setup Pages",
       "Upload artifact",
       "Seal exact uploaded Pages archive",
       "Upload producer proof",
@@ -40,6 +39,7 @@ export function sameRunFixture(
     ],
     "Test Summary": ["Require every same-run test and artifact gate"],
     "publisher-mode": ["Select the publication mode"],
+    "Pages Configuration": ["Setup Pages"],
     "Pages Artifact Proof": [
       "Download this run and artifact ID only",
       "Verify source run attempt and archive bytes",
