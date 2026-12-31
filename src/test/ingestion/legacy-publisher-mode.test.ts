@@ -68,8 +68,16 @@ function condition(
   const values: Record<string, string | undefined> = {
     [`needs.${gateId}.outputs.mode`]: mode,
     [`needs.${gateId}.result`]: "success",
-    "needs.build.result": "success",
-    "needs.ingestion-checks.result": ingestionResult,
+    "needs.build-test.result": "success",
+    "needs.artifact-check.result": "success",
+    "needs.test-summary.result": ingestionResult,
+    "needs.test-summary.outputs.verified": "true",
+    "needs.test-summary.outputs.source_commit": "sha",
+    "needs.test-summary.outputs.run_id": "101",
+    "needs.test-summary.outputs.run_attempt": "1",
+    "github.sha": "sha",
+    "github.run_id": "101",
+    "github.run_attempt": "1",
     "github.ref": event === "push" ? "refs/heads/main" : "refs/pull/1/merge",
     "github.event_name": event,
   };
@@ -77,10 +85,16 @@ function condition(
     .split(/\s*&&\s*/)
     .every((term) => {
       if (term === "success()") return true;
-      const match = term.match(/^([\w.-]+)\s*==\s*['"]([^'"]*)['"]$/);
-      if (!match || !Object.hasOwn(values, match[1]))
+      const match = term.match(
+        /^([\w.-]+)\s*==\s*(?:['"]([^'"]*)['"]|([\w.-]+))$/
+      );
+      if (
+        !match ||
+        !Object.hasOwn(values, match[1]) ||
+        (match[3] && !Object.hasOwn(values, match[3]))
+      )
         throw new Error(`Unsupported legacy condition: ${term}`);
-      return values[match[1]] === match[2];
+      return values[match[1]] === (match[2] ?? values[match[3]]);
     });
 }
 
@@ -149,11 +163,14 @@ function effectTrace(
 ) {
   const trace: string[] = [];
   if (result.status !== 0) return trace;
-  if (condition(workflow.jobs.build, result.mode, event)) {
-    trace.push("build");
+  if (condition(workflow.jobs["build-test"], result.mode, event)) {
+    trace.push("build-test");
     trace.push(
-      ...workflow.jobs.build.steps.flatMap((step) =>
-        step.uses && /configure-pages|upload-pages-artifact/.test(step.uses)
+      ...workflow.jobs["build-test"].steps.flatMap((step) =>
+        step.uses &&
+        /configure-pages|upload-pages-artifact/.test(step.uses) &&
+        step.if &&
+        condition({ steps: [], if: step.if }, result.mode, event)
           ? [step.uses]
           : []
       )
@@ -184,15 +201,16 @@ describe("legacy Pages publisher mode isolation", () => {
       )
     ).toBe(true);
     expect(gate.outputs?.mode).toBe("${{ steps.mode.outputs.mode }}");
-    for (const name of ["build", "deploy"]) {
+    for (const name of ["build-test", "artifact-check", "deploy"]) {
       const job = workflow.jobs[name];
       expect(dependencies(job)).toContain(gateId);
-      expect(expression(job.if ?? "")).toMatch(
-        /needs\.publisher-mode\.outputs\.mode\s*==\s*['"]legacy['"]/
-      );
+      if (name !== "build-test")
+        expect(expression(job.if ?? "")).toMatch(
+          /needs\.publisher-mode\.outputs\.mode\s*==\s*['"]legacy['"]/
+        );
       expect(job.if).not.toMatch(/always\(|failure\(|cancelled\(|\|\|/);
     }
-    expect(dependencies(workflow.jobs.deploy)).toContain("build");
+    expect(dependencies(workflow.jobs.deploy)).toContain("build-test");
     expect(workflow.jobs.deploy.if).toContain(
       "github.ref == 'refs/heads/main'"
     );
@@ -201,14 +219,12 @@ describe("legacy Pages publisher mode isolation", () => {
 
   it("reserves production concurrency for admitted legacy deployment jobs", () => {
     expect(workflow.concurrency?.group).not.toBe("pages");
-    if (workflow.concurrency)
-      expect(workflow.concurrency).toEqual({
-        group:
-          "${{ github.event_name == 'pull_request' && " +
-          "format('legacy-pages-build-pr-{0}', github.event.pull_request.number) || " +
-          "'legacy-pages-build' }}",
-        "cancel-in-progress": false,
-      });
+    expect(workflow.concurrency?.["cancel-in-progress"]).toBe(false);
+    expect(workflow.concurrency?.group).toContain("legacy-pages-build-pr-{0}");
+    expect(workflow.concurrency?.group).toContain(
+      "github.ref == 'refs/heads/main'"
+    );
+    expect(workflow.concurrency?.group).toContain("'legacy-pages-build'");
     expect(workflow.jobs.deploy.concurrency).toEqual({
       group: controlled.concurrency?.group,
       "cancel-in-progress": false,
@@ -216,12 +232,21 @@ describe("legacy Pages publisher mode isolation", () => {
     expect(workflow.jobs.deploy.concurrency?.group).toBe("pages");
   });
 
-  it("requires the full ingestion suite before building or configuring/uploading Pages artifacts", () => {
-    const steps = workflow.jobs.build.steps;
-    const ingestion = workflow.jobs["ingestion-checks"];
-    expect(dependencies(workflow.jobs.build)).toContain("ingestion-checks");
-    expect(workflow.jobs.build.if).toContain(
-      "needs.ingestion-checks.result == 'success'"
+  it("prepares only legacy artifacts in parallel and requires every ingestion gate before deployment", () => {
+    const steps = workflow.jobs["build-test"].steps,
+      ingestion = workflow.jobs["ingestion-tests"];
+    expect(dependencies(workflow.jobs["build-test"])).toEqual([
+      "publisher-mode",
+    ]);
+    expect(dependencies(workflow.jobs["test-summary"])).toContain(
+      "ingestion-tests"
+    );
+    expect(dependencies(workflow.jobs["test-summary"])).toContain(
+      "artifact-check"
+    );
+    expect(dependencies(workflow.jobs.deploy)).toContain("test-summary");
+    expect(workflow.jobs.deploy.if).toContain(
+      "needs.test-summary.result == 'success'"
     );
     const check = ingestion.steps.find((step) =>
       step.run?.includes("npm run test:ingestion")
@@ -232,18 +257,14 @@ describe("legacy Pages publisher mode isolation", () => {
     const build = steps.findIndex((step) =>
       step.run?.includes("NODE_ENV=production")
     );
-    const configure = steps.findIndex((step) =>
-      step.uses?.startsWith("actions/configure-pages@")
-    );
-    const upload = steps.findIndex((step) =>
-      step.uses?.startsWith("actions/upload-pages-artifact@")
-    );
-    for (const index of [build, configure, upload]) {
-      expect(index).toBeGreaterThanOrEqual(0);
-      // Default success() must suppress every later build/publication step
-      // when the complete ingestion command fails.
-      expect(steps[index].if).toBeUndefined();
-      expect(steps[index]["continue-on-error"]).toBeUndefined();
+    expect(build).toBeGreaterThanOrEqual(0);
+    expect(steps[build].if).toBeUndefined();
+    expect(steps[build]["continue-on-error"]).toBeUndefined();
+    for (const action of ["configure-pages@", "upload-pages-artifact@"]) {
+      const step = steps.find((step) => step.uses?.includes(action));
+      expect(step).toBeDefined();
+      expect(step?.if).toBe("needs.publisher-mode.outputs.mode == 'legacy'");
+      expect(step?.["continue-on-error"]).toBeUndefined();
     }
   });
 
@@ -279,7 +300,7 @@ describe("legacy Pages publisher mode isolation", () => {
       if (legacy) {
         expect(result).toEqual({ status: 0, mode: "legacy" });
         const effects = effectTrace(result, "push");
-        expect(effects).toContain("build");
+        expect(effects).toContain("build-test");
         expect(
           effects.some((effect) => effect.includes("configure-pages"))
         ).toBe(true);
@@ -290,7 +311,7 @@ describe("legacy Pages publisher mode isolation", () => {
           true
         );
         const prEffects = effectTrace(result, "pull_request");
-        expect(prEffects).toContain("build");
+        expect(prEffects).toContain("build-test");
         expect(
           prEffects.some((effect) => effect.includes("deploy-pages"))
         ).toBe(false);
@@ -298,8 +319,12 @@ describe("legacy Pages publisher mode isolation", () => {
         expect(result.status === 0).toBe(enabled);
         if (enabled) expect(result.mode).toBe("controlled");
         else expect(result.mode).not.toBe("legacy");
-        expect(effectTrace(result, "push")).toEqual([]);
-        expect(effectTrace(result, "pull_request")).toEqual([]);
+        expect(effectTrace(result, "push")).toEqual(
+          enabled ? ["build-test"] : []
+        );
+        expect(effectTrace(result, "pull_request")).toEqual(
+          enabled ? ["build-test"] : []
+        );
       }
     }
   );
@@ -307,18 +332,23 @@ describe("legacy Pages publisher mode isolation", () => {
 
 describe("Pages ingestion join", () => {
   it.each(["success", "failure", "cancelled", "skipped"])(
-    "allows build only after ingestion %s",
+    "allows deployment only after ingestion %s, while build preparation remains parallel",
     (result) => {
-      expect(dependencies(workflow.jobs.build)).toEqual([
+      expect(dependencies(workflow.jobs["build-test"])).toEqual([
         "publisher-mode",
-        "ingestion-checks",
       ]);
-      expect(condition(workflow.jobs.build, "legacy", "push", result)).toBe(
+      expect(
+        condition(workflow.jobs["build-test"], "legacy", "push", result)
+      ).toBe(true);
+      expect(
+        condition(workflow.jobs["build-test"], "controlled", "push", result)
+      ).toBe(true);
+      expect(condition(workflow.jobs.deploy, "legacy", "push", result)).toBe(
         result === "success"
       );
-      expect(condition(workflow.jobs.build, "controlled", "push", result)).toBe(
-        false
-      );
+      expect(
+        condition(workflow.jobs.deploy, "controlled", "push", result)
+      ).toBe(false);
     }
   );
 });

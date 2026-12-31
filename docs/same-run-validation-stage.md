@@ -1,14 +1,13 @@
-# Same-run validation consolidation: inactive implementation stage (#39)
+# Same-run Test and Pages validation (#39)
 
-Status: implemented as a call-only candidate with no caller. Active test.yml,
-deploy.yml and the active publisher policy are unchanged. The maintained web ACK
-now contains an inactive source-policy-selected migration. No test
-execution, required context or production effect is skipped by this stage. It
-cannot currently reduce live CI time; activation has the prerequisites below.
+The source configuration has one automatic workflow, `deploy.yml`, for main and
+develop pushes and all PR targets. `test.yml` retains only its explicit manual
+snapshot input and the full review jobs. No permission, branch-protection,
+controlled-publisher flag or scheduler change is part of this migration.
 
 ## Implemented DAG
 
-The candidate `ci-pages-single-run.yml` contains one complete validation cohort:
+The canonical `deploy.yml` contains one complete validation cohort:
 enforced unit coverage plus Storybook, E2E, performance, lint/format/typecheck,
 workflow audit and all ten ingestion groups. Their existing commands and steps
 are preserved, with an explicit checkout ref bound to the actual github.sha
@@ -16,7 +15,7 @@ are preserved, with an explicit checkout ref bound to the actual github.sha
 with those tests. It retains the current Pages production Vite command, ETL
 compilation, preview check, configure-pages and upload-pages-artifact behavior.
 The repeated Pages lint/type/unit/Storybook and second ingestion cohort are gone
-inside this candidate. E2E/performance local builds remain unchanged.
+inside the automatic workflow. E2E/performance local builds remain unchanged.
 
 After upload, a bounded streaming digest seals the exact artifact.tar against
 actual source commit/tree, workflow run/attempt, event/ref and artifact ID. The
@@ -35,7 +34,8 @@ skipped, while all code tests and build validation remain mandatory. Publisher
 classification is copied from the existing fail-closed gate. Controlled mode
 never configures/uploads/deploys a legacy Pages artifact. Deployment requires
 successful same-run Summary and proof, exact source/run/attempt and a legacy main
-push. A snapshot-only input is rejected for automatic events and cannot deploy.
+push. Automatic E2E always runs the full suite. The separate manual snapshot workflow
+has no Pages deployment and cannot authorize a main publication.
 The existing build/deployment job permissions are retained; test jobs stay read
 only. No user, repository or branch-protection permission is changed.
 
@@ -71,79 +71,77 @@ a normal directory junction to verify reparse refusal without any privilege
 change; Linux exercises a file symlink. No production source, ledger, cutoff or
 credentials are involved.
 
-## Activation prerequisites: code migration, not a new permission request
+## Source policy, consumers and recovery
 
-1. #360 is merged as ca997787. This stage is reconciled to that reviewed main.
-   Main was rechecked read-only on December 31: same commit, unprotected, no
-   applicable branch rules. No repository settings changed.
-2. Add a closed source-versioned single-run policy and consumer tests. Current
-   web ACK explicitly requires one deploy.yml run and another test.yml run, plus
-   separate ingestion prefixes and a github-pages artifact. Do not fake a second
-   run ID or silently relax those checks. The new policy must require the same
-   run/attempt for both binding fields, all single-run checks including Summary
-   and artifact proof, and the exact attempt-derived artifact name/ID/digest.
-   Historical absent/six-group and schema1/ten-group dual-run replays must remain
-   unchanged. Keep all negative source/event/attempt/job/artifact/live tests.
-3. Keep the legacy observation workflow path deploy.yml and migrate the explicit
-   web/legacy/controlled release contracts as needed. Controlled candidate
-   publishing remains separate; no flag, permission or scheduler activation is
-   part of this work. Exact artifact/data inventory and fresh/cached desktop/
-   mobile verification, ACK and private recovery boundaries remain mandatory.
-4. Promote the reviewed candidate DAG into deploy.yml, preserving automatic
-   main/develop/all-PR validation and main-push-only deployment. Remove duplicate
-   automatic test.yml triggers only in that coherent migration; preserve its
-   explicit manual snapshot workflow. Keep existing required check names or
-   perform a proven owner-approved migration. Main was observed unprotected with
-   no applicable rules; recheck read-only before activation. No settings changed.
-5. Obtain fresh exact hosted PR proof: complete Linux case/coverage conservation,
-   publisher flag failures, wrong SHA/event/run/attempt, missing/failed/skipped/
-   cancelled checks and Summary, artifact mismatch, controlled-mode isolation and
-   no early deploy. Observe actual artifact ID/name/digest and actual checkout
-   tree. Merge only through normal gates, then verify the exact main run and live
-   artifact with existing maintained consumers. No forced rebuild/deployment.
+The exact producing source commit selects the validation contract through
+`.github/ingestion-partitions.json`. Its absence preserves historical six-group
+releases; schema1 preserves historical ten-group dual-run releases and their
+original job prefixes/artifact name. Schema2 is a closed object with topology
+`same-run` and the exact ten partitions. Unknown keys, topology or partitions
+refuse. No operator CLI flag selects another contract.
 
-This stage deliberately leaves automatic trigger and policy activation unmade.
-The historical contracts still require their original dual-run artifact. A first hosted
-failure-only retry retaining an older artifact also fails closed; regenerate the
-complete same-run proof in a fresh full attempt. This is separate from any future
-authenticated cross-workflow or PR-to-main result reuse; none is granted here.
+For schema2 web ACK, `runId` and `testRunId` identify the **same** actual
+workflow run; both attempt fields identify that same current attempt. Operators
+must not invent a second run or use the latest unrelated green run. The
+consumer requires the exact successful main-push deploy.yml run, its complete
+attempt-scoped twenty-job inventory and successful critical steps, including
+Summary and artifact proof. GitHub commit/tree and artifact metadata bind the
+durable producer record to the reviewed producing source.
+
+The build uploads `pages-proof-RUN-ATTEMPT`, containing the source commit/tree,
+run/attempt/event/ref, Pages artifact ID/name and complete inner-TAR hash. Its
+provider ID, name, run/source, size and ZIP digest are verified; arbitrary JSON
+cannot authorize publication. The complete artifact listing must contain one
+producer receipt and one Pages archive under the exact attempt-derived names.
+The current run is checked again after acquisition. Deployment explicitly uses
+`github-pages-RUN-ATTEMPT` rather than the action's default name; the official
+deploy-pages action lists this workflow run and refuses zero or multiple matches.
+
+The maintained web ACK still checks all public files, exact source manifest,
+fresh/cached desktop/mobile routes, rollback bytes, source/ledger identity,
+cutoff and publication time. It checks authority both before and after live
+verification, requires them to agree, and binds the same-run authority into the
+existing retained verification record. A changed retained authority refuses
+replay. Historical verification/receipt serialization remains unchanged. The
+new record does not consume or advance the separate canonical email cutoff.
+
+The read-only `node scripts/plan-core-shards.mjs --plan` entry point now selects
+the closed canonical workflow and audits both unchanged core assignments. It
+excludes the three dedicated native/recovery files, conserves every collected
+case including platform cases and duplicate labels, and binds source/workflow/
+policy/test-file hashes. It grants no execution or test-reuse authority. Its
+historical gap-file rebalance API and negative regressions remain available;
+the current CLI makes no new balancing proposal. The exact ten-group shell and
+all native/recovery collection are independently checked by ci-workflow tests.
+Automated Release's manual-test paths-ignore remains a trigger filter, not a
+success/reuse gate; ETL and packaging validations remain unchanged.
+
+## Merge and hosted verification gates
+
+The migration retains Test Summary and all existing Test job names. Duplicate
+Pages ingestion/build contexts are replaced by that same cohort, its Build Test
+and Pages Artifact Proof. Main was rechecked read-only on December31 at
+ca997787: protected=false and no applicable branch rules. No repository setting
+was changed; recheck current rules/required contexts and fresh base before merge.
+
+Before ordinary merge require exact PR-source Linux success for the one
+canonical workflow: all ten groups and coverage/E2E/performance/lint/workflow
+checks, complete Summary and exact archive proof. The PR deploy job must remain
+skipped. Review actual provider run/attempt, producing checkout SHA/tree,
+artifact ID/name/digest and producer record. Source tests cover mismatched,
+missing, skipped, failed and cancelled evidence, publisher inconsistency and
+manual/PR deployment refusal. A failure-only retry that retains older-attempt
+artifacts fails closed; regenerate a complete proof in a fresh full attempt.
+
+After merge, observe only the intended exact main run and attempt. A successful
+workflow is not live proof: existing full artifact/data/live/ACK and private
+recovery procedures still apply where publication acknowledgement is required.
+Do not reimport or advance a source cutoff for this code-only change. Hosted
+runner-minutes and wall-clock gains must be measured; the earlier31-minute model
+is not a promise. This is separate from PR-to-main or cross-workflow result reuse;
+neither is authorized by this implementation.
 
 Official interfaces inspected: [upload-pages-artifact](https://github.com/actions/upload-pages-artifact/blob/v3/action.yml),
 [download-artifact](https://github.com/actions/download-artifact/blob/d3f86a106a0bac45b974a628896c90dbdf5c8093/action.yml),
-[deploy-pages](https://github.com/actions/deploy-pages/blob/v4/action.yml).
-
-## Consumer bridge checkpoint (inactive)
-
-The source-versioned parser preserves absent-policy/six-group and schema1/ten-group
-dual-run releases. A closed schema2 policy with topology `same-run` selects the
-new contract; unknown fields/topologies/partitions refuse. The repository still
-publishes schema1. No caller can select the new topology with a CLI flag.
-
-Under schema2, both run binding fields must identify the same exact run and
-attempt. The maintained web ACK requires the successful main-push deploy.yml
-run, all twenty exact jobs from that attempt, successful critical steps including
-Summary/artifact proof, and GitHub's exact commit/tree. A small producer receipt
-is uploaded under `pages-proof-RUN-ATTEMPT`; its provider artifact ID, run/source,
-size and ZIP digest are verified before its source/tree/Pages-ID/name/TAR-digest
-binding is accepted. Both the Pages artifact and producer receipt must occur
-once under their exact attempt-derived names in a complete artifact listing.
-The run is checked again after evidence acquisition. This is a same-run producer
-record, not permission to trust arbitrary JSON or reuse another workflow's tests.
-
-The candidate uploads that receipt only in legacy mode and Summary refuses a
-missing or invalid producer artifact ID. Deployment explicitly selects the
-attempt-derived Pages artifact name. Missing/duplicate archives, links, wrong
-source/tree/attempt/event/ref, publisher mismatch and unsuccessful checks refuse.
-The consumer hashes the complete inner TAR against the receipt before retaining
-the existing full file inventory, source manifest, fresh/cached desktop/mobile,
-rollback, ACK replay and canonical-email-cutoff checks. Synthetic fixtures exercise
-the maintained acknowledgement and interruption/restart phases with no production
-store, credentials or real source. Historical replay tests remain in the suite.
-
-Still required before activation: audit every maintained release/recovery/manual
-consumer and old required-check assumption; switch canonical deploy.yml and
-automatic test.yml triggers together without changing controlled publication;
-migrate workflow tests/coverage planners where needed; review the complete
-activation diff, obtain exact fresh hosted Linux proof, and observe the actual
-provider receipt/artifact on an ordinary run. No hosted single-run proof or
-wall-clock gain has been demonstrated by this checkpoint.
+[deploy-pages](https://github.com/actions/deploy-pages/blob/v4/action.yml),
+[current-run artifact selection](https://github.com/actions/deploy-pages/blob/v4/src/internal/api-client.js).

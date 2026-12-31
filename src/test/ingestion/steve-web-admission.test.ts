@@ -974,6 +974,20 @@ it("acknowledges same-run schema2 proof with identical replay and unchanged emai
   expect(second.replay).toBe(true);
   expect(first.receipt).toEqual(second.receipt);
   expect(first.receipt.canonicalEmailCutoffEpochMs).toBe(1000);
+  const evidencePath = join(
+    f.operator,
+    "web-source-admissions",
+    f.frozen.decisionSha256,
+    "releases",
+    f.binding.candidateId,
+    "verification.json"
+  );
+  const evidence = JSON.parse(readFileSync(evidencePath, "utf8"));
+  expect(evidence.authority.format).toBe("same-run-v2");
+  expect(evidence.authority.producerArtifactId).toBe(801);
+  evidence.authority.producerArtifactId = 999;
+  writeFileSync(evidencePath, JSON.stringify(evidence));
+  await expect(f.ack()).rejects.toThrow();
   expect(
     readCanonicalSqliteLedgerReadOnly(join(f.operator, "ledger.sqlite"))
   ).toEqual(before);

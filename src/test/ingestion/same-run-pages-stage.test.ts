@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-it("checks the staged same-run DAG and artifact/summary negative contracts", () => {
+it("checks the canonical same-run DAG and artifact/summary negative contracts", () => {
   const result = spawnSync(
     process.execPath,
     [

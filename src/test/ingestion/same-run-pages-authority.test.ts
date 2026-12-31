@@ -180,3 +180,18 @@ for (const jobName of SINGLE_RUN_JOBS)
         verifySingleRunPagesAuthority(binding, f.fetcher, f.downloadArtifact)
       ).rejects.toThrow();
     });
+
+for (const job of sameRunFixture(binding, zip).jobs)
+  for (const step of job.steps)
+    it(
+      "refuses skipped critical step " + job.name + ": " + step.name,
+      async () => {
+        const f = sameRunFixture(binding, zip);
+        f.jobs
+          .find((j) => j.name === job.name)!
+          .steps.find((s) => s.name === step.name)!.conclusion = "skipped";
+        await expect(
+          verifySingleRunPagesAuthority(binding, f.fetcher, f.downloadArtifact)
+        ).rejects.toThrow();
+      }
+    );

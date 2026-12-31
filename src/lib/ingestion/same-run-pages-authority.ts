@@ -55,9 +55,15 @@ export const SINGLE_RUN_STEPS: Readonly<Record<string, readonly string[]>> =
       "Seal exact uploaded Pages archive",
       "Upload producer proof",
     ],
-    "Workflow Validation": ["Validate all workflow semantics"],
+    "Workflow Validation": [
+      "Audit exact data-only boundary (does not reuse tests)",
+      "Validate all workflow semantics",
+    ],
     "Test Summary": ["Require every same-run test and artifact gate"],
-    "Pages Artifact Proof": ["Verify source run attempt and archive bytes"],
+    "Pages Artifact Proof": [
+      "Download this run and artifact ID only",
+      "Verify source run attempt and archive bytes",
+    ],
     "publisher-mode": ["Select the publication mode"],
     deploy: ["Deploy to GitHub Pages"],
     ...Object.fromEntries(

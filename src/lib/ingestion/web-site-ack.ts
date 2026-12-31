@@ -378,12 +378,13 @@ export async function acknowledgeSteveWebSite(
   });
   const after = await check(options);
   context();
-  await verifyWebMainAuthority(
+  const afterAuthority = await verifyWebMainAuthority(
     binding,
     manifestBytes,
     dependencies.fetcher,
     dependencies.downloadArtifact
   );
+  if (canonicalJson(afterAuthority) !== canonicalJson(authority)) return fail();
   const evidencePath = join(directory, "verification.json");
   if (!existsSync(evidencePath))
     retainWebReleaseFile(
@@ -391,6 +392,7 @@ export async function acknowledgeSteveWebSite(
       Buffer.from(
         canonicalJson({
           binding,
+          ...(authority.format === "same-run-v2" ? { authority } : {}),
           observedAtEpochMs: Date.now(),
           planEpochMs,
           plan,
@@ -407,6 +409,8 @@ export async function acknowledgeSteveWebSite(
     route.expectedText.push(webSourceLabel(web));
   if (
     canonicalJson(saved.binding) !== canonicalJson(binding) ||
+    (authority.format === "same-run-v2" &&
+      canonicalJson(saved.authority) !== canonicalJson(authority)) ||
     !Number.isSafeInteger(saved.planEpochMs) ||
     saved.planEpochMs > saved.observedAtEpochMs ||
     saved.observedAtEpochMs > Date.now() ||

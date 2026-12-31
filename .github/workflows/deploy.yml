@@ -1,20 +1,347 @@
 name: Deploy to GitHub Pages
 
+# One complete automatic validation cohort; manual screenshots remain in test.yml.
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
-
 permissions:
   contents: read
-
-# Preserve main build ordering; PR checks have separate queues and never deploy.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('legacy-pages-build-pr-{0}', github.event.pull_request.number) || 'legacy-pages-build' }}
+  group: >-
+    ${{ github.event_name == 'pull_request' && format('legacy-pages-build-pr-{0}',
+    github.event.pull_request.number) || github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+    'legacy-pages-build' || format('same-run-validation-{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: false
-
 jobs:
+  unit-tests:
+    name: Unit & Component Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - name: Run ETL build
+        run: npm run build:etl
+      - name: Run unit/component tests with enforced coverage
+        run: npm run test:coverage:unit
+      - name: Run storybook story tests
+        run: npm run test:stories
+      - name: Upload coverage reports
+        uses: codecov/codecov-action@v5
+        with:
+          files: ./coverage/coverage-final.json
+          fail_ci_if_error: false
+      - name: Upload unit test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-test-results
+          path: |
+            coverage/
+            test-results/
+  e2e-tests:
+    name: E2E Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - name: Build application
+        run: npm run build
+      - name: Restrict snapshot subset to explicit manual review
+        run: |-
+          if [ "$SNAPSHOT_REVIEW" = "true" ] && [ "$SOURCE_EVENT" != "workflow_dispatch" ]; then
+            echo "Snapshot-only validation cannot authorize automatic publication" >&2
+            exit 1
+          fi
+        env:
+          SNAPSHOT_REVIEW: "false"
+          SOURCE_EVENT: ${{ github.event_name }}
+      - name: Run E2E tests
+        run: npm run test:e2e
+        env:
+          CI: true
+      - name: Upload E2E test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-test-results
+          path: |
+            playwright-report/
+            test-results/
+  performance-tests:
+    name: Performance Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - name: Build application
+        run: npm run build
+      - name: Run performance tests
+        run: npm run test:performance
+        env:
+          CI: true
+      - name: Upload performance test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-test-results
+          path: |
+            playwright-report/
+            test-results/
+  lint-and-format:
+    name: Lint and Format Check
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run ESLint
+        run: npm run lint
+      - name: Check Prettier formatting
+        run: npm run format:check
+      - name: TypeScript type check
+        run: npx tsc -b
+  build-test:
+    name: Build Test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Bind actual checkout and workflow revision
+        id: source
+        run: node scripts/same-run-pages-proof.mjs source
+      - name: Compile ETL runtime
+        run: npm run build:etl
+      - name: Build
+        run: |
+          echo "Node version: $(node -v)"
+          echo "NPM version: $(npm -v)"
+          echo "Checking vite binary..."
+          ls -la node_modules/.bin/vite || true
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            NODE_ENV=production ./node_modules/.bin/vite build
+          else
+            ./node_modules/.bin/tsc -b && NODE_ENV=production ./node_modules/.bin/vite build
+          fi
+      - name: Test production build
+        run: npm run preview &
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        if: needs.publisher-mode.outputs.mode == 'legacy'
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+        id: upload
+        if: needs.publisher-mode.outputs.mode == 'legacy'
+      - name: Seal exact uploaded Pages archive
+        id: seal
+        if: needs.publisher-mode.outputs.mode == 'legacy'
+        run: >-
+          node scripts/same-run-pages-proof.mjs seal --archive "$RUNNER_TEMP/artifact.tar" --artifact-id
+          "$UPLOADED_ARTIFACT_ID"
+        env:
+          UPLOADED_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          PAGES_PROOF_FILE: ${{ runner.temp }}/producer.json
+          PAGES_PUBLISHER_MODE: ${{ needs.publisher-mode.outputs.mode }}
+      - name: Upload producer proof
+        id: producer-upload
+        if: needs.publisher-mode.outputs.mode == 'legacy'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/producer.json
+          if-no-files-found: error
+    needs: publisher-mode
+    if: needs.publisher-mode.result == 'success'
+    permissions:
+      contents: read
+      pages: write
+    outputs:
+      source_commit: ${{ steps.source.outputs.source_commit }}
+      source_tree: ${{ steps.source.outputs.source_tree }}
+      run_id: ${{ steps.source.outputs.run_id }}
+      run_attempt: ${{ steps.source.outputs.run_attempt }}
+      event: ${{ steps.source.outputs.event }}
+      ref: ${{ steps.source.outputs.ref }}
+      binding: ${{ steps.seal.outputs.binding }}
+      artifact_id: ${{ steps.seal.outputs.artifact_id }}
+      producer_artifact_id: ${{ steps.producer-upload.outputs.artifact-id }}
+      archive_sha256: ${{ steps.seal.outputs.archive_sha256 }}
+      artifact_name: ${{ steps.seal.outputs.artifact_name }}
+  ingestion-tests:
+    name: Ingestion Tests (${{ matrix.partition }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        partition:
+          - native-1
+          - native-2
+          - native-3
+          - native-4
+          - recovery-1
+          - recovery-2
+          - recovery-3
+          - recovery-4
+          - core-1
+          - core-2
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run complete maintained ingestion partition
+        run: |
+          case "$INGESTION_PARTITION" in
+            native-[1-4])
+              node scripts/run-selected-load-native-case-group.mjs --group "${INGESTION_PARTITION#native-}/4"
+              ;;
+            recovery-[1-4])
+              node scripts/run-slow-recovery-case-group.mjs --group "${INGESTION_PARTITION#recovery-}/4"
+              ;;
+            core-1) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --exclude "$RECOVERY_GAP_TEST" --exclude "$RECOVERY_INTENT_TEST" --shard 1/2 --maxWorkers 1 ;;
+            core-2) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --exclude "$RECOVERY_GAP_TEST" --exclude "$RECOVERY_INTENT_TEST" --shard 2/2 --maxWorkers 1 ;;
+            *) echo "Unknown ingestion partition" >&2; exit 1 ;;
+          esac
+        env:
+          INGESTION_PARTITION: ${{ matrix.partition }}
+          NATIVE_CLI_TEST: src/test/ingestion/recovery-gmail-selected-load-next-operator-native.test.ts
+          RECOVERY_GAP_TEST: src/test/ingestion/recovery-gmail-selected-load-next-gap-native.test.ts
+          RECOVERY_INTENT_TEST: src/test/ingestion/recovery-gmail-selected-pending-intent-native.test.ts
+  workflow-validation:
+    name: Workflow Validation
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - name: Install checksum-pinned actionlint
+        env:
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          tool_directory="$RUNNER_TEMP/zivv-actionlint"
+          mkdir -p "$tool_directory"
+          cd "$tool_directory"
+          curl --fail --silent --show-error --location \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            --output actionlint.tar.gz
+          echo "$ACTIONLINT_SHA256  actionlint.tar.gz" | sha256sum --check --strict
+          tar -xzf actionlint.tar.gz actionlint
+          echo "$tool_directory" >> "$GITHUB_PATH"
+      - name: Setup audit Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+      - name: Audit exact data-only boundary (does not reuse tests)
+        env:
+          AUDIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          AUDIT_HEAD: ${{ github.sha }}
+        run: |
+          node --test src/test/ci/data-release-audit.test.mjs src/test/ci/slow-recovery-case-groups.test.mjs src/test/ci/core-shard-plan.test.mjs
+          if [ -z "$AUDIT_BASE" ] || [ "$AUDIT_BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo 'No comparison base: full validation required.'
+          else
+            node scripts/audit-data-release.mjs --root . --base "$AUDIT_BASE" --head "$AUDIT_HEAD"
+          fi
+      - name: Validate all workflow semantics
+        run: actionlint -shellcheck= -pyflakes=
+  test-summary:
+    name: Test Summary
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    needs:
+      - publisher-mode
+      - unit-tests
+      - e2e-tests
+      - performance-tests
+      - lint-and-format
+      - build-test
+      - ingestion-tests
+      - workflow-validation
+      - artifact-check
+    outputs:
+      verified: ${{ steps.summary.outputs.verified }}
+      source_commit: ${{ steps.summary.outputs.source_commit }}
+      run_id: ${{ steps.summary.outputs.run_id }}
+      run_attempt: ${{ steps.summary.outputs.run_attempt }}
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+      - name: Require every same-run test and artifact gate
+        id: summary
+        run: node scripts/same-run-pages-proof.mjs summary
+        env:
+          SAME_RUN_NEEDS: ${{ toJSON(needs) }}
+          SAME_RUN_MODE: ${{ needs.publisher-mode.outputs.mode }}
   publisher-mode:
     runs-on: ubuntu-24.04
     permissions:
@@ -43,126 +370,49 @@ jobs:
               exit 1
               ;;
           esac
-
-  ingestion-checks:
-    needs: publisher-mode
-    if: needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy'
+  artifact-check:
+    name: Pages Artifact Proof
+    needs:
+      - publisher-mode
+      - build-test
+    if: >-
+      needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy' &&
+      needs.build-test.result == 'success'
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
-    name: Pages ingestion checks (${{ matrix.partition }})
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        partition:
-          [
-            native-1,
-            native-2,
-            native-3,
-            native-4,
-            recovery-1,
-            recovery-2,
-            recovery-3,
-            recovery-4,
-            core-1,
-            core-2,
-          ]
+    outputs:
+      source_commit: ${{ steps.proof.outputs.source_commit }}
+      source_tree: ${{ steps.proof.outputs.source_tree }}
+      run_id: ${{ steps.proof.outputs.run_id }}
+      run_attempt: ${{ steps.proof.outputs.run_attempt }}
+      event: ${{ steps.proof.outputs.event }}
+      ref: ${{ steps.proof.outputs.ref }}
+      verified: ${{ steps.proof.outputs.verified }}
+      artifact_id: ${{ steps.proof.outputs.artifact_id }}
+      archive_sha256: ${{ steps.proof.outputs.archive_sha256 }}
+      artifact_name: ${{ steps.proof.outputs.artifact_name }}
     steps:
-      - name: Checkout code
+      - name: Checkout exact source
         uses: actions/checkout@v4
-
+        with:
+          ref: ${{ github.sha }}
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24.19.0"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      # Every maintained case runs in exactly one required partition. Native
-      # groups use separate jobs and serial fixtures; signed deadlines are unchanged.
-      - name: Run complete maintained ingestion partition
-        run: |
-          case "$INGESTION_PARTITION" in
-            native-[1-4])
-              node scripts/run-selected-load-native-case-group.mjs --group "${INGESTION_PARTITION#native-}/4"
-              ;;
-            recovery-[1-4])
-              node scripts/run-slow-recovery-case-group.mjs --group "${INGESTION_PARTITION#recovery-}/4"
-              ;;
-            core-1) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --exclude "$RECOVERY_GAP_TEST" --exclude "$RECOVERY_INTENT_TEST" --shard 1/2 --maxWorkers 1 ;;
-            core-2) npm run test:ingestion -- --exclude "$NATIVE_CLI_TEST" --exclude "$RECOVERY_GAP_TEST" --exclude "$RECOVERY_INTENT_TEST" --shard 2/2 --maxWorkers 1 ;;
-            *) echo "Unknown ingestion partition" >&2; exit 1 ;;
-          esac
+          node-version: 24.19.0
+      - name: Download this run and artifact ID only
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ needs.build-test.outputs.artifact_id }}
+          path: ${{ runner.temp }}/pages-proof
+          merge-multiple: false
+      - name: Verify source run attempt and archive bytes
+        id: proof
+        run: node scripts/same-run-pages-proof.mjs check --directory "$RUNNER_TEMP/pages-proof"
         env:
-          INGESTION_PARTITION: ${{ matrix.partition }}
-          NATIVE_CLI_TEST: src/test/ingestion/recovery-gmail-selected-load-next-operator-native.test.ts
-          RECOVERY_GAP_TEST: src/test/ingestion/recovery-gmail-selected-load-next-gap-native.test.ts
-          RECOVERY_INTENT_TEST: src/test/ingestion/recovery-gmail-selected-pending-intent-native.test.ts
-
-  # Build job
-  build:
-    needs: [publisher-mode, ingestion-checks]
-    if: needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy' && needs.ingestion-checks.result == 'success'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      pages: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24.19.0"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Verify vite installation
-        run: |
-          ls -la node_modules/.bin/ | grep vite || echo "vite not found in node_modules/.bin"
-          npm ls vite || echo "vite not in npm ls"
-
-      - name: Run linter
-        run: npm run lint
-
-      - name: Check code formatting
-        run: npm run format:check
-
-      - name: Run type check
-        run: npx tsc -b
-
-      - name: Install test browser
-        run: npx playwright install --with-deps chromium
-
-      - name: Run tests
-        run: npm run test:run
-
-      - name: Build
-        run: |
-          echo "Node version: $(node -v)"
-          echo "NPM version: $(npm -v)"
-          echo "Checking vite binary..."
-          ls -la node_modules/.bin/vite || true
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            NODE_ENV=production ./node_modules/.bin/vite build
-          else
-            ./node_modules/.bin/tsc -b && NODE_ENV=production ./node_modules/.bin/vite build
-          fi
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "./dist"
-
-  # Deployment job
+          PAGES_BUILD_BINDING: ${{ needs.build-test.outputs.binding }}
+          PAGES_ARTIFACT_ID: ${{ needs.build-test.outputs.artifact_id }}
   deploy:
     environment:
       name: github-pages
@@ -172,9 +422,18 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    needs: [publisher-mode, build]
-    # Only an explicitly selected legacy main push may enter production concurrency.
-    if: needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy' && needs.build.result == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs:
+      - publisher-mode
+      - build-test
+      - artifact-check
+      - test-summary
+    if: >-
+      needs.publisher-mode.result == 'success' && needs.publisher-mode.outputs.mode == 'legacy' &&
+      needs.build-test.result == 'success' && needs.artifact-check.result == 'success' &&
+      needs.test-summary.result == 'success' && needs.test-summary.outputs.verified == 'true' &&
+      needs.test-summary.outputs.source_commit == github.sha && needs.test-summary.outputs.run_id ==
+      github.run_id && needs.test-summary.outputs.run_attempt == github.run_attempt && github.ref ==
+      'refs/heads/main' && github.event_name == 'push'
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -182,3 +441,5 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.build-test.outputs.artifact_name }}

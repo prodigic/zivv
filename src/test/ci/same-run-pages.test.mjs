@@ -253,11 +253,22 @@ test("actual CLI emits runner outputs and fails a wrong event without network ef
     );
     assert.notEqual(invoke({ GITHUB_EVENT_NAME: "workflow_run" }).status, 0);
   }));
-test("inactive candidate conserves all validation steps and ten partitions once", () => {
-  const candidate = load("ci-pages-single-run.yml"),
-    old = load("test.yml"),
-    pages = load("deploy.yml");
-  assert.deepEqual(Object.keys(candidate.on), ["workflow_call"]);
+test("canonical automatic DAG conserves validation and manual snapshots with ten partitions once", () => {
+  const candidate = load("deploy.yml"),
+    old = load("test.yml");
+  assert.deepEqual(candidate.on, {
+    push: { branches: ["main", "develop"] },
+    pull_request: null,
+  });
+  assert.deepEqual(Object.keys(old.on), ["workflow_dispatch"]);
+  assert.equal(old.on.workflow_dispatch.inputs.update_snapshots.default, false);
+  assert(
+    !Object.values(old.jobs).some((j) =>
+      j.steps.some((s) =>
+        /configure-pages|upload-pages-artifact|deploy-pages/.test(s.uses ?? "")
+      )
+    )
+  );
   for (const job of [
     "unit-tests",
     "e2e-tests",
@@ -273,10 +284,34 @@ test("inactive candidate conserves all validation steps and ten partitions once"
         delete step.with.ref;
         if (!Object.keys(step.with).length) delete step.with;
       }
-    if (job === "e2e-tests")
+    if (job === "e2e-tests") {
+      assert.equal(
+        normalized.steps.find((s) => s.name === "Run E2E tests").run,
+        "npm run test:e2e"
+      );
+      assert.equal(
+        normalized.steps.find(
+          (s) => s.name === "Restrict snapshot subset to explicit manual review"
+        ).env.SNAPSHOT_REVIEW,
+        "false"
+      );
+      assert(
+        !normalized.steps.some(
+          (s) => s.name === "Upload Linux screenshots for review"
+        )
+      );
       normalized.steps = normalized.steps.filter(
         (s) => s.name !== "Restrict snapshot subset to explicit manual review"
       );
+      normalized.steps.find((s) => s.name === "Run E2E tests").run = old.jobs[
+        job
+      ].steps.find((s) => s.name === "Run E2E tests").run;
+      normalized.steps.push(
+        old.jobs[job].steps.find(
+          (s) => s.name === "Upload Linux screenshots for review"
+        )
+      );
+    }
     assert.deepEqual(normalized, old.jobs[job]);
   }
   assert.deepEqual(
@@ -299,10 +334,23 @@ test("inactive candidate conserves all validation steps and ten partitions once"
       .length,
     1
   );
-  assert.deepEqual(
-    candidate.jobs["publisher-mode"],
-    pages.jobs["publisher-mode"]
-  );
+  assert.deepEqual(candidate.jobs["publisher-mode"], {
+    "runs-on": "ubuntu-24.04",
+    permissions: { contents: "read" },
+    outputs: { mode: "${{ steps.mode.outputs.mode }}" },
+    env: {
+      ZIVV_CONTROLLED_PUBLISHING: "${{ vars.ZIVV_CONTROLLED_PUBLISHING }}",
+      ZIVV_MANUAL_PUBLISHER_JOINED: "${{ vars.ZIVV_MANUAL_PUBLISHER_JOINED }}",
+    },
+    steps: [
+      {
+        name: "Select the publication mode",
+        id: "mode",
+        shell: "bash",
+        run: "case \"${ZIVV_CONTROLLED_PUBLISHING:-}:${ZIVV_MANUAL_PUBLISHER_JOINED:-}\" in\n  :|:false|disabled:|disabled:false)\n    printf 'mode=legacy\\n' >> \"$GITHUB_OUTPUT\"\n    echo 'Legacy publication is active.'\n    ;;\n  enabled:true)\n    printf 'mode=controlled\\n' >> \"$GITHUB_OUTPUT\"\n    echo 'Controlled publication is active; legacy Pages effects are skipped.'\n    ;;\n  *)\n    echo '::error::Publisher flags are inconsistent; legacy Pages publication is blocked.' >&2\n    exit 1\n    ;;\nesac\n",
+      },
+    ],
+  });
   assert.deepEqual(
     [...candidate.jobs["test-summary"].needs].sort(),
     [...summaryJobs].sort()
@@ -313,7 +361,7 @@ test("inactive candidate conserves all validation steps and ten partitions once"
   assert(!build.needs.includes("ingestion"));
   assert.equal(
     build.steps.find((s) => s.name === "Build").run,
-    pages.jobs.build.steps.find((s) => s.name === "Build").run
+    'echo "Node version: $(node -v)"\necho "NPM version: $(npm -v)"\necho "Checking vite binary..."\nls -la node_modules/.bin/vite || true\nif [ "${{ github.ref }}" = "refs/heads/main" ]; then\n  NODE_ENV=production ./node_modules/.bin/vite build\nelse\n  ./node_modules/.bin/tsc -b && NODE_ENV=production ./node_modules/.bin/vite build\nfi\n'
   );
   for (const step of build.steps)
     if (/configure-pages|upload-pages-artifact/.test(step.uses ?? ""))
@@ -326,14 +374,15 @@ test("inactive candidate conserves all validation steps and ten partitions once"
         s.run === "npm run format:check"
     )
   );
-  assert.deepEqual(
-    candidate.jobs.deploy.permissions,
-    pages.jobs.deploy.permissions
-  );
-  assert.deepEqual(
-    candidate.jobs.deploy.concurrency,
-    pages.jobs.deploy.concurrency
-  );
+  assert.deepEqual(candidate.jobs.deploy.permissions, {
+    contents: "read",
+    pages: "write",
+    "id-token": "write",
+  });
+  assert.deepEqual(candidate.jobs.deploy.concurrency, {
+    group: "pages",
+    "cancel-in-progress": false,
+  });
   const producerUpload = build.steps.find(
     (s) => s.name === "Upload producer proof"
   );
@@ -382,7 +431,7 @@ test("inactive candidate conserves all validation steps and ten partitions once"
 });
 
 function deployCondition(overrides = {}) {
-  const expression = load("ci-pages-single-run.yml").jobs.deploy.if;
+  const expression = load("deploy.yml").jobs.deploy.if;
   const values = {
     "needs.publisher-mode.result": "success",
     "needs.publisher-mode.outputs.mode": "legacy",
@@ -398,7 +447,6 @@ function deployCondition(overrides = {}) {
     "github.run_attempt": "1",
     "github.ref": "refs/heads/main",
     "github.event_name": "push",
-    "inputs.update_snapshots": false,
     ...overrides,
   };
   return expression.split(/\s*&&\s*/).every((term) => {
@@ -430,13 +478,13 @@ for (const [key, value] of [
   ["github.event_name", "pull_request"],
   ["github.event_name", "workflow_run"],
   ["github.ref", "refs/heads/develop"],
-  ["inputs.update_snapshots", true],
+  ["github.event_name", "workflow_dispatch"],
 ])
   test("actual deploy gate rejects " + key + "=" + value, () =>
     assert.equal(deployCondition({ [key]: value }), false)
   );
 test("snapshot-only automatic input is rejected by the actual workflow shell", () => {
-  const step = load("ci-pages-single-run.yml").jobs["e2e-tests"].steps.find(
+  const step = load("deploy.yml").jobs["e2e-tests"].steps.find(
     (s) => s.name === "Restrict snapshot subset to explicit manual review"
   );
   assert.equal(step.if, undefined);
