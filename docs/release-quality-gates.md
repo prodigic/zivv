@@ -7,10 +7,13 @@ weekly publication cutoff.
 
 ## Release ordering
 
-The workflow checks out the exact triggering source SHA. It prepares the proposed
-package version locally, then requires dependency installation, lint, formatting,
-Storybook tests, the full ingestion configuration, application build and archive
-creation/readback to pass. No gate may continue on error.
+The workflow checks out the exact triggering source SHA, installs dependencies and
+browser prerequisites, then validates the complete ingestion configuration while
+tracked source files remain clean. It next prepares the proposed package version
+locally and requires lint, formatting, application/Storybook tests, application
+build and archive creation/readback to pass on that versioned package. No gate may
+continue on error. Source proof and versioned-artifact checks are separate ordered
+phases; neither is skipped or made tolerant of tracked changes.
 
 Only after those checks does it fetch main, require that main still equals the
 triggering SHA, and push the package-version commit by ordinary fast-forward push.
@@ -57,3 +60,20 @@ claims a remote multi-effect transaction or silently retries a tag publication.
 
 The maintained manual Friday import/publication commands are unchanged. No
 private catalog, raw email, recovery key or weekly state is loaded by this workflow.
+
+## Version preparation and exact-source validation
+
+The historical release run 52052459658 (job 160946597835, source 757723a)
+prepared version 0.96.0 before ingestion. A bounded isolated reproduction at that
+exact source established that the native planner succeeds on a clean checkout;
+the real no-tag, ignore-scripts npm version command modifies package.json and
+package-lock.json, after which the same planner refuses with
+NATIVE_CASE_GROUP_FAILED. The historical log reports that exact failure in both
+collection-policy tests. Moving clean-source ingestion before version preparation
+resolves the conflict without excluding version files from the clean-tree proof.
+
+The workflow regression models the observed tracked version mutation and refuses
+ingestion after it. It also requires the build to see the prepared version and
+preserves every failure/stale-main/push-rejection guard. Commit selection, including
+pending earlier feature commits, remains unchanged: a recent data-only commit is
+not a reason to discard an untagged application release.
