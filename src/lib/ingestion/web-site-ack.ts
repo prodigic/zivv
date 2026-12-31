@@ -95,7 +95,7 @@ async function json(response: Response): Promise<Record<string, unknown>> {
   }
   return JSON.parse(Buffer.concat(parts).toString()) as Record<string, unknown>;
 }
-/** Exact runs and all six partitions, never a latest-green lookup. */
+/** Exact runs and all required partitions, never a latest-green lookup. */
 export async function verifyWebMainAuthority(
   binding: WebSiteBinding,
   manifest: Buffer,
@@ -135,6 +135,41 @@ export async function verifyWebMainAuthority(
     (test.repository as { full_name?: string })?.full_name !== "prodigic/zivv"
   )
     return fail();
+  // Policy is fetched from the authenticated exact release commit, never latest.
+  // Its absence at an older commit preserves that source's six-group contract.
+  const policyResponse = await fetcher(
+    "https://raw.githubusercontent.com/prodigic/zivv/" +
+      binding.sourceCommit +
+      "/.github/ingestion-partitions.json",
+    { redirect: "error", signal: AbortSignal.timeout(15000) }
+  );
+  const historical = [
+    "native-1",
+    "native-2",
+    "native-3",
+    "native-4",
+    "core-1",
+    "core-2",
+  ];
+  const current = [
+    ...historical.slice(0, 4),
+    "recovery-1",
+    "recovery-2",
+    "recovery-3",
+    "recovery-4",
+    ...historical.slice(4),
+  ];
+  let partitions = historical;
+  if (policyResponse.status !== 404) {
+    if (policyResponse.status !== 200) return fail();
+    const policy = await json(policyResponse);
+    if (
+      policy.schemaVersion !== 1 ||
+      JSON.stringify(policy.partitions) !== JSON.stringify(current)
+    )
+      return fail();
+    partitions = current;
+  }
   for (const [id, prefix] of [
     [binding.runId, "Pages ingestion checks"],
     [testRunId, "Ingestion Tests"],
@@ -151,14 +186,7 @@ export async function verifyWebMainAuthority(
       jobs.some((j) => j.status !== "completed" || j.conclusion !== "success")
     )
       return fail();
-    for (const part of [
-      "native-1",
-      "native-2",
-      "native-3",
-      "native-4",
-      "core-1",
-      "core-2",
-    ]) {
+    for (const part of partitions) {
       if (
         jobs.filter((j) => j.name === prefix + " (" + part + ")").length !== 1
       )

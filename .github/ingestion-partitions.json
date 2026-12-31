@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "partitions": [
+    "native-1",
+    "native-2",
+    "native-3",
+    "native-4",
+    "recovery-1",
+    "recovery-2",
+    "recovery-3",
+    "recovery-4",
+    "core-1",
+    "core-2"
+  ]
+}
