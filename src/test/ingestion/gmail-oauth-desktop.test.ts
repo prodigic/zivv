@@ -1,3 +1,4 @@
+import { request } from "node:http";
 import { expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -243,4 +244,37 @@ it("the consent deadline also closes a stuck UI callback", async () => {
     })
   ).rejects.toThrow("GMAIL_DESKTOP_AUTH_REFUSED");
   expect(persist).not.toHaveBeenCalled();
+});
+
+it("rejects a malformed raw request target while the valid session survives", async () => {
+  const f = fixture();
+  await authorizeGmailReadonly({
+    client,
+    expectedAccountId: account,
+    ...f,
+    onAuthorizationUrl: async (address) => {
+      const a = new URL(address),
+        redirect = new URL(a.searchParams.get("redirect_uri")!);
+      const status = await new Promise<number>((resolve, reject) => {
+        const r = request(
+          {
+            hostname: "127.0.0.1",
+            port: redirect.port,
+            method: "GET",
+            path: "http://%/",
+            headers: { Host: redirect.host },
+          },
+          (response) => {
+            response.resume();
+            response.on("end", () => resolve(response.statusCode!));
+          }
+        );
+        r.on("error", reject);
+        r.end();
+      });
+      expect(status).toBe(400);
+      await f.onAuthorizationUrl(address);
+    },
+  });
+  expect(f.persist).toHaveBeenCalledTimes(1);
 });

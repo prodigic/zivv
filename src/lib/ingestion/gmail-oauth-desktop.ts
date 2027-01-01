@@ -117,7 +117,15 @@ export async function authorizeGmailReadonly(input: {
       (request.url?.length ?? 0) > 8192
     )
       return reject();
-    const url = new URL(request.url ?? "/", origin);
+    let url: URL;
+    try {
+      if (!request.url?.startsWith("/") || request.url.startsWith("//"))
+        return reject();
+      url = new URL(request.url, origin);
+      if (url.origin !== origin) return reject();
+    } catch {
+      return reject();
+    }
     if (url.pathname !== "/oauth2/callback") {
       response.writeHead(404);
       response.end();
