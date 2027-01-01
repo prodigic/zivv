@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { readSteveGmailWindow } from "../../lib/ingestion/steve-gmail-acquisition.js";
+import {
+  readSteveGmailWindow,
+  readSteveGmailOriginal,
+} from "../../lib/ingestion/steve-gmail-acquisition.js";
 
 const origin = "https://gmail.googleapis.com/gmail/v1/users/me";
 const startEpochMs = 10_000;
@@ -527,5 +530,65 @@ describe("fresh Gmail scan budget", () => {
       })
     ).rejects.toThrow(/^GMAIL_FRESH_SCAN_DEADLINE$/);
     expect(bodyAborted).toBe(true);
+  });
+});
+
+describe("readSteveGmailOriginal", () => {
+  it("reads only the selected ID with independent RAW/FULL and profile recheck", async () => {
+    const f = fixtureFetcher({});
+    const snapshot = await readSteveGmailOriginal({
+      ...input(f.fetcher),
+      messageId: "ab12",
+    });
+    expect(snapshot.rawMessage.id).toBe("ab12");
+    expect(snapshot.fullMessage.id).toBe("ab12");
+    expect(f.requests.map((r) => r.url)).toEqual([
+      origin + "/profile",
+      origin + "/messages/ab12?format=FULL",
+      origin + "/messages/ab12?format=RAW",
+      origin + "/profile",
+    ]);
+  });
+  it.each(["before", "after"])("refuses %s profile mismatch", async (when) => {
+    const f = fixtureFetcher(
+      when === "before"
+        ? { profileBefore: profile("wrong@example.com") }
+        : { profileAfter: profile("wrong@example.com") }
+    );
+    await expect(
+      readSteveGmailOriginal({ ...input(f.fetcher), messageId: "ab12" })
+    ).rejects.toThrow();
+  });
+  it("refuses changed identity rather than returning a partial snapshot", async () => {
+    const f = fixtureFetcher({
+      messages: {
+        ab12: { full: message("ab12", 15000), raw: { id: "cd34", raw } },
+      },
+    });
+    await expect(
+      readSteveGmailOriginal({ ...input(f.fetcher), messageId: "ab12" })
+    ).rejects.toThrow("GMAIL_MESSAGE_ID_MISMATCH");
+  });
+  it.each(["FULL", "RAW"])("refuses %s transport errors", async (format) => {
+    const f = fixtureFetcher({ errorAt: "get-" + format, errorStatus: 503 });
+    await expect(
+      readSteveGmailOriginal({ ...input(f.fetcher), messageId: "ab12" })
+    ).rejects.toThrow("GMAIL_RETRYABLE_FAILURE");
+  });
+  it("rejects invalid IDs before credentials or network", async () => {
+    const f = fixtureFetcher({});
+    let calls = 0;
+    await expect(
+      readSteveGmailOriginal({
+        ...input(f.fetcher),
+        messageId: "../messages",
+        getAccessToken: async () => {
+          calls++;
+          return "token";
+        },
+      })
+    ).rejects.toThrow("GMAIL_MESSAGE_ID_MISMATCH");
+    expect(calls).toBe(0);
+    expect(f.requests).toHaveLength(0);
   });
 });
