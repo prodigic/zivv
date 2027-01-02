@@ -9,6 +9,10 @@ import {
   renderWebManifest,
 } from "./src/utils/site-base.ts";
 
+// Keep module transforms and aliases on one physical project identity when a
+// Windows checkout is launched through a junction. Caller root overrides still win.
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
+
 const siteBase = normalizeSiteBase(
   process.env.ZIVV_BASE_PATH ??
     (process.env.NODE_ENV === "production" ? "/zivv/" : "/")
@@ -17,6 +21,7 @@ let resolvedSiteBase = siteBase;
 
 // https://vite.dev/config/
 export default defineConfig({
+  root: projectRoot,
   cacheDir: ".cache/vite",
   base: siteBase,
   build: { manifest: process.env.ZIVV_CANDIDATE_BUILD === "1" },
@@ -53,7 +58,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@": path.resolve(path.dirname(fileURLToPath(import.meta.url)), "./src"),
+      "@": path.resolve(projectRoot, "./src"),
     },
   },
   optimizeDeps: {
