@@ -189,6 +189,7 @@ export interface ReconciliationConflict extends ProvenanceConflict {
 }
 
 export interface ReconciliationReport {
+  fieldResolutions?: import("../lib/ingestion/steve-field-reviews.js").ResolvedSteveFields;
   runId: string;
   replay: boolean;
   historicalBatch?: {

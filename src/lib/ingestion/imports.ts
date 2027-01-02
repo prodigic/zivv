@@ -1,3 +1,8 @@
+import {
+  assertResolvedSteveFields,
+  resolveSteveFields,
+  steveFieldReviews,
+} from "./steve-field-reviews.js";
 import { selectedGmailLoadFile } from "./recovery-gmail-selected-load-executor.js";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, mkdirSync, lstatSync } from "node:fs";
@@ -16,7 +21,7 @@ import { EventSanitizer } from "../etl/sanitizer.js";
 import { normalizeLatestContent } from "../etl/latest-content.js";
 import { legacyWallClockToInstant } from "../discovery.js";
 import { applyVenueLocationCorrections } from "./venue-location-corrections.js";
-import { ledgerDigest } from "./sqlite-store.js";
+import { ledgerDigest, canonicalJson } from "./sqlite-store.js";
 import {
   createSteveImportReview,
   parseSteveImportReview,
@@ -324,6 +329,13 @@ async function executeSteveImport(
   return withIngestionLock(root, async () => {
     const ledger = await loadLedger(join(root, "data/ingestion/ledger.json"));
     const inputLedgerRevision = ledgerDigest(ledger);
+    const beforeLedger = structuredClone(ledger);
+    const fieldRulesPath = join(root, "data/line-corrections.json");
+    const fieldPolicies = steveFieldReviews(
+      existsSync(fieldRulesPath)
+        ? JSON.parse(readFileSync(fieldRulesPath, "utf8"))
+        : []
+    );
     const configurationSha256 = options.requireClean
       ? importConfigurationDigest(root)
       : "";
@@ -338,9 +350,33 @@ async function executeSteveImport(
       result: ReconciliationResult,
       batch?: IngestionBatch
     ) {
+      let fieldsResolved = false;
       if (
         options.requireClean &&
-        (result.report.review.length || result.report.conflicts.length)
+        result.report.conflicts.length &&
+        !result.report.review.length
+      ) {
+        if (batch)
+          fieldsResolved = resolveSteveFields(
+            beforeLedger,
+            result,
+            importDigest(content),
+            inputLedgerRevision,
+            fieldPolicies
+          );
+        else if (options.reviewed && result.report.fieldResolutions) {
+          assertResolvedSteveFields(result.report);
+          fieldsResolved = fieldPolicies.some(
+            (p) =>
+              importDigest(canonicalJson(p)) ===
+              result.report.fieldResolutions?.policySha256
+          );
+        }
+      }
+      if (
+        options.requireClean &&
+        (result.report.review.length ||
+          (result.report.conflicts.length && !fieldsResolved))
       )
         throw new SteveImportReviewError("CORE_RECONCILIATION_REQUIRED", {
           kind: "reconciliation",

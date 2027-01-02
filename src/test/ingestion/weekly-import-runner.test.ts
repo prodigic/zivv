@@ -12,7 +12,12 @@ import {
   loadLedger,
   saveLedgerAtomic,
 } from "../../lib/ingestion/ledger.js";
-import { prepareSteveBatch } from "../../lib/ingestion/imports.js";
+import { preflightSteveContent } from "../../lib/ingestion/steve-preflight.js";
+import {
+  importSteveContent,
+  reviewSteveImport,
+  prepareSteveBatch,
+} from "../../lib/ingestion/imports.js";
 import {
   canonicalJson,
   readSqliteLedger,
@@ -142,6 +147,58 @@ describe("weekly import runner recovery", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     rmSync(directory, { recursive: true, force: true });
+  });
+
+  it("loads and resumes retained exact field decisions through the weekly runner", async () => {
+    await importSteveContent(
+      root,
+      "oct 16 2026 Fixture Band at Test Room, Oakland a/a $20 8pm",
+      { observedAtEpochMs: importObservedAtEpochMs - 1000 }
+    );
+    const changed = {
+      ...source,
+      raw: Buffer.from(source.raw.toString().replaceAll("$20", "$25")),
+    };
+    const ledger = await loadLedger(join(root, "data/ingestion/ledger.json"));
+    const prepared = preflightSteveContent(
+      changed.raw.toString(),
+      ledger,
+      {},
+      []
+    ).preparedContent!;
+    let diagnostic: Record<string, unknown> | undefined;
+    try {
+      await reviewSteveImport(root, prepared, importObservedAtEpochMs);
+    } catch (e) {
+      diagnostic = (e as { diagnostic?: Record<string, unknown> }).diagnostic;
+    }
+    if (!diagnostic) throw Error("expected proposal");
+    const report =
+      diagnostic.report as import("../../types/ingestion.js").ReconciliationReport;
+    const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+    const policy = {
+      inputSha256: hash(prepared),
+      ledgerRevision: diagnostic.ledgerRevision,
+      reportSha256: hash(canonicalJson({ ...report, replay: false })),
+      decisions: report.conflicts.map((c) => ({
+        conflictSha256: hash(canonicalJson(c)),
+        action: "retain-existing",
+        reason: "Exact fixture retain",
+        evidenceUrl: "https://example.com/fixture",
+      })),
+    };
+    writeFileSync(
+      join(root, "data/line-corrections.json"),
+      JSON.stringify([
+        { pattern: "(?!)", replacement: "", fieldReview: policy },
+      ])
+    );
+    const state = await runWeeklyImport({ root, source: changed });
+    expect(stage(state, "load").status).toBe("succeeded");
+    expect(readSqliteLedger(sqlitePath).events[0].priceMin).toBe(20);
+    const before = catalogDigest();
+    await runWeeklyImport({ root, runId: state.runId });
+    expect(catalogDigest()).toBe(before);
   });
 
   it("executes only the four import stages and retains the original observation", async () => {

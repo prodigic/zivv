@@ -152,3 +152,30 @@ Only the four named artist-format heuristics and the explicit large-bill heurist
 are reviewable this way. Parse failures, duplicate performers/bills, lost rows,
 normalization errors and reconciliation conflicts remain blockers. An approved
 heuristic does not prove the whole candidate is ready for loading or publication.
+
+## Exact field resolutions
+
+Guarded imports may use an explicit `fieldReview` record in the existing versioned
+line-correction inventory. The record must be inert (`pattern: "(?!)"`, empty
+replacement), and binds exact input, baseline-ledger and original-report SHA-256
+values. Its complete decisions list binds every original conflict by canonical
+SHA-256 to `accept-incoming` or `retain-existing`, a nonempty review reason and
+HTTPS evidence. These integrity checks do not grant operator permission or replace
+actual source review. An absent, stale, duplicate, rewriting or incomplete policy
+cannot admit a conflict-bearing batch.
+
+Review and load use the same SQLite transaction and existing configuration/receipt
+checks. Original conflicts and provenance remain intact. The saved report records
+the exact policy and effective updated event IDs separately from the original
+proposal counts. Retaining a field restores its actual baseline value, including
+absence, without removing its incoming source observation or conflict history.
+Fully retained events keep their baseline content timestamp. IDs and first-seen
+fields cannot be selected for mutation. Related status/tags/notes, prices,
+dates/times, and headliner/artist decisions cannot take inconsistent actions; the
+resolved ledger is validated before a receipt or report write.
+
+The weekly runner accepts only resolution-bound reports with exact retained
+conflict counts. A committed replay still requires the trusted receipt, original
+saved report, unchanged policy/configuration and durable run agreement. The native
+selected-load recovery and web-source adapters retain their stricter old refusals;
+this change does not activate those paths or a scheduler.

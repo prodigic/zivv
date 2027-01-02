@@ -87,6 +87,111 @@ describe("reviewed Steve import", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  async function fieldProposal(action: "accept-incoming" | "retain-existing") {
+    await importSteveContent(root, content, {
+      observedAtEpochMs: observedAt - 1000,
+    });
+    const next = content.replace("$20", "$25");
+    let diagnostic: Record<string, unknown> | undefined;
+    try {
+      await reviewSteveImport(root, next, observedAt);
+    } catch (error) {
+      diagnostic = (error as { diagnostic?: Record<string, unknown> })
+        .diagnostic;
+    }
+    if (!diagnostic) throw Error("expected blocked proposal");
+    const report =
+      diagnostic.report as import("../../types/ingestion.js").ReconciliationReport;
+    const policy = {
+      inputSha256: hash(next),
+      ledgerRevision: diagnostic.ledgerRevision,
+      reportSha256: hash(canonicalJson({ ...report, replay: false })),
+      decisions: report.conflicts.map((c) => ({
+        conflictSha256: hash(canonicalJson(c)),
+        action,
+        reason: "Synthetic exact price decision",
+        evidenceUrl: "https://example.com/fixture",
+      })),
+    };
+    return {
+      next,
+      report,
+      policy,
+      write: (value: unknown) =>
+        writeFileSync(
+          join(root, "data/line-corrections.json"),
+          JSON.stringify([
+            { pattern: "(?!)", replacement: "", fieldReview: value },
+          ])
+        ),
+    };
+  }
+  it.each(["accept-incoming", "retain-existing"] as const)(
+    "binds and replays exact field decisions: %s",
+    async (action) => {
+      const f = await fieldProposal(action);
+      const baseline = await loadLedger(ledgerPath);
+      f.write(f.policy);
+      const r = await reviewSteveImport(root, f.next, observedAt);
+      expect(r.report.conflicts).toEqual(f.report.conflicts);
+      expect(
+        r.report.fieldResolutions?.decisions.every((d) => d.action === action)
+      ).toBe(true);
+      const loaded = await loadReviewedSteveImport(
+        root,
+        f.next,
+        r.receipt,
+        assertOwnership
+      );
+      expect(loaded.ledger.events[0].id).toBe(baseline.events[0].id);
+      expect(loaded.ledger.events[0].firstObservedAtEpochMs).toBe(
+        baseline.events[0].firstObservedAtEpochMs
+      );
+      expect(loaded.ledger.events[0].priceMin).toBe(
+        action === "retain-existing" ? 20 : 25
+      );
+      expect(
+        loaded.ledger.events[0].provenanceConflicts.length
+      ).toBeGreaterThan(0);
+      const bytes = ledgerBytes();
+      const replay = await loadReviewedSteveImport(
+        root,
+        f.next,
+        r.receipt,
+        assertOwnership
+      );
+      expect(replay.report.replay).toBe(true);
+      expect(ledgerBytes()).toEqual(bytes);
+    }
+  );
+  it.each([
+    "inputSha256",
+    "ledgerRevision",
+    "reportSha256",
+    "missing",
+    "duplicate",
+    "rewriting",
+  ])("refuses stale/incomplete field policy: %s", async (kind) => {
+    const f = await fieldProposal("accept-incoming");
+    const before = ledgerBytes();
+    const policy = structuredClone(f.policy);
+    if (kind === "missing") policy.decisions.pop();
+    else if (kind === "duplicate") policy.decisions.push(policy.decisions[0]);
+    else if (kind === "rewriting") {
+      writeFileSync(
+        join(root, "data/line-corrections.json"),
+        JSON.stringify([
+          { pattern: ".*", replacement: "", fieldReview: policy },
+        ])
+      );
+    } else
+      policy[kind as "inputSha256" | "ledgerRevision" | "reportSha256"] =
+        "0".repeat(64);
+    if (kind !== "rewriting") f.write(policy);
+    await expect(reviewSteveImport(root, f.next, observedAt)).rejects.toThrow();
+    expect(ledgerBytes()).toEqual(before);
+  });
+
   it("loads an exact explicit heuristic decision and rejects later policy drift", async () => {
     const source = "oct 16 2026 U2 at Test Room, Oakland a/a $20 8pm\n";
     const decision = {
