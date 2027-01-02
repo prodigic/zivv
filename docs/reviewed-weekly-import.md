@@ -129,3 +129,26 @@ The ordered-merge ingestion gate exposed the original version mismatch.
 Regression coverage includes current cancellation and postponement paths,
 mixed-version rejection, refusal of uncommitted historical receipts and
 unchanged v4/v5 committed replay history.
+Reviewed normalization heuristics
+
+---
+
+An operator may retain an explicit decision for a verified unusual artist name
+or a complete bill with more than eight performers in the already versioned
+`data/line-corrections.json`. A decision is an inert record: `pattern` must be
+`(?!)` and `replacement` must be empty. Its `normalizationReview` has exactly
+`inputSha256`, `rowSha256`, `message`, `reason`, and `evidenceUrl`.
+
+The input digest covers `normalizeLatestContent(preparedContent)`. The row digest
+covers the diagnostic's exact `rawText`, including its explicit year; the message
+must match exactly. Evidence requires HTTPS and a nonempty review reason. Changed
+input, row or warning cannot reuse a decision. Malformed or duplicate decisions
+refuse; they never edit text, create canonical names or change event semantics.
+Configuration hashing binds these records to the review/load receipt, including
+policy drift refusal. These are integrity bindings, not a new permission grant:
+operators must actually review and approve the evidence before retaining decisions.
+
+Only the four named artist-format heuristics and the explicit large-bill heuristic
+are reviewable this way. Parse failures, duplicate performers/bills, lost rows,
+normalization errors and reconciliation conflicts remain blockers. An approved
+heuristic does not prove the whole candidate is ready for loading or publication.

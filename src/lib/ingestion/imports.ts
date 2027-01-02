@@ -29,6 +29,11 @@ import {
   type SteveImportReview,
 } from "./steve-import-review.js";
 export type { SteveImportReview } from "./steve-import-review.js";
+import {
+  hasSteveNormalizationReview,
+  steveNormalizationReviews,
+  type SteveNormalizationReview,
+} from "./steve-normalization-reviews.js";
 import { projectLedgerLocation } from "./store-location.js";
 
 /** Current parsing semantics define the identity of every new candidate batch. */
@@ -60,7 +65,10 @@ export function prepareSteveBatch(
   content: string,
   observedAtEpochMs: number,
   aliases: Record<string, string> = {},
-  options: { requireCompleteNormalization?: boolean } = {}
+  options: {
+    requireCompleteNormalization?: boolean;
+    normalizationReviews?: readonly SteveNormalizationReview[];
+  } = {}
 ): IngestionBatch {
   const normalized = normalizeLatestContent(content);
   const hash = createHash("sha256").update(normalized).digest("hex");
@@ -143,6 +151,14 @@ export function prepareSteveBatch(
   if (
     options.requireCompleteNormalization &&
     (normalizedEvents.warnings.some((warning) => {
+      if (
+        hasSteveNormalizationReview(
+          normalized,
+          warning,
+          options.normalizationReviews ?? []
+        )
+      )
+        return false;
       const name =
         /^(?:Artist name contains numbers|Unusual capitalization in artist name|Unusually long single-word artist name|Possible concatenated artist name): "([^"]+)"/.exec(
           warning.message
@@ -502,7 +518,10 @@ async function executeSteveImport(
       corrected,
       options.observedAtEpochMs ?? Date.now(),
       aliases,
-      { requireCompleteNormalization: options.requireClean }
+      {
+        requireCompleteNormalization: options.requireClean,
+        normalizationReviews: steveNormalizationReviews(corrections),
+      }
     );
     return finish(reconcileCandidates(ledger, batch), batch);
   });
