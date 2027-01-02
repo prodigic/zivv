@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 /// <reference types="vitest" />
-import { defineConfig } from "vite";
+import { defineConfig, searchForWorkspaceRoot } from "vite";
+import { realpathSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import { fileURLToPath } from "node:url";
@@ -15,8 +16,29 @@ const dirname =
     ? __dirname
     : path.dirname(fileURLToPath(import.meta.url));
 
+// Browser Mode reloads this root config. Dependencies reached through a Windows
+// cross-drive junction are already readable beneath the project, but their real
+// import URLs fall outside the lexical allow list. Recognize that same tree;
+// retain the workspace scope, strict serving and Vite's default deny patterns.
+const dependencyRoot = realpathSync(path.join(dirname, "node_modules"));
+const crossDriveDependencies =
+  process.platform === "win32" &&
+  path.parse(dependencyRoot).root.toLowerCase() !==
+    path.parse(dirname).root.toLowerCase()
+    ? dependencyRoot
+    : undefined;
+
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
+  ...(crossDriveDependencies
+    ? {
+        server: {
+          fs: {
+            allow: [searchForWorkspaceRoot(dirname), crossDriveDependencies],
+          },
+        },
+      }
+    : {}),
   plugins: [react()],
   resolve: {
     alias: {

@@ -25,6 +25,7 @@ export const unitTestInclude = [
   "src/test/stores/**/*.test.{ts,tsx}",
   "src/test/components/CityPagination.test.tsx",
   "src/test/components/DatePagination.test.tsx",
+  "src/test/components/DatePagination.keyboard.test.tsx",
 ];
 
 /** Coverage globs for the enforceable unit scope (app code). */
