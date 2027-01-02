@@ -1,3 +1,4 @@
+import { nativeChildDiagnosticCatch } from "./fixtures/native-child-diagnostic.js";
 import { readRecoveryInstalledFile } from "../../lib/ingestion/encrypted-backup.js";
 import { observeSelectedLoadCompletedJournal } from "../../lib/ingestion/recovery-gmail-selected-completed-journal.js";
 import { createHmac } from "node:crypto";
@@ -98,7 +99,7 @@ it.each(interruptionPoints)(
             "checkout/dist/lib/ingestion/recovery-gmail-selected-load-framing.js"
           )
         ).href;
-      const script = `try{const m=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(framing)});const chunks=[];for await(const c of process.stdin)chunks.push(c);await m.executeRecoveredGmailSelectedLoad(f.decodeRecoveryGmailSelectedLoadFrame(Buffer.concat(chunks)));}catch(e){const code=e instanceof Error&&/^[A-Z0-9_]{1,80}$/.test(e.message)?e.message:"NATIVE_CHILD_ERROR";console.error(code);process.exitCode=1;}`;
+      const script = `let diagnosticPhase="modules";try{const m=await import(${JSON.stringify(module)}),f=await import(${JSON.stringify(framing)});diagnosticPhase="input";const chunks=[];for await(const c of process.stdin)chunks.push(c);const input=f.decodeRecoveryGmailSelectedLoadFrame(Buffer.concat(chunks));diagnosticPhase="execute";await m.executeRecoveredGmailSelectedLoad(input);}${nativeChildDiagnosticCatch}`;
       const child = spawn(
         process.execPath,
         [

@@ -1,3 +1,9 @@
+import {
+  assertSelectedLoadWindow,
+  selectedLoadTtlWithinWindow,
+  refuseSelectedLoad,
+  selectedLoadRefusalSite,
+} from "./selected-load-refusal.js";
 import { prepareNextSelectedLoadResumeSuccessor } from "./recovery-gmail-selected-load-next-successors.js";
 import {
   readNextSelectedLoadCompletionEvidence,
@@ -291,14 +297,12 @@ interface Scope {
 }
 const scopes = new AsyncLocalStorage<Scope>();
 function fail(): never {
-  throw Error("RECOVERY_GMAIL_SELECTED_LOAD_SCOPE_EXCEEDED");
+  return refuseSelectedLoad(selectedLoadRefusalSite(new Error().stack));
 }
 function current(): Scope | undefined {
   const scope = scopes.getStore();
   if (scope) {
-    const now = Date.now();
-    if (!scope.active || now < (scope.notBefore ?? 0) || now >= scope.deadline)
-      fail();
+    assertSelectedLoadWindow(scope, Date.now());
   }
   return scope;
 }
@@ -662,9 +666,7 @@ export function selectedGmailLoadLeaseOwner(): string | undefined {
 export function selectedGmailLoadLeaseTtl(value: number): number {
   const scope = current();
   if (!scope) return value;
-  const ttl = Math.min(value, scope.deadline - Date.now());
-  if (ttl < 1000) fail();
-  return ttl;
+  return selectedLoadTtlWithinWindow(value, scope.deadline, Date.now());
 }
 function assertResumeJournalUnchanged(scope: Scope, bytes: Buffer): void {
   if (!scope.resume || scope.resume.gateComplete) return;

@@ -1,4 +1,8 @@
 import {
+  selectedLoadRefusalDetail,
+  selectedLoadWorkerError,
+} from "./selected-load-refusal.js";
+import {
   inspectThirdSelectedLoadCompletion,
   readThirdSelectedLoadCompletionEvidence,
 } from "./recovery-gmail-selected-load-third-completion.js";
@@ -148,7 +152,16 @@ function failure(error: unknown): Error {
     detail instanceof Error && /^[A-Z0-9_]{1,80}$/.test(detail.message)
       ? detail.message
       : errorCode;
-  return new Error(errorCode, { cause: new Error(code) });
+  const diagnostic =
+    detail instanceof Error && detail.cause instanceof Error
+      ? selectedLoadRefusalDetail(detail.cause.message)
+      : undefined;
+  return new Error(errorCode, {
+    cause: new Error(
+      code,
+      diagnostic ? { cause: new Error(diagnostic) } : undefined
+    ),
+  });
 }
 /** Run only the authenticated retained installation entry; child output is never authority. */
 export function resumeOperatorRecoveryGmailSelectedLoadEvidence(
@@ -276,7 +289,7 @@ async function launch(
         const report=await coordinator[${JSON.stringify(coordinator.method)}](input${point ? "," + JSON.stringify(point) : ""});
         console.log(JSON.stringify(report));
       } catch(error) {
-        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}'})); process.exitCode=1;
+        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}', ...(error instanceof Error && error.message==='RECOVERY_GMAIL_SELECTED_LOAD_SCOPE_EXCEEDED' && error.cause instanceof Error && /^RECOVERY_SELECTED_LOAD_(?:INACTIVE|NOT_STARTED|DEADLINE_EXPIRED|LEASE_HEADROOM|CHECK_[1-9][0-9]{0,5}_[1-9][0-9]{0,5})$/.test(error.cause.message) ? {loadDetail:error.cause.message}: {})})); process.exitCode=1;
       } finally { input?.recoveryKey.fill(0); frame?.fill(0); for (const chunk of chunks) chunk.fill(0); }
     `;
     const report = await invokeRetainedSelectedLoadWorker(root, script, wire);
@@ -359,8 +372,7 @@ function invokeRetainedSelectedLoadWorker(
     if (result.status !== "exited") throw failure(Error(errorCode));
     if (result.code !== 0 || result.signal) {
       const text = result.stderr.toString("utf8");
-      const code = /\{"loadError":"([A-Z0-9_]{1,80})"/.exec(text)?.[1];
-      throw failure(Error(code ?? errorCode));
+      throw failure(selectedLoadWorkerError(text, errorCode));
     }
     try {
       return JSON.parse(
@@ -505,7 +517,7 @@ export async function runOperatorRecoveryGmailNextSelectedLoad(
         const report=await executor[${JSON.stringify(methods[operation])}](input.prior,input.next,input.admission);
         console.log(JSON.stringify(report));
       } catch(error) {
-        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}'})); process.exitCode=1;
+        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}', ...(error instanceof Error && error.message==='RECOVERY_GMAIL_SELECTED_LOAD_SCOPE_EXCEEDED' && error.cause instanceof Error && /^RECOVERY_SELECTED_LOAD_(?:INACTIVE|NOT_STARTED|DEADLINE_EXPIRED|LEASE_HEADROOM|CHECK_[1-9][0-9]{0,5}_[1-9][0-9]{0,5})$/.test(error.cause.message) ? {loadDetail:error.cause.message}: {})})); process.exitCode=1;
       } finally { input?.prior.recoveryKey.fill(0); input?.admission.fill(0); frame?.fill(0); for (const chunk of chunks) chunk.fill(0); }
     `;
     const report = await invokeRetainedSelectedLoadWorker(root, script, wire);
@@ -580,7 +592,7 @@ export async function runOperatorRecoveryGmailThirdSelectedLoadInstallation(
         for (const chunk of chunks) chunk.fill(0);
         console.log(JSON.stringify(await executor.installRecoveredGmailThirdSelectedLoadAdmission(input)));
       } catch (error) {
-        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}'}));
+        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}', ...(error instanceof Error && error.message==='RECOVERY_GMAIL_SELECTED_LOAD_SCOPE_EXCEEDED' && error.cause instanceof Error && /^RECOVERY_SELECTED_LOAD_(?:INACTIVE|NOT_STARTED|DEADLINE_EXPIRED|LEASE_HEADROOM|CHECK_[1-9][0-9]{0,5}_[1-9][0-9]{0,5})$/.test(error.cause.message) ? {loadDetail:error.cause.message}: {})}));
         process.exitCode = 1;
       } finally {
         input?.family.prior.recoveryKey.fill(0);
@@ -689,7 +701,7 @@ async function runOperatorThirdSelectedLoad(
           : await executor[${JSON.stringify(command)}](input.input, input.executionBaseline);
         console.log(JSON.stringify(result));
       } catch (error) {
-        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}'}));
+        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}', ...(error instanceof Error && error.message==='RECOVERY_GMAIL_SELECTED_LOAD_SCOPE_EXCEEDED' && error.cause instanceof Error && /^RECOVERY_SELECTED_LOAD_(?:INACTIVE|NOT_STARTED|DEADLINE_EXPIRED|LEASE_HEADROOM|CHECK_[1-9][0-9]{0,5}_[1-9][0-9]{0,5})$/.test(error.cause.message) ? {loadDetail:error.cause.message}: {})}));
         process.exitCode = 1;
       } finally {
         input?.input.family.prior.recoveryKey.fill(0);
@@ -1022,7 +1034,7 @@ async function runOperatorThirdSelectedLoadRetry(
         for (const chunk of chunks) chunk.fill(0);
         console.log(JSON.stringify(await executor[${JSON.stringify(operation.execute)}](input)));
       } catch (error) {
-        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}'}));
+        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}', ...(error instanceof Error && error.message==='RECOVERY_GMAIL_SELECTED_LOAD_SCOPE_EXCEEDED' && error.cause instanceof Error && /^RECOVERY_SELECTED_LOAD_(?:INACTIVE|NOT_STARTED|DEADLINE_EXPIRED|LEASE_HEADROOM|CHECK_[1-9][0-9]{0,5}_[1-9][0-9]{0,5})$/.test(error.cause.message) ? {loadDetail:error.cause.message}: {})}));
         process.exitCode = 1;
       } finally {
         input?.input.family.prior.recoveryKey.fill(0);
@@ -1173,7 +1185,7 @@ export async function runOperatorRecoveryGmailThirdStartInstallation(
         for (const chunk of chunks) chunk.fill(0);
         console.log(JSON.stringify(await executor.installRecoveredGmailThirdSelectedLoadStart(input)));
       } catch (error) {
-        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}'}));
+        console.error(JSON.stringify({loadError:error instanceof Error && /^[A-Z0-9_]{1,80}$/.test(error.message) ? error.message : '${errorCode}', ...(error instanceof Error && error.message==='RECOVERY_GMAIL_SELECTED_LOAD_SCOPE_EXCEEDED' && error.cause instanceof Error && /^RECOVERY_SELECTED_LOAD_(?:INACTIVE|NOT_STARTED|DEADLINE_EXPIRED|LEASE_HEADROOM|CHECK_[1-9][0-9]{0,5}_[1-9][0-9]{0,5})$/.test(error.cause.message) ? {loadDetail:error.cause.message}: {})}));
         process.exitCode = 1;
       } finally {
         input?.input.family.prior.recoveryKey.fill(0);
