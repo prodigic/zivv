@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   mkdtempSync,
@@ -355,4 +356,168 @@ describe("audited Steve preflight", () => {
     expect(redirected.stderr).toContain("directory must not be a link");
     expect(readdirSync(forbidden)).toEqual([]);
   });
+});
+
+describe("source-faithful Thursday and wrapping", () => {
+  it.each([
+    "jan 7 thr Fixture Band at Test Room, Oakland a/a 8pm",
+    "jan 7 thu Fixture Band at Test Room,\nS.F.\u00a021+ $12 8pm",
+    "jan 7 thu Fixture Band at Test Room, Oakland a/a 8pm\n@",
+    "jan 7 thu Fixture Band at Test Room, Oakland (new\nlocation) a/a 8pm",
+    "jan 7 thu Fixture Band at Test Room, Oakland (sold out - see other room\n04/11)",
+  ])("preserves known wrap %s", (source) => {
+    const report = preflightSteveContent(
+      "funk-punk-thrash-ska Upcoming shows of Interest January 1, 2027\n" +
+        source +
+        "\n",
+      empty()
+    );
+    expect(report.errors).toEqual([]);
+    expect(report.counts).toMatchObject({ rows: 1, accepted: 1, invalid: 0 });
+    expect(report.rows[0].sourceLines.length).toBe(source.split("\n").length);
+  });
+  it("stops the final bill at the exact legend and expanded club heading", () => {
+    for (const footer of [
+      "* All bands deserve 3 stars a/a all ages",
+      "C L U B I N F O R M A T I O N",
+    ]) {
+      const report = preflightSteveContent(
+        header +
+          "\n" +
+          show +
+          "\n" +
+          footer +
+          "\nRadio Shows and Other Links\nPrivate directory text\n",
+        empty()
+      );
+      expect(report.errors).toEqual([]);
+      expect(report.rows[0].collapsed).toBe(show);
+      expect(report.sourceLines.at(-2)?.disposition).toBe("club-info");
+    }
+  });
+  it("continues to refuse arbitrary post-venue text and later dated shows", () => {
+    const report = preflightSteveContent(
+      header + "\n" + show + "\nunclassified text\n",
+      empty()
+    );
+    expect(report.preparedContent).toBeNull();
+    const late = preflightSteveContent(
+      header +
+        "\n" +
+        show +
+        "\n* All bands deserve 3 stars\noct 3 sat Other at Other Room, Oakland a/a\n",
+      empty()
+    );
+    expect(late.preparedContent).toBeNull();
+  });
+});
+
+describe("audited source-bound dispositions", () => {
+  const track = "oct 3 sat Track One, Track Two";
+  const raw = header + "\n" + show + "\n" + track + "\n";
+  const audit = {
+    sourceSha256: createHash("sha256").update(raw).digest("hex"),
+    reason: "Verified recording track list, not a concert",
+    evidenceUrl: "https://example.invalid/release",
+    nonEvent: true,
+  };
+  it("retains and explicitly counts a verified non-event row", () => {
+    const r = preflightSteveContent(raw, empty(), {}, [
+      {
+        pattern: "^oct 3 sat Track One, Track Two$",
+        replacement: track,
+        audit,
+      },
+    ]);
+    expect(r.errors).toEqual([]);
+    expect(r.counts.nonEvents).toBe(1);
+    expect(r.rows[1].disposition).toBe("non-event");
+    expect(r.rows[1].sourceLines).toEqual([3]);
+    expect(r.rows[1].corrections).toEqual([0]);
+    expect(r.preparedContent).not.toContain("Track One");
+  });
+  it.each(["wrong-hash", "missing-evidence", "partial-match"])(
+    "fails closed for %s exclusion",
+    (kind) => {
+      const r = preflightSteveContent(raw, empty(), {}, [
+        {
+          pattern:
+            kind === "partial-match"
+              ? "Track One"
+              : "^oct 3 sat Track One, Track Two$",
+          replacement: track,
+          audit: {
+            ...audit,
+            sourceSha256:
+              kind === "wrong-hash" ? "0".repeat(64) : audit.sourceSha256,
+            evidenceUrl: kind === "missing-evidence" ? "" : audit.evidenceUrl,
+          },
+        },
+      ]);
+      expect(r.preparedContent).toBeNull();
+      expect(r.counts.invalid).toBe(1);
+    }
+  );
+  it("an audited venue correction can resolve only its own exact continuation line", () => {
+    const raw = header + "\n" + show + "\nat Other Room, Oakland\n";
+    const rule = {
+      pattern:
+        "^oct 2 fri Fixture Band at Test Room, Oakland a/a \\$10 8pm at Other Room, Oakland$",
+      replacement: show,
+      audit: {
+        sourceSha256: createHash("sha256").update(raw).digest("hex"),
+        reason: "Source venue line transposed into next bill",
+        evidenceUrl: "https://example.invalid/venue",
+        continuationLines: [3],
+      },
+    };
+    const good = preflightSteveContent(raw, empty(), {}, [rule]);
+    expect(good.errors).toEqual([]);
+    const wrong = preflightSteveContent(raw, empty(), {}, [
+      { ...rule, audit: { ...rule.audit, continuationLines: [99] } },
+    ]);
+    expect(wrong.preparedContent).toBeNull();
+  });
+});
+
+describe("audit JSON and final exclusion integrity", () => {
+  const excluded = "oct 3 sat Track One, Track Two",
+    raw = header + "\n" + show + "\n" + excluded + "\n";
+  const audit = {
+    sourceSha256: createHash("sha256").update(raw).digest("hex"),
+    reason: "Confirmed tracklist",
+    evidenceUrl: "https://example.invalid/release",
+    nonEvent: true,
+  };
+  const rule = {
+    pattern: "^oct 3 sat Track One, Track Two$",
+    replacement: excluded,
+    audit,
+  };
+  it.each([
+    { ...audit, nonEvent: "false" },
+    { ...audit, reason: null },
+    { ...audit, continuationLines: "3" },
+    { ...audit, continuationLines: [-1] },
+    { ...audit, unknown: true },
+    null,
+  ])("rejects malformed audit JSON", (bad) => {
+    const rules = JSON.parse(JSON.stringify([{ ...rule, audit: bad }]));
+    const r = preflightSteveContent(raw, empty(), {}, rules);
+    expect(r.preparedContent).toBeNull();
+    expect(r.errors).toContain("Invalid audited correction metadata");
+  });
+  it.each(["Rewritten", "First\nSecond"])(
+    "rejects a later rewrite of an excluded row",
+    (replacement) => {
+      const r = preflightSteveContent(raw, empty(), {}, [
+        rule,
+        { pattern: "Track One", replacement },
+      ]);
+      expect(r.preparedContent).toBeNull();
+      expect(r.rows[1].errors).toContain(
+        "Audited non-event text changed after correction"
+      );
+    }
+  );
 });

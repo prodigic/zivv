@@ -87,6 +87,54 @@ describe("reviewed Steve import", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  it("loads an exact explicit heuristic decision and rejects later policy drift", async () => {
+    const source = "oct 16 2026 U2 at Test Room, Oakland a/a $20 8pm\n";
+    const decision = {
+      pattern: "(?!)",
+      replacement: "",
+      normalizationReview: {
+        inputSha256: hash(normalizeLatestContent(source)),
+        rowSha256: hash(source.trim()),
+        message: 'Artist name contains numbers: "U2" - verify this is correct',
+        reason: "Synthetic exact-row verified performer",
+        evidenceUrl: "https://example.com/fixture",
+      },
+    };
+    writeFileSync(
+      join(root, "data/line-corrections.json"),
+      JSON.stringify([decision])
+    );
+    const { receipt } = await reviewSteveImport(root, source, observedAt);
+    writeFileSync(
+      join(root, "data/line-corrections.json"),
+      JSON.stringify([
+        {
+          ...decision,
+          normalizationReview: {
+            ...decision.normalizationReview,
+            reason: "changed",
+          },
+        },
+      ])
+    );
+    await expect(
+      loadReviewedSteveImport(root, source, receipt, assertOwnership)
+    ).rejects.toMatchObject({ code: "IMPORT_CONFIGURATION_CHANGED" });
+    expect(readSqliteLedger(sqlitePath).events).toHaveLength(0);
+    writeFileSync(
+      join(root, "data/line-corrections.json"),
+      JSON.stringify([decision])
+    );
+    const loaded = await loadReviewedSteveImport(
+      root,
+      source,
+      receipt,
+      assertOwnership
+    );
+    expect(loaded.ledger.events).toHaveLength(1);
+    expect(loaded.ledger.artists[0].name).toBe("U2");
+  });
+
   it("reviews without writing catalog or report and binds the exact receipt fields", async () => {
     const before = ledgerBytes();
     const result = await reviewSteveImport(root, content, observedAt);
