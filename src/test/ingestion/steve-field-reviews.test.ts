@@ -158,6 +158,44 @@ describe("closed exact field decisions", () => {
       ).toBe(false);
     }
   );
+  it("does not allocate an unused new performer for a retained lineup", () => {
+    const f = fixture();
+    const changed =
+      "oct 16 2026 Test Band, Unverified Support at Test Room, Oakland a/a $20 8pm";
+    const result = reconcileCandidates(
+      f.before,
+      prepareSteveBatch(f.before, changed, 3000)
+    );
+    const policy = {
+      inputSha256: hash(changed),
+      ledgerRevision: ledgerDigest(f.before),
+      reportSha256: steveFieldConflictDigest({
+        ...result.report,
+        replay: false,
+      }),
+      decisions: result.report.conflicts.map((c) => ({
+        conflictSha256: steveFieldConflictDigest(c),
+        action: "retain-existing" as const,
+        reason: "Retain unverified lineup",
+        evidenceUrl: "https://example.com/fixture",
+      })),
+    };
+    expect(
+      resolveSteveFields(
+        f.before,
+        result,
+        hash(changed),
+        ledgerDigest(f.before),
+        steveFieldReviews([record(policy)])
+      )
+    ).toBe(true);
+    expect(result.ledger.events[0].artistIds).toEqual(
+      f.before.events[0].artistIds
+    );
+    expect(result.ledger.artists.map((a) => a.id)).toEqual(
+      f.before.artists.map((a) => a.id)
+    );
+  });
   it("refuses incomplete coverage without deleting original conflicts", () => {
     const f = fixture();
     const conflicts = structuredClone(f.result.report.conflicts);

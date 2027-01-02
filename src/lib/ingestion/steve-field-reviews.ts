@@ -234,6 +234,16 @@ export function resolveSteveFields(
     if (!old || !event) return fail();
     event.updatedAtEpochMs = old.updatedAtEpochMs;
   }
+  const artistIds = new Set(result.ledger.events.flatMap((e) => e.artistIds));
+  const venueIds = new Set(result.ledger.events.map((e) => e.venueId));
+  const priorArtists = new Set(before.artists.map((a) => a.id)),
+    priorVenues = new Set(before.venues.map((v) => v.id));
+  result.ledger.artists = result.ledger.artists.filter(
+    (a) => priorArtists.has(a.id) || artistIds.has(a.id)
+  );
+  result.ledger.venues = result.ledger.venues.filter(
+    (v) => priorVenues.has(v.id) || venueIds.has(v.id)
+  );
   validateLedger(result.ledger);
   return true;
 }
