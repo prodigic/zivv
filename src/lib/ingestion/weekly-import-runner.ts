@@ -1,3 +1,4 @@
+import { assertSteveIdentityProof } from "./steve-identity-reviews.js";
 import { assertResolvedSteveFields } from "./steve-field-reviews.js";
 import {
   hasGuardedNextSelectedLoadAcquisition,
@@ -115,6 +116,7 @@ function report(value: unknown): ReconciliationReport {
     "review",
     "conflicts",
     ...(raw.fieldResolutions === undefined ? [] : ["fieldResolutions"]),
+    ...(raw.identityResolutions === undefined ? [] : ["identityResolutions"]),
   ]);
   if (
     typeof raw.runId !== "string" ||
@@ -124,6 +126,8 @@ function report(value: unknown): ReconciliationReport {
     !Array.isArray(raw.conflicts)
   )
     return fail("INVALID_STAGE_ARTIFACT");
+  if (raw.identityResolutions !== undefined)
+    assertSteveIdentityProof(raw.identityResolutions);
   if ((raw.conflicts as unknown[]).length || raw.fieldResolutions !== undefined)
     assertResolvedSteveFields(raw as unknown as ReconciliationReport);
   for (const name of [

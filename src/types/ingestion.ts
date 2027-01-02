@@ -189,6 +189,7 @@ export interface ReconciliationConflict extends ProvenanceConflict {
 }
 
 export interface ReconciliationReport {
+  identityResolutions?: import("../lib/ingestion/steve-identity-reviews.js").SteveIdentityProof;
   fieldResolutions?: import("../lib/ingestion/steve-field-reviews.js").ResolvedSteveFields;
   runId: string;
   replay: boolean;

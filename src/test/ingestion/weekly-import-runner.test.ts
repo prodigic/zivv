@@ -1,3 +1,4 @@
+import { candidateIdentityHash } from "../../lib/ingestion/steve-identity-reviews.js";
 import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -147,6 +148,96 @@ describe("weekly import runner recovery", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     rmSync(directory, { recursive: true, force: true });
+  });
+
+  it("preserves a reviewed untimed support revision through weekly load and resume", async () => {
+    const initial =
+      "oct 16 2026 Fixture Band, Known Support at Test Room, Oakland a/a";
+    await importSteveContent(root, initial, {
+      observedAtEpochMs: importObservedAtEpochMs - 1000,
+    });
+    const before = await loadLedger(join(root, "data/ingestion/ledger.json")),
+      old = before.events[0];
+    const changed = {
+      ...source,
+      raw: Buffer.from(
+        "THE LIST\nfunk-punk-thrash-ska Upcoming shows of Interest October 9, 2026\noct 16 fri Fixture Band, Known Support, Verified Support at Test Room, Oakland a/a\nPlease feel free to forward The List on to your friends.\n"
+      ),
+    };
+    const prepared = preflightSteveContent(
+      changed.raw.toString(),
+      before,
+      {},
+      []
+    ).preparedContent!;
+    let missing: unknown;
+    try {
+      await reviewSteveImport(root, prepared, importObservedAtEpochMs);
+    } catch (e) {
+      missing = (e as { diagnostic?: unknown }).diagnostic;
+    }
+    expect(missing).toMatchObject({ kind: "identity" });
+    const batch = prepareSteveBatch(before, prepared, importObservedAtEpochMs),
+      raw = batch.events[0],
+      event = "event" in raw ? raw.event : raw;
+    const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+    const identityReview = {
+      inputSha256: hash(prepared),
+      ledgerRevision: catalogDigest(),
+      matches: [
+        {
+          candidateSha256: candidateIdentityHash(event),
+          existingEventId: old.id,
+          reason: "Exact synthetic primary confirms same untimed show",
+          evidenceUrl: "https://example.com/fixture",
+        },
+      ],
+    };
+    const identityRecord = { pattern: "(?!)", replacement: "", identityReview };
+    writeFileSync(
+      join(root, "data/line-corrections.json"),
+      JSON.stringify([identityRecord])
+    );
+    let diagnostic: Record<string, unknown> | undefined;
+    try {
+      await reviewSteveImport(root, prepared, importObservedAtEpochMs);
+    } catch (e) {
+      diagnostic = (e as { diagnostic?: Record<string, unknown> }).diagnostic;
+    }
+    if (!diagnostic) throw Error("expected field review");
+    expect(diagnostic.kind).toBe("reconciliation");
+    const report =
+      diagnostic.report as import("../../types/ingestion.js").ReconciliationReport;
+    const fieldReview = {
+      inputSha256: hash(prepared),
+      ledgerRevision: catalogDigest(),
+      reportSha256: hash(canonicalJson({ ...report, replay: false })),
+      decisions: report.conflicts.map((c) => ({
+        conflictSha256: hash(canonicalJson(c)),
+        action: "accept-incoming",
+        reason: "Verified support addition",
+        evidenceUrl: "https://example.com/fixture",
+      })),
+    };
+    writeFileSync(
+      join(root, "data/line-corrections.json"),
+      JSON.stringify([
+        identityRecord,
+        { pattern: "(?!)", replacement: "", fieldReview },
+      ])
+    );
+    const state = await runWeeklyImport({ root, source: changed });
+    expect(stage(state, "load").status).toBe("succeeded");
+    const loaded = readSqliteLedger(sqlitePath);
+    expect(loaded.events).toHaveLength(1);
+    expect(loaded.events[0].id).toBe(old.id);
+    expect(loaded.events[0].firstObservedAtEpochMs).toBe(
+      old.firstObservedAtEpochMs
+    );
+    expect(loaded.events[0].artistIds).toHaveLength(3);
+    const digest = catalogDigest();
+    await runWeeklyImport({ root, runId: state.runId });
+    expect(catalogDigest()).toBe(digest);
   });
 
   it("loads and resumes retained exact field decisions through the weekly runner", async () => {

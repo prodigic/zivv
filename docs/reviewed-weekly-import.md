@@ -179,3 +179,24 @@ conflict counts. A committed replay still requires the trusted receipt, original
 saved report, unchanged policy/configuration and durable run agreement. The native
 selected-load recovery and web-source adapters retain their stricter old refusals;
 this change does not activate those paths or a scheduler.
+
+## Explicit identity reviews
+
+A field decision cannot authorize a new identity. Guarded imports separately
+refuse a proposed new event that overlaps a baseline date, venue and headliner.
+An exact primary/source review may bind an `identityReview` in the same inert
+configuration inventory to the full prepared input, canonical baseline revision,
+complete stable candidate projection and existing event ID. Only generated
+ID/slug and creation/update timestamps are excluded from that projection.
+
+The reviewed adapter checks the full binding and produces a private-bound matching
+map. The reconciler consumes authenticated entries rather than caller-controlled
+Map methods. Arbitrary, stale or changed maps refuse. Dates, venues and headliners
+must agree; explicit provider/session identities cannot be overwritten. No fake
+provider event ID or URL is created. Default automatic matching is unchanged.
+
+The policy digest participates in the import run identity, leaving policy-absent
+historical identities unchanged. Reports retain the identity proof, and the same
+configuration/receipt/run checks protect replay. Any resulting field differences
+still require their own complete field review. This is a reviewed source adapter
+contract, not permission to merge all same-day bills or infer cancellations.
