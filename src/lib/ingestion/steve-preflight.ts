@@ -72,6 +72,53 @@ const DATE_BOUNDARY =
 const VENUE_CONTINUATION =
   /^(?:a\/a\b|all ages\b|\d+\+|\$|\d{1,2}(?::\d{2})?\s*[ap]m\b|noon\b|free\b|sold out\b|cancelled\b|doors\b)/i;
 
+function validAudit(
+  value: unknown
+): value is NonNullable<LineCorrection["audit"]> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const a = value as Record<string, unknown>;
+  if (
+    Object.keys(a).some(
+      (key) =>
+        ![
+          "sourceSha256",
+          "reason",
+          "evidenceUrl",
+          "nonEvent",
+          "continuationLines",
+        ].includes(key)
+    ) ||
+    typeof a.sourceSha256 !== "string" ||
+    !/^[a-f0-9]{64}$/.test(a.sourceSha256) ||
+    typeof a.reason !== "string" ||
+    !a.reason.trim() ||
+    a.reason.length > 2000 ||
+    typeof a.evidenceUrl !== "string" ||
+    (a.nonEvent !== undefined && typeof a.nonEvent !== "boolean")
+  )
+    return false;
+  if (
+    a.continuationLines !== undefined &&
+    (!Array.isArray(a.continuationLines) ||
+      a.continuationLines.length > 1000 ||
+      a.continuationLines.some(
+        (line) => !Number.isSafeInteger(line) || line < 1
+      ) ||
+      new Set(a.continuationLines).size !== a.continuationLines.length)
+  )
+    return false;
+  try {
+    const url = new URL(a.evidenceUrl);
+    return (
+      url.protocol === "https:" &&
+      Boolean(url.hostname) &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
+  }
+}
 function parenthesisDepth(text: string): number {
   return [...text].reduce(
     (depth, c) => depth + (c === "(" ? 1 : c === ")" ? -1 : 0),
@@ -160,6 +207,9 @@ export function preflightSteveContent(
   corrections: LineCorrection[] = []
 ): StevePreflight {
   const regexes = corrections.map((rule) => new RegExp(rule.pattern, "gim"));
+  const malformedAudit = corrections.some(
+    (rule) => rule.audit !== undefined && !validAudit(rule.audit)
+  );
   const normalized = normalizeLatestContent(raw);
   const rawLines = raw.replace(/\r\n?/g, "\n").split("\n");
   const lines = normalized.split("\n").slice(0, -1);
@@ -174,6 +224,7 @@ export function preflightSteveContent(
   }));
   const rows: PreflightRow[] = [];
   const errors: string[] = [];
+  if (malformedAudit) errors.push("Invalid audited correction metadata");
   for (const source of sourceLines) {
     if (
       (source.line <= start || source.line > start + lines.length) &&
@@ -317,6 +368,12 @@ export function preflightSteveContent(
     regexes.forEach((regex, index) => {
       const rule = corrections[index],
         audit = rule.audit;
+      if (audit !== undefined && !validAudit(audit)) {
+        if (regex.test(row.corrected))
+          row.errors.push("Invalid audited correction metadata");
+        regex.lastIndex = 0;
+        return;
+      }
       if (audit) {
         if (!regex.test(row.corrected)) {
           regex.lastIndex = 0;
@@ -357,6 +414,8 @@ export function preflightSteveContent(
       if (next !== row.corrected || audit) row.corrections.push(index);
       row.corrected = next;
     });
+    if (row.disposition === "non-event" && row.corrected !== row.collapsed)
+      row.errors.push("Audited non-event text changed after correction");
     if (row.disposition === "non-event" && !row.errors.length) continue;
     if (row.corrected.includes("\n") || row.corrected.includes("\r"))
       row.errors.push("Correction introduced additional source rows");

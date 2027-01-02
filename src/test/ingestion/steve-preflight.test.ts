@@ -479,3 +479,45 @@ describe("audited source-bound dispositions", () => {
     expect(wrong.preparedContent).toBeNull();
   });
 });
+
+describe("audit JSON and final exclusion integrity", () => {
+  const excluded = "oct 3 sat Track One, Track Two",
+    raw = header + "\n" + show + "\n" + excluded + "\n";
+  const audit = {
+    sourceSha256: createHash("sha256").update(raw).digest("hex"),
+    reason: "Confirmed tracklist",
+    evidenceUrl: "https://example.invalid/release",
+    nonEvent: true,
+  };
+  const rule = {
+    pattern: "^oct 3 sat Track One, Track Two$",
+    replacement: excluded,
+    audit,
+  };
+  it.each([
+    { ...audit, nonEvent: "false" },
+    { ...audit, reason: null },
+    { ...audit, continuationLines: "3" },
+    { ...audit, continuationLines: [-1] },
+    { ...audit, unknown: true },
+    null,
+  ])("rejects malformed audit JSON", (bad) => {
+    const rules = JSON.parse(JSON.stringify([{ ...rule, audit: bad }]));
+    const r = preflightSteveContent(raw, empty(), {}, rules);
+    expect(r.preparedContent).toBeNull();
+    expect(r.errors).toContain("Invalid audited correction metadata");
+  });
+  it.each(["Rewritten", "First\nSecond"])(
+    "rejects a later rewrite of an excluded row",
+    (replacement) => {
+      const r = preflightSteveContent(raw, empty(), {}, [
+        rule,
+        { pattern: "Track One", replacement },
+      ]);
+      expect(r.preparedContent).toBeNull();
+      expect(r.rows[1].errors).toContain(
+        "Audited non-event text changed after correction"
+      );
+    }
+  );
+});
