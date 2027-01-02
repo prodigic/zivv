@@ -1,0 +1,20 @@
+{
+  "candidateId": "0b8f41247e8b7ffbef76abde8d5b5118bd5616bf82e6e7efa1dc7b23c0af6e72",
+  "exports": [
+    {
+      "bytes": 575,
+      "sha256": "0de8b98c5e0f2cc35555f27d5ebca788cd0003eb9dc80da883bdc9de8538ad79",
+      "slug": "sfmusic"
+    },
+    {
+      "bytes": 397,
+      "sha256": "86d2b4963466be8356d4423e26417d8dca56f49700053e442fd03a066762ddac",
+      "slug": "bay-area"
+    }
+  ],
+  "manifestSha256": "49c9b846bc24dda2039dbd07a4b37fc2dc1543be060d3b868d1bfd8dc5ea9de0",
+  "renderAtEpochMs": 1798019423372,
+  "schemaVersion": 1,
+  "fixture": true,
+  "description": "Synthetic isolated renderer capture; Raw = Copy for Reddit = native clipboard. Frontend code identical to reviewed main 5045276. No real newsletter or posting."
+}
