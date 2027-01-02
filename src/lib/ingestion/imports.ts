@@ -1,3 +1,14 @@
+import {
+  selectSteveIdentityReview,
+  bindSteveIdentityReview,
+  identityReviewHash,
+  assertSteveIdentityProof,
+} from "./steve-identity-reviews.js";
+import {
+  assertResolvedSteveFields,
+  resolveSteveFields,
+  steveFieldReviews,
+} from "./steve-field-reviews.js";
 import { selectedGmailLoadFile } from "./recovery-gmail-selected-load-executor.js";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, mkdirSync, lstatSync } from "node:fs";
@@ -16,7 +27,7 @@ import { EventSanitizer } from "../etl/sanitizer.js";
 import { normalizeLatestContent } from "../etl/latest-content.js";
 import { legacyWallClockToInstant } from "../discovery.js";
 import { applyVenueLocationCorrections } from "./venue-location-corrections.js";
-import { ledgerDigest } from "./sqlite-store.js";
+import { ledgerDigest, canonicalJson } from "./sqlite-store.js";
 import {
   createSteveImportReview,
   parseSteveImportReview,
@@ -48,11 +59,13 @@ export function steveRunId(
 function steveRunIdForImporter(
   content: string,
   aliases: Record<string, string>,
-  importer: SteveImporter
+  importer: SteveImporter,
+  identityPolicySha256?: string
 ): string {
   const identity = {
     importer,
     schema: 1,
+    ...(identityPolicySha256 ? { identityPolicySha256 } : {}),
     content: normalizeLatestContent(content),
     aliases: Object.entries(aliases).sort(([a], [b]) => a.localeCompare(b)),
   };
@@ -68,11 +81,17 @@ export function prepareSteveBatch(
   options: {
     requireCompleteNormalization?: boolean;
     normalizationReviews?: readonly SteveNormalizationReview[];
+    identityPolicySha256?: string;
   } = {}
 ): IngestionBatch {
   const normalized = normalizeLatestContent(content);
   const hash = createHash("sha256").update(normalized).digest("hex");
-  const runId = steveRunId(normalized, aliases);
+  const runId = steveRunIdForImporter(
+    normalized,
+    aliases,
+    CURRENT_STEVE_IMPORTER,
+    options.identityPolicySha256
+  );
   const prior = ledger.runs.find((r) => r.runId === runId);
   const timestamp = prior?.observedAtEpochMs ?? observedAtEpochMs;
   const headerDate = normalized.match(
@@ -324,6 +343,13 @@ async function executeSteveImport(
   return withIngestionLock(root, async () => {
     const ledger = await loadLedger(join(root, "data/ingestion/ledger.json"));
     const inputLedgerRevision = ledgerDigest(ledger);
+    const beforeLedger = structuredClone(ledger);
+    const fieldRulesPath = join(root, "data/line-corrections.json");
+    const fieldPolicies = steveFieldReviews(
+      existsSync(fieldRulesPath)
+        ? JSON.parse(readFileSync(fieldRulesPath, "utf8"))
+        : []
+    );
     const configurationSha256 = options.requireClean
       ? importConfigurationDigest(root)
       : "";
@@ -338,9 +364,60 @@ async function executeSteveImport(
       result: ReconciliationResult,
       batch?: IngestionBatch
     ) {
+      if (options.requireClean && batch) {
+        const overlaps = result.report.newEventIds.flatMap((id) => {
+          const e = result.ledger.events.find((x) => x.id === id);
+          if (!e) return [];
+          const existing = beforeLedger.events.filter(
+            (old) =>
+              old.date === e.date &&
+              old.venueId === e.venueId &&
+              old.headlinerArtistId === e.headlinerArtistId
+          );
+          return existing.length
+            ? [
+                {
+                  candidateEventId: id,
+                  existingEventIds: existing.map((x) => x.id),
+                },
+              ]
+            : [];
+        });
+        if (overlaps.length)
+          throw new SteveImportReviewError("CORE_RECONCILIATION_REQUIRED", {
+            kind: "identity",
+            overlaps,
+            report: result.report,
+            ledgerRevision: inputLedgerRevision,
+          });
+      }
+      let fieldsResolved = false;
       if (
         options.requireClean &&
-        (result.report.review.length || result.report.conflicts.length)
+        result.report.conflicts.length &&
+        !result.report.review.length
+      ) {
+        if (batch)
+          fieldsResolved = resolveSteveFields(
+            beforeLedger,
+            result,
+            importDigest(content),
+            inputLedgerRevision,
+            fieldPolicies
+          );
+        else if (options.reviewed && result.report.fieldResolutions) {
+          assertResolvedSteveFields(result.report);
+          fieldsResolved = fieldPolicies.some(
+            (p) =>
+              importDigest(canonicalJson(p)) ===
+              result.report.fieldResolutions?.policySha256
+          );
+        }
+      }
+      if (
+        options.requireClean &&
+        (result.report.review.length ||
+          (result.report.conflicts.length && !fieldsResolved))
       )
         throw new SteveImportReviewError("CORE_RECONCILIATION_REQUIRED", {
           kind: "reconciliation",
@@ -416,10 +493,17 @@ async function executeSteveImport(
       (text, c) => text.replace(new RegExp(c.pattern, "gim"), c.replacement),
       content
     );
+    const identityPolicy = options.requireClean
+      ? selectSteveIdentityReview(corrections, importDigest(content))
+      : undefined;
+    const identityPolicySha256 = identityPolicy
+      ? identityReviewHash(identityPolicy)
+      : undefined;
     const runId = steveRunIdForImporter(
       corrected,
       aliases,
-      options.reviewed?.importer ?? CURRENT_STEVE_IMPORTER
+      options.reviewed?.importer ?? CURRENT_STEVE_IMPORTER,
+      identityPolicySha256
     );
     if (options.reviewed && runId !== options.reviewed.importRunId)
       throw new SteveImportReviewError("IMPORT_REPORT_CHANGED");
@@ -499,6 +583,12 @@ async function executeSteveImport(
           );
         }
       }
+      if (identityPolicy) {
+        assertSteveIdentityProof(report.identityResolutions);
+        if (report.identityResolutions?.policySha256 !== identityPolicySha256)
+          throw new SteveImportReviewError("IMPORT_REPORT_CHANGED");
+      } else if (report.identityResolutions)
+        throw new SteveImportReviewError("IMPORT_REPORT_CHANGED");
       return finish({ ledger, report: { ...report, replay: true } });
     }
     // A legacy receipt may recover its exact durable run, but cannot authorize
@@ -521,9 +611,19 @@ async function executeSteveImport(
       {
         requireCompleteNormalization: options.requireClean,
         normalizationReviews: steveNormalizationReviews(corrections),
+        identityPolicySha256,
       }
     );
-    return finish(reconcileCandidates(ledger, batch), batch);
+    const targets = identityPolicy
+      ? bindSteveIdentityReview(beforeLedger, batch, identityPolicy)
+      : undefined;
+    const result = reconcileCandidates(ledger, batch, targets);
+    if (identityPolicy)
+      result.report.identityResolutions = {
+        ...identityPolicy,
+        policySha256: identityPolicySha256!,
+      };
+    return finish(result, batch);
   });
 }
 

@@ -1,3 +1,4 @@
+import { consumeSteveIdentityTargets } from "./steve-identity-reviews.js";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { ledgerLocation } from "./store-location.js";
@@ -2388,10 +2389,30 @@ function buildReview(
  */
 export function reconcileCandidates(
   ledger: IngestionLedger,
-  batch: IngestionBatch
+  batch: IngestionBatch,
+  suppliedTargets?: ReadonlyMap<number, number>
 ): ReconciliationResult {
   validateLedger(ledger);
   const candidates = validateBatch(batch);
+  const reviewedBinding =
+    suppliedTargets === undefined
+      ? {
+          targets: new Map<number, number>(),
+          headlinerChanges: new Set<number>(),
+        }
+      : consumeSteveIdentityTargets(ledger, batch, suppliedTargets);
+  const reviewedTargets = reviewedBinding.targets;
+  for (const [index, id] of reviewedTargets) {
+    if (
+      batch.origin !== "steveslist" ||
+      batch.sourceId !== "steveslist" ||
+      !Number.isSafeInteger(index) ||
+      index < 0 ||
+      index >= candidates.length ||
+      !ledger.events.some((e) => e.id === id)
+    )
+      fail("Invalid reviewed identity target");
+  }
   const contentHash = batchHash(batch, candidates);
   const priorRun = ledger.runs.find((run) => run.runId === batch.runId);
   if (priorRun) {
@@ -2443,13 +2464,35 @@ export function reconcileCandidates(
     const venueDetails =
       mergedEntities.venueConflicts.get(candidate.event.venueId) ?? [];
     const sourceContentHash = candidateHash(candidate, batch.sourceId);
-    const match = matchEvent(
-      nextEvents,
-      candidate,
-      mergedEntities.artists,
-      sourceKind,
-      batch.sourceId
-    );
+    const reviewedId = reviewedTargets.get(rawCandidate.index);
+    const reviewedEvent =
+      reviewedId === undefined
+        ? undefined
+        : nextEvents.find((e) => e.id === reviewedId);
+    if (
+      reviewedEvent &&
+      (reviewedEvent.date !== candidate.event.date ||
+        reviewedEvent.venueId !== candidate.event.venueId ||
+        (reviewedEvent.headlinerArtistId !==
+          candidate.event.headlinerArtistId &&
+          !reviewedBinding.headlinerChanges.has(rawCandidate.index)))
+    )
+      fail("Reviewed identity changed");
+    const match: EventMatch = reviewedEvent
+      ? {
+          event: reviewedEvent,
+          sourceMatch: false,
+          fingerprintMatch: true,
+          ambiguousIds: [],
+          legacyTimeUncertainIds: [],
+        }
+      : matchEvent(
+          nextEvents,
+          candidate,
+          mergedEntities.artists,
+          sourceKind,
+          batch.sourceId
+        );
     if (match.ambiguousIds.length > 0) {
       conflicts.push(
         ...venueReportConflicts(

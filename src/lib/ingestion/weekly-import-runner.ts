@@ -1,3 +1,5 @@
+import { assertSteveIdentityProof } from "./steve-identity-reviews.js";
+import { assertResolvedSteveFields } from "./steve-field-reviews.js";
 import {
   hasGuardedNextSelectedLoadAcquisition,
   hasSelectedGmailLoadExecution,
@@ -113,16 +115,21 @@ function report(value: unknown): ReconciliationReport {
     "linkedEventIds",
     "review",
     "conflicts",
+    ...(raw.fieldResolutions === undefined ? [] : ["fieldResolutions"]),
+    ...(raw.identityResolutions === undefined ? [] : ["identityResolutions"]),
   ]);
   if (
     typeof raw.runId !== "string" ||
     typeof raw.replay !== "boolean" ||
     !Array.isArray(raw.review) ||
     raw.review.length ||
-    !Array.isArray(raw.conflicts) ||
-    raw.conflicts.length
+    !Array.isArray(raw.conflicts)
   )
     return fail("INVALID_STAGE_ARTIFACT");
+  if (raw.identityResolutions !== undefined)
+    assertSteveIdentityProof(raw.identityResolutions);
+  if ((raw.conflicts as unknown[]).length || raw.fieldResolutions !== undefined)
+    assertResolvedSteveFields(raw as unknown as ReconciliationReport);
   for (const name of [
     "acceptedEventIds",
     "newEventIds",
@@ -512,7 +519,7 @@ export async function runWeeklyImport(input: {
         snapshotRun.observedAtEpochMs !==
           state.source.importObservedAtEpochMs ||
         snapshotRun.reviewCount !== 0 ||
-        snapshotRun.conflictCount !== 0 ||
+        snapshotRun.conflictCount !== imported.report.conflicts.length ||
         value.importRunId !== imported.report.runId ||
         value.importRunId !== reviewed.receipt.importRunId ||
         value.reviewedLedgerRevision !== reviewed.receipt.ledgerRevision ||
