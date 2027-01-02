@@ -191,8 +191,10 @@ ID/slug and creation/update timestamps are excluded from that projection.
 
 The reviewed adapter checks the full binding and produces a private-bound matching
 map. The reconciler consumes authenticated entries rather than caller-controlled
-Map methods. Arbitrary, stale or changed maps refuse. Dates, venues and headliners
-must agree; explicit provider/session identities cannot be overwritten. No fake
+Map methods. Arbitrary, stale or changed maps refuse. Dates and venues must agree. Headliners must agree unless the exact reviewed
+tuple explicitly sets strict boolean `allowHeadlinerChange: true` for a proven
+spelling, composite or misbilling correction; resulting field changes still
+need separate decisions. Explicit provider/session identities cannot be overwritten. No fake
 provider event ID or URL is created. Default automatic matching is unchanged.
 
 The policy digest participates in the import run identity, leaving policy-absent

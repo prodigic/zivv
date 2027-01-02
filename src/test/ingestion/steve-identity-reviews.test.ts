@@ -127,6 +127,31 @@ describe("exact reviewed Steve identity", () => {
       result.ledger.events.find((e) => e.id === second.id)?.artistIds
     ).toHaveLength(2);
   });
+  it("requires an explicit boolean reviewed headliner correction", () => {
+    const f = fixture();
+    f.ledger.events[0].headlinerArtistId = f.ledger.events[0].artistIds[1];
+    f.policy.ledgerRevision = ledgerDigest(f.ledger);
+    expect(() =>
+      bindSteveIdentityReview(f.ledger, f.batch, f.policy)
+    ).toThrow();
+    const policy = {
+      ...f.policy,
+      matches: [{ ...f.policy.matches[0], allowHeadlinerChange: true }],
+    };
+    const parsed = steveIdentityReviews([record(policy)])[0];
+    const targets = bindSteveIdentityReview(f.ledger, f.batch, parsed);
+    expect(
+      reconcileCandidates(f.ledger, f.batch, targets).report.newEventIds
+    ).toHaveLength(0);
+    expect(() =>
+      steveIdentityReviews([
+        record({
+          ...policy,
+          matches: [{ ...policy.matches[0], allowHeadlinerChange: [true] }],
+        }),
+      ])
+    ).toThrow();
+  });
   it.each(["ledgerRevision", "candidateSha256", "existingEventId"])(
     "rejects stale/wrong %s",
     (key) => {

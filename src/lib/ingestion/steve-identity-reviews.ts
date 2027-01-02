@@ -8,6 +8,7 @@ export interface SteveIdentityReview {
   matches: {
     candidateSha256: string;
     existingEventId: number;
+    allowHeadlinerChange?: boolean;
     reason: string;
     evidenceUrl: string;
   }[];
@@ -22,6 +23,7 @@ const boundTargets = new WeakMap<
     batchSha256: string;
     targetsSha256: string;
     entries: [number, number][];
+    headlinerChanges: number[];
   }
 >();
 const fail = (): never => {
@@ -76,8 +78,13 @@ export function steveIdentityReviews(rules: unknown): SteveIdentityReview[] {
               "existingEventId",
               "reason",
               "evidenceUrl",
+              ...(m.allowHeadlinerChange === undefined
+                ? []
+                : ["allowHeadlinerChange"]),
             ].sort()
           ) ||
+        (m.allowHeadlinerChange !== undefined &&
+          typeof m.allowHeadlinerChange !== "boolean") ||
         typeof m.candidateSha256 !== "string" ||
         !/^[a-f0-9]{64}$/.test(m.candidateSha256) ||
         typeof m.existingEventId !== "number" ||
@@ -128,6 +135,7 @@ export function bindSteveIdentityReview(
   )
     return fail();
   const targets = new Map<number, number>();
+  const headlinerChanges: number[] = [];
   for (const m of policy.matches) {
     const candidates = batch.events
       .map((x, index) => ({ event: "event" in x ? x.event : x, index }))
@@ -150,16 +158,19 @@ export function bindSteveIdentityReview(
     if (
       event.date !== old.date ||
       event.venueId !== old.venueId ||
-      event.headlinerArtistId !== old.headlinerArtistId
+      (event.headlinerArtistId !== old.headlinerArtistId &&
+        m.allowHeadlinerChange !== true)
     )
       return fail();
     targets.set(index, old.id);
+    if (m.allowHeadlinerChange === true) headlinerChanges.push(index);
   }
   boundTargets.set(targets, {
     ledgerRevision: ledgerDigest(ledger),
     batchSha256: identityReviewHash(batch),
     targetsSha256: identityReviewHash([...targets]),
     entries: [...targets],
+    headlinerChanges,
   });
   return targets;
 }
@@ -195,9 +206,15 @@ export function consumeSteveIdentityTargets(
   ledger: IngestionLedger,
   batch: IngestionBatch,
   targets: ReadonlyMap<number, number>
-): ReadonlyMap<number, number> {
+): {
+  targets: ReadonlyMap<number, number>;
+  headlinerChanges: ReadonlySet<number>;
+} {
   assertBoundSteveIdentityTargets(ledger, batch, targets);
   const binding = boundTargets.get(targets);
   if (!binding) return fail();
-  return new Map(binding.entries);
+  return {
+    targets: new Map(binding.entries),
+    headlinerChanges: new Set(binding.headlinerChanges),
+  };
 }

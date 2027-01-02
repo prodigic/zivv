@@ -2394,10 +2394,14 @@ export function reconcileCandidates(
 ): ReconciliationResult {
   validateLedger(ledger);
   const candidates = validateBatch(batch);
-  const reviewedTargets =
+  const reviewedBinding =
     suppliedTargets === undefined
-      ? new Map<number, number>()
+      ? {
+          targets: new Map<number, number>(),
+          headlinerChanges: new Set<number>(),
+        }
       : consumeSteveIdentityTargets(ledger, batch, suppliedTargets);
+  const reviewedTargets = reviewedBinding.targets;
   for (const [index, id] of reviewedTargets) {
     if (
       batch.origin !== "steveslist" ||
@@ -2469,7 +2473,9 @@ export function reconcileCandidates(
       reviewedEvent &&
       (reviewedEvent.date !== candidate.event.date ||
         reviewedEvent.venueId !== candidate.event.venueId ||
-        reviewedEvent.headlinerArtistId !== candidate.event.headlinerArtistId)
+        (reviewedEvent.headlinerArtistId !==
+          candidate.event.headlinerArtistId &&
+          !reviewedBinding.headlinerChanges.has(rawCandidate.index)))
     )
       fail("Reviewed identity changed");
     const match: EventMatch = reviewedEvent
