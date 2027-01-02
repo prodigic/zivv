@@ -9,6 +9,13 @@ import type { IngestionLedger } from "../../types/ingestion.js";
 export interface LineCorrection {
   pattern: string;
   replacement: string;
+  audit?: {
+    sourceSha256: string;
+    reason: string;
+    evidenceUrl: string;
+    nonEvent?: boolean;
+    continuationLines?: number[];
+  };
 }
 
 interface SourceLine {
@@ -23,7 +30,12 @@ export interface PreflightRow {
   collapsed: string;
   corrected: string;
   corrections: number[];
-  disposition: "accepted" | "programming" | "duplicate" | "invalid";
+  disposition:
+    | "accepted"
+    | "programming"
+    | "duplicate"
+    | "invalid"
+    | "non-event";
   duplicateOf?: number;
   excludedNames: string[];
   errors: string[];
@@ -47,6 +59,7 @@ export interface StevePreflight {
     programming: number;
     duplicates: number;
     invalid: number;
+    nonEvents?: number;
   };
 }
 
@@ -59,9 +72,49 @@ const DATE_BOUNDARY =
 const VENUE_CONTINUATION =
   /^(?:a\/a\b|all ages\b|\d+\+|\$|\d{1,2}(?::\d{2})?\s*[ap]m\b|noon\b|free\b|sold out\b|cancelled\b|doors\b)/i;
 
+function parenthesisDepth(text: string): number {
+  return [...text].reduce(
+    (depth, c) => depth + (c === "(" ? 1 : c === ")" ? -1 : 0),
+    0
+  );
+}
+function knownContinuation(
+  previous: string,
+  text: string,
+  cities: string[]
+): boolean {
+  if (
+    VENUE_CONTINUATION.test(text) ||
+    /^[#@$* ]+$/.test(text) ||
+    /^til\s+\d{1,2}(?::\d{2})?\s*[ap]m\b/i.test(text) ||
+    /^(?:\d{1,2}:\d{2}[ap]m){2}(?:\s+[#@$*])*$/i.test(text) ||
+    /^\?\/\?(?:\s+[#@$*])*$/.test(text)
+  )
+    return true;
+  if (parenthesisDepth(previous) > 0 && text.includes(")")) return true;
+  if (
+    text.startsWith("(") &&
+    text.endsWith(")") &&
+    parenthesisDepth(text) === 0
+  )
+    return true;
+  if (!previous.trimEnd().endsWith(",")) return false;
+  return cities.some((city) => {
+    if (text.toLowerCase() === city.toLowerCase()) return true;
+    if (
+      text.slice(0, city.length).toLowerCase() !== city.toLowerCase() ||
+      !/^\s/.test(text.slice(city.length))
+    )
+      return false;
+    const suffix = text.slice(city.length).trim();
+    return (
+      VENUE_CONTINUATION.test(suffix) || /^\?\/\?(?:\s+[#@$*])*$/.test(suffix)
+    );
+  });
+}
 function hasRealDate(row: string, issueTime: number): boolean {
   const match = row.match(
-    /^([a-z]{3})\s+(\d{1,2})\s+(\d{4}|sun|mon|tue|wed|thu|fri|sat)\s/i
+    /^([a-z]{3})\s+(\d{1,2})\s+(\d{4}|sun|mon|tue|wed|thu|thr|fri|sat)\s/i
   );
   if (!match || !Number.isFinite(issueTime)) return false;
   const months = [
@@ -174,6 +227,15 @@ export function preflightSteveContent(
     errors.push("Missing or invalid dated issue header");
   let current: PreflightRow | undefined;
   let clubInfo = false;
+  const cities = [
+    ...new Set([
+      "S.F.",
+      "SF",
+      "San Francisco",
+      "Oakland",
+      ...ledger.venues.map((v) => v.city.trim()).filter(Boolean),
+    ]),
+  ];
   for (const [index, line] of lines.entries()) {
     const source = sourceLines[start + index];
     const text = line.trim();
@@ -181,7 +243,13 @@ export function preflightSteveContent(
       source.disposition = "blank";
       continue;
     }
-    if (/^C\s*L\s*U\s*B\s+I\s*N\s*F\s*O\s*$/i.test(text)) clubInfo = true;
+    if (
+      /^C\s*L\s*U\s*B\s+I\s*N\s*F\s*O(?:\s*R\s*M\s*A\s*T\s*I\s*O\s*N)?\s*$/i.test(
+        text
+      ) ||
+      /^\*?\s*All bands deserve 3 stars\b/i.test(text)
+    )
+      clubInfo = true;
     if (clubInfo) {
       source.disposition = "club-info";
       if (DATE_BOUNDARY.test(text)) {
@@ -193,7 +261,14 @@ export function preflightSteveContent(
       continue;
     }
     // Broad date boundary also isolates malformed weekday tokens for correction.
-    if (DATE_BOUNDARY.test(text)) {
+    if (
+      DATE_BOUNDARY.test(text) &&
+      !(
+        current &&
+        parenthesisDepth(current.collapsed) > 0 &&
+        /^\d{1,2}[/-]\d{1,2}\)$/.test(text)
+      )
+    ) {
       current = {
         id: rows.length + 1,
         sourceLines: [],
@@ -217,7 +292,10 @@ export function preflightSteveContent(
     source.disposition = "row";
     source.row = current.id;
     current.sourceLines.push(source.line);
-    if (/\s+at\s+/.test(current.collapsed) && !VENUE_CONTINUATION.test(text))
+    if (
+      /\s+at\s+/.test(current.collapsed) &&
+      !knownContinuation(current.collapsed, text, cities)
+    )
       current.errors.push(
         `Unclassified continuation after venue at source line ${source.line}`
       );
@@ -237,10 +315,49 @@ export function preflightSteveContent(
   for (const row of rows) {
     row.corrected = row.collapsed;
     regexes.forEach((regex, index) => {
-      const next = row.corrected.replace(regex, corrections[index].replacement);
-      if (next !== row.corrected) row.corrections.push(index);
+      const rule = corrections[index],
+        audit = rule.audit;
+      if (audit) {
+        if (!regex.test(row.corrected)) {
+          regex.lastIndex = 0;
+          return;
+        }
+        regex.lastIndex = 0;
+        const complete =
+          new RegExp(rule.pattern, "im").exec(row.collapsed)?.[0] ===
+          row.collapsed;
+        if (
+          !complete ||
+          audit.sourceSha256 !== sha256(raw) ||
+          !audit.reason.trim() ||
+          !/^https:\/\//.test(audit.evidenceUrl) ||
+          (audit.nonEvent && rule.replacement !== row.collapsed)
+        ) {
+          row.errors.push(
+            "Audited correction does not match exact source and row"
+          );
+          return;
+        }
+        const permitted = audit.continuationLines ?? [];
+        if (permitted.some((line) => !row.sourceLines.includes(line))) {
+          row.errors.push("Audited continuation does not belong to row");
+          return;
+        }
+        row.errors = row.errors.filter(
+          (error) =>
+            !permitted.some(
+              (line) =>
+                error ===
+                "Unclassified continuation after venue at source line " + line
+            )
+        );
+        if (audit.nonEvent) row.disposition = "non-event";
+      }
+      const next = row.corrected.replace(regex, rule.replacement);
+      if (next !== row.corrected || audit) row.corrections.push(index);
       row.corrected = next;
     });
+    if (row.disposition === "non-event" && !row.errors.length) continue;
     if (row.corrected.includes("\n") || row.corrected.includes("\r"))
       row.errors.push("Correction introduced additional source rows");
     if (!hasRealDate(row.corrected, issueTime))
@@ -353,6 +470,12 @@ export function preflightSteveContent(
     errors,
     counts: {
       rows: rows.length,
+      ...(rows.some((row) => row.disposition === "non-event")
+        ? {
+            nonEvents: rows.filter((row) => row.disposition === "non-event")
+              .length,
+          }
+        : {}),
       accepted: accepted.length,
       programming: rows.filter((row) => row.disposition === "programming")
         .length,
