@@ -127,6 +127,45 @@ try {
     if (!isAbsolute(directory)) throw Error("GMAIL_CREDENTIAL_STORAGE_UNSAFE");
     await provision(directory);
     console.log(JSON.stringify({ status: "credential-provisioned" }));
+  } else if (command === "capture-original") {
+    const get = options(args, [
+      "--credential-dir",
+      "--operator-dir",
+      "--account",
+      "--edition",
+      "--message-id",
+    ]);
+    if (
+      !isAbsolute(get("--credential-dir")) ||
+      !isAbsolute(get("--operator-dir"))
+    )
+      throw Error("INVALID_GMAIL_ACQUISITION_ARGUMENTS");
+    const { readSteveGmailOriginalWithWindowsCredentials } =
+      await import("../dist/lib/ingestion/steve-gmail-credential-poll.js");
+    const { captureSteveEmail } =
+      await import("../dist/lib/ingestion/steve-email-intake.js");
+    fridayDeliveryTimes(get("--edition"));
+    const snapshot = await readSteveGmailOriginalWithWindowsCredentials({
+      credentialDirectory: get("--credential-dir"),
+      operatorDirectory: get("--operator-dir"),
+      expectedAccountId: get("--account"),
+      messageId: get("--message-id"),
+    });
+    const result = await captureSteveEmail({
+      ...snapshot,
+      operatorDirectory: get("--operator-dir"),
+      expectedEditionId: get("--edition"),
+    });
+    console.log(
+      JSON.stringify({
+        status: "captured",
+        receiptId: result.receipt.receiptId,
+        editionId: result.receipt.editionId,
+        messageId: result.receipt.messageId,
+        sourceSha256: result.receipt.sourceSha256,
+        disposition: result.receipt.disposition,
+      })
+    );
   } else if (command === "plan-friday-wake" && args.includes("--config-file")) {
     const path = options(args, ["--config-file"])("--config-file");
     const { planFridayMailboxWakeFromConfig, readFridayWakeConfigFile } =

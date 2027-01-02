@@ -339,3 +339,33 @@ export async function readSteveGmailWindow(
     ? { status: "found", snapshots }
     : { status: "missing", snapshots: [] };
 }
+
+/** Read only the selected original: no listing, window expansion or local write. */
+export async function readSteveGmailOriginal(input: {
+  expectedAccountId: string;
+  messageId: string;
+  getAccessToken: () => Promise<string>;
+  fetcher?: typeof fetch;
+}): Promise<SteveGmailSnapshot> {
+  if (!/^[a-f0-9]{1,128}$/.test(input.messageId))
+    return fail("GMAIL_MESSAGE_ID_MISMATCH");
+  const token = validToken(await input.getAccessToken()),
+    fetcher = input.fetcher ?? fetch;
+  const profile = await readJson(fetcher, apiRoot + "/profile", token);
+  const account = assertSteveGmailAccount(input.expectedAccountId, profile);
+  const url = apiRoot + "/messages/" + input.messageId;
+  const fullMessage = await readJson(fetcher, url + "?format=FULL", token);
+  const rawMessage = await readJson(fetcher, url + "?format=RAW", token);
+  assertSteveGmailAccount(
+    account,
+    await readJson(fetcher, apiRoot + "/profile", token)
+  );
+  return projectSteveGmailSnapshot({
+    expectedAccountId: account,
+    profile,
+    messageId: input.messageId,
+    fullMessage,
+    rawMessage,
+    observedAtEpochMs: Date.now(),
+  });
+}

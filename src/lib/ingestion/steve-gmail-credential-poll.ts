@@ -59,3 +59,27 @@ export function captureSteveGmailWindowWithWindowsCredentials({
     },
   });
 }
+
+/** Native exact-original read; returns bytes only to its caller, never to stdout. */
+export async function readSteveGmailOriginalWithWindowsCredentials(input: {
+  credentialDirectory: string;
+  operatorDirectory: string;
+  expectedAccountId: string;
+  messageId: string;
+}) {
+  const { readSteveGmailOriginal } =
+    await import("./steve-gmail-acquisition.js");
+  const { operatorDirectory, credentialPath } = resolveSeparateGmailStorage(
+    input.operatorDirectory,
+    input.credentialDirectory
+  );
+  assertOperatorNotQuarantined(operatorDirectory);
+  return readSteveGmailOriginal({
+    expectedAccountId: input.expectedAccountId,
+    messageId: input.messageId,
+    getAccessToken: () =>
+      withWindowsGmailCredentials(credentialPath, (credentials) =>
+        createGmailAccessTokenProvider(credentials)()
+      ),
+  });
+}
